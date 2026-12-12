@@ -471,6 +471,23 @@ private:
 
 	// Stereo 3D "Frame packed (NVIDIA 3D Vision)": forced 1920x1080 @ 23/24 Hz display mode
 	bool IsFramePackedNV() const;
+
+	// MPC-3D: menu drawn inside the frame packed 3D picture (popup menus can't be shown in exclusive fullscreen)
+	struct Menu3DEntry {
+		UINT  id = 0;
+		HMENU hSubMenu = nullptr;
+		bool  bEnabled = true;
+	};
+	bool                     m_bMenu3D = false;
+	std::vector<HMENU>       m_Menu3DStack;     // current level is back()
+	std::vector<int>         m_Menu3DSelStack;  // selection of the parent levels
+	std::vector<CString>     m_Menu3DTitleStack;
+	std::vector<Menu3DEntry> m_Menu3DEntries;   // items of the current level
+	int                      m_nMenu3DSel = 0;
+	void OpenMenu3D();
+	void ShowMenu3DLevel(int nSel);
+	void CloseMenu3D();
+	bool HandleMenu3DMessage(const MSG* pMsg);
 	bool IsStereo3DMvcActive();
 	bool ApplyFramePackedDispMode(CString& strOSD, bool* pbChanged = nullptr);
 	void RestoreFramePackedDispMode();

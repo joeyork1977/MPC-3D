@@ -43,7 +43,7 @@ CStringW GetIniUserProfile()
 	PWSTR pathRoamingAppData = nullptr;
 	HRESULT hr = SHGetKnownFolderPath(FOLDERID_RoamingAppData, 0, nullptr, &pathRoamingAppData);
 	if (SUCCEEDED(hr)) {
-		path = CStringW(pathRoamingAppData) + L"\\MPC-BE\\" + fname;
+		path = CStringW(pathRoamingAppData) + L"\\MPC-3D\\" + fname;
 	}
 	CoTaskMemFree(pathRoamingAppData);
 
@@ -76,7 +76,7 @@ LONG CProfile::OpenRegistryKey()
 
 	if (!m_hAppRegKey) {
 		DWORD dwDisposition = 0;
-		lResult = RegCreateKeyExW(HKEY_CURRENT_USER, L"Software\\MPC-BE", 0, nullptr, 0, KEY_READ, nullptr, &m_hAppRegKey, &dwDisposition);
+		lResult = RegCreateKeyExW(HKEY_CURRENT_USER, L"Software\\MPC-3D", 0, nullptr, 0, KEY_READ, nullptr, &m_hAppRegKey, &dwDisposition);
 		DLogIf(lResult != ERROR_SUCCESS, L"OpenRegistryKey(): ERROR! The opening of the registry key failed.");
 	}
 

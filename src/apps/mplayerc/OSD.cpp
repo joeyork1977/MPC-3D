@@ -519,6 +519,7 @@ void COSD::InvalidateBitmapOSD()
 
 	DrawMessage();
 	DrawDebug();
+	DrawMenu3D();
 
 	m_pMFVMB->SetAlphaBitmap(&m_MFVAlphaBitmap);
 
@@ -716,6 +717,12 @@ void COSD::ClearMessage(bool hide)
 
 	if (!hide) {
 		m_nMessagePos = OSD_NOMESSAGE;
+	}
+
+	if (m_pMFVMB && m_bMenu3DVisible) {
+		// keep the 3D menu, only the message goes
+		InvalidateBitmapOSD();
+		return;
 	}
 
 	if (m_pMFVMB) {
@@ -1175,4 +1182,108 @@ void COSD::EndTimer()
 		}
 		m_bTimerStarted = false;
 	}
+}
+
+// MPC-3D: menu inside the frame packed 3D picture (drawn into the OSD bitmap, so it appears in both eyes)
+
+void COSD::SetMenu3D(const CString& title, const std::vector<OSDMenu3DLine>& lines, int nSel)
+{
+	{
+		CAutoLock Lock(&m_Lock);
+		m_strMenu3DTitle = title;
+		m_OSDMenu3DLines = lines;
+		m_nMenu3DSel = nSel;
+		m_bMenu3DVisible = true;
+	}
+	InvalidateBitmapOSD();
+}
+
+void COSD::ClearMenu3D()
+{
+	bool bHasOther = false;
+	{
+		CAutoLock Lock(&m_Lock);
+		if (!m_bMenu3DVisible) {
+			return;
+		}
+		m_bMenu3DVisible = false;
+		m_OSDMenu3DLines.clear();
+		bHasOther = m_bSeekBarVisible || m_bFlyBarVisible || m_nMessagePos != OSD_NOMESSAGE;
+	}
+	if (bHasOther) {
+		InvalidateBitmapOSD();
+	} else if (m_pMFVMB) {
+		m_pMFVMB->ClearAlphaBitmap();
+		m_pMainFrame->RepaintVideo();
+	}
+}
+
+void COSD::DrawMenu3D()
+{
+	if (!m_bMenu3DVisible || m_OSDMenu3DLines.empty()) {
+		return;
+	}
+
+	m_MemDC.SelectObject(m_MainFont);
+
+	CRect rcCalc;
+	m_MemDC.DrawTextW(L"Hg", &rcCalc, DT_CALCRECT | DT_NOPREFIX | DT_SINGLELINE);
+	const int lineH = rcCalc.Height() + 8;
+	const int markW = rcCalc.Height() + 8; // room for the check mark / submenu arrow
+
+	int textW = 0;
+	auto measure = [&](const CString& str) {
+		CRect rc;
+		m_MemDC.DrawTextW(str, &rc, DT_CALCRECT | DT_NOPREFIX | DT_SINGLELINE);
+		textW = std::max(textW, (int)rc.Width());
+	};
+	measure(m_strMenu3DTitle);
+	for (const auto& line : m_OSDMenu3DLines) {
+		measure(line.text);
+	}
+
+	// at most as many lines as fit; the selected one is kept visible
+	const int maxVisible = std::max(3, (m_rectWnd.Height() * 3 / 4) / lineH - 1);
+	const int count = (int)m_OSDMenu3DLines.size();
+	const int nVisible = std::min(count, maxVisible);
+	int first = 0;
+	if (m_nMenu3DSel >= nVisible) {
+		first = std::min(m_nMenu3DSel - nVisible / 2, count - nVisible);
+	}
+
+	const int boxW = std::min(textW + markW * 2 + 40, m_rectWnd.Width() - 40);
+	const int boxH = lineH * (nVisible + 1) + 20;
+	CRect rcBox((m_rectWnd.Width() - boxW) / 2, (m_rectWnd.Height() - boxH) / 2, 0, 0);
+	rcBox.right = rcBox.left + boxW;
+	rcBox.bottom = rcBox.top + boxH;
+	DrawRect(rcBox, &m_brushBack, &m_penBorder);
+
+	CRect rcLine(rcBox.left + 10, rcBox.top + 10, rcBox.right - 10, rcBox.top + 10 + lineH);
+	m_MemDC.SetTextColor(OSD_COLOR_CURSOR);
+	m_MemDC.DrawTextW(m_strMenu3DTitle, &rcLine, DT_CENTER | DT_VCENTER | DT_NOPREFIX | DT_SINGLELINE | DT_END_ELLIPSIS);
+
+	for (int i = first; i < first + nVisible; i++) {
+		const auto& line = m_OSDMenu3DLines[i];
+		rcLine.OffsetRect(0, lineH);
+
+		if (i == m_nMenu3DSel) {
+			CRect rcSel(rcLine);
+			DrawRect(rcSel, &m_brushBar2);
+		}
+
+		m_MemDC.SetTextColor(line.bEnabled ? OSD_COLOR_TEXT : OSD_COLOR_DEBUGCLR);
+
+		CRect rcMark(rcLine.left, rcLine.top, rcLine.left + markW, rcLine.bottom);
+		if (line.bChecked) {
+			m_MemDC.DrawTextW(L"\x2022", &rcMark, DT_CENTER | DT_VCENTER | DT_NOPREFIX | DT_SINGLELINE);
+		}
+		CRect rcText(rcLine.left + markW, rcLine.top, rcLine.right - markW, rcLine.bottom);
+		m_MemDC.DrawTextW(line.text, &rcText, DT_LEFT | DT_VCENTER | DT_NOPREFIX | DT_SINGLELINE | DT_END_ELLIPSIS);
+		if (line.bSubMenu) {
+			CRect rcArrow(rcLine.right - markW, rcLine.top, rcLine.right, rcLine.bottom);
+			m_MemDC.DrawTextW(L"\x25B6", &rcArrow, DT_CENTER | DT_VCENTER | DT_NOPREFIX | DT_SINGLELINE);
+		}
+	}
+
+	m_MemDC.SetTextColor(OSD_COLOR_TEXT);
 }

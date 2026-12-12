@@ -246,7 +246,7 @@ bool CMPlayerCApp::GetAppSavePath(CString& path)
 	} else {
 		PWSTR pathRoamingAppData = nullptr;
 		HRESULT hr = SHGetKnownFolderPath(FOLDERID_RoamingAppData, 0, nullptr, &pathRoamingAppData);
-		path = CStringW(pathRoamingAppData) + L"\\MPC-BE\\";
+		path = CStringW(pathRoamingAppData) + L"\\MPC-3D\\";
 		CoTaskMemFree(pathRoamingAppData);
 
 		if (FAILED(hr)) {
@@ -487,7 +487,7 @@ void CMPlayerCApp::ExportSettings()
 			CStdioFile file(fStream);
 			file.WriteString(L"Windows Registry Editor Version 5.00\n\n");
 
-			success = !error && ExportRegistryKey(file, HKEY_CURRENT_USER, L"Software\\MPC-BE");
+			success = !error && ExportRegistryKey(file, HKEY_CURRENT_USER, L"Software\\MPC-3D");
 
 			file.Close();
 		}
@@ -999,7 +999,7 @@ BOOL CMPlayerCApp::InitInstance()
 
 	if (m_Profile.GetSettingsLocation() != SETS_PROGRAMDIR) {
 		CRegKey key;
-		if (ERROR_SUCCESS == key.Create(HKEY_LOCAL_MACHINE, L"Software\\MPC-BE")) {
+		if (ERROR_SUCCESS == key.Create(HKEY_LOCAL_MACHINE, L"Software\\MPC-3D")) {
 			CString path = GetProgramPath();
 			key.SetStringValue(L"ExePath", path);
 		}

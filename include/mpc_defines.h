@@ -20,7 +20,7 @@
 
 #pragma once
 
-#define MPC_WND_CLASS_NAMEW L"MPC-BE"
+#define MPC_WND_CLASS_NAMEW L"MPC-3D"
 
 #define KILOBYTE          1024
 #define MEGABYTE       1048576

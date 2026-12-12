@@ -26,6 +26,14 @@
 #include <HighDPI.h>
 #include "DSUtil/DSMPropertyBag.h"
 
+// MPC-3D: one line of the menu drawn inside the frame packed 3D picture
+struct OSDMenu3DLine {
+	CString text;
+	bool bChecked = false;
+	bool bEnabled = true;
+	bool bSubMenu = false;
+};
+
 enum OSD_COLORS {
 	OSD_TRANSPARENT,
 	OSD_BACKGROUND,
@@ -114,6 +122,13 @@ class COSD : public CWnd, public CDPI
 	OSD_MESSAGEPOS	m_nMessagePos = OSD_NOMESSAGE;
 	std::list<CString> m_debugMessages;
 
+	// MPC-3D: menu drawn into the OSD bitmap (frame packed 3D, where popup menus can't be shown)
+	bool                    m_bMenu3DVisible = false;
+	CString                 m_strMenu3DTitle;
+	std::vector<OSDMenu3DLine> m_OSDMenu3DLines;
+	int                     m_nMenu3DSel = 0;
+	void DrawMenu3D();
+
 	CCritSec		m_CBLock;
 
 	UINT m_nDEFFLAGS;
@@ -161,6 +176,10 @@ public:
 		LPCWSTR OSD_Font = nullptr);
 	void DebugMessage(LPCWSTR format, ...);
 	void ClearMessage(bool hide = false);
+
+	void SetMenu3D(const CString& title, const std::vector<OSDMenu3DLine>& lines, int nSel);
+	void ClearMenu3D();
+	bool IsMenu3DVisible() const { return m_bMenu3DVisible; }
 
 	void HideMessage(bool hide);
 	void EnableShowMessage(bool bValue = true) { m_bShowMessage = bValue; };

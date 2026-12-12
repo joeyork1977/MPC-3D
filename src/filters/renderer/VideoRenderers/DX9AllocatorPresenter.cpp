@@ -1544,7 +1544,9 @@ STDMETHODIMP_(bool) CDX9AllocatorPresenter::Paint(bool fAll)
 			hr = RenderVideo(pBackBuffer, rSrcVid, rDstVid);
 		}
 
-		DrawOverlays(GetStereoSubtitlesOffset(m_rtNow));
+		// windowed NV3D shows one eye in 2D: the offsets are consumed but not applied
+		const int xSubOffset = GetStereoSubtitlesOffset(m_rtNow);
+		DrawOverlays(bNV3D ? 0 : xSubOffset);
 
 		if (bStereo3DTransform) {
 			Stereo3DTransform(pBackBuffer, rDstVid);

@@ -33,8 +33,8 @@
 #pragma comment(lib, "uxtheme.lib")
 
 static constexpr auto previousRegistration = L"PreviousRegistration";
-static constexpr auto registeredAppName    = L"MPC-BE";
-static constexpr auto registeredKey        = L"Software\\Clients\\Media\\MPC-BE\\Capabilities";
+static constexpr auto registeredAppName    = L"MPC-3D";
+static constexpr auto registeredKey        = L"Software\\Clients\\Media\\MPC-3D\\Capabilities";
 
 // Renders the native themed dark checkbox — the same celeste-accent glyph the rest of
 // the dark Options dialog uses (Internal Filters, Fullscreen) — into a 3-state image
@@ -337,7 +337,7 @@ bool CPPageFormats::RegisterApp()
 	CRegKey key;
 
 	if (ERROR_SUCCESS == key.Open(HKEY_LOCAL_MACHINE, L"SOFTWARE\\RegisteredApplications")) {
-		key.SetStringValue(L"MPC-BE", registeredKey);
+		key.SetStringValue(L"MPC-3D", registeredKey);
 
 		if (ERROR_SUCCESS != key.Create(HKEY_LOCAL_MACHINE, registeredKey)) {
 			return false;

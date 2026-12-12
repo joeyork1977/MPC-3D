@@ -139,7 +139,7 @@ public:
 };
 
 
-static LPCWSTR s_strPlayerTitle = "MPC-BE "
+static LPCWSTR s_strPlayerTitle = "MPC-3D "
 #ifdef _WIN64
 	L"x64 "
 #endif
@@ -1271,7 +1271,7 @@ void CMainFrame::ShowTrayIcon(bool fShow)
 			tnid.hIcon = (HICON)LoadImageW(AfxGetInstanceHandle(), MAKEINTRESOURCEW(IDR_MAINFRAME), IMAGE_ICON, 16, 16, LR_DEFAULTCOLOR);
 			tnid.uFlags = NIF_MESSAGE | NIF_ICON | NIF_TIP;
 			tnid.uCallbackMessage = WM_NOTIFYICON;
-			StringCchCopyW(tnid.szTip, std::size(tnid.szTip), L"MPC-BE");
+			StringCchCopyW(tnid.szTip, std::size(tnid.szTip), L"MPC-3D");
 			Shell_NotifyIconW(NIM_ADD, &tnid);
 
 			m_bTrayIcon = true;
@@ -1317,6 +1317,10 @@ BOOL CMainFrame::PreCreateWindow(CREATESTRUCT& cs)
 
 BOOL CMainFrame::PreTranslateMessage(MSG* pMsg)
 {
+	if (m_bMenu3D && HandleMenu3DMessage(pMsg)) {
+		return TRUE;
+	}
+
 	if (pMsg->message == WM_KEYDOWN) {
 		if (pMsg->wParam == VK_ESCAPE) {
 			const bool bEscapeNotAssigned = !AssignedKeyToCmd(VK_ESCAPE);
@@ -4476,6 +4480,11 @@ BOOL CMainFrame::OnMenu(CMenu* pMenu)
 
 	// Do not show popup menu in D3D exclusive fullscreen it has several adverse effects.
 	if (m_bIsMadVRExclusiveMode || m_bIsMPCVRExclusiveMode || CursorOnD3DFullScreenWindow()) {
+		if (IsFramePackedNV() && CursorOnD3DFullScreenWindow()) {
+			// frame packed 3D: the menu is drawn inside the 3D picture instead
+			OpenMenu3D();
+			return TRUE;
+		}
 		return FALSE;
 	}
 
@@ -8178,6 +8187,27 @@ void CMainFrame::OnViewStereo3DMode(UINT nID)
 
 	const int iNewMode = nID - ID_STEREO3D_AUTO;
 	ASSERT(iNewMode >= STEREO3D_AUTO && iNewMode <= STEREO3D_FRAMEPACKED_NV);
+
+	// Frame packed 3D needs the EVR (CP) renderer and the MVC 3D decoder. Turn them on and reopen the file
+	// at the same position, because both are only picked when the graph is built.
+	if (iNewMode == STEREO3D_FRAMEPACKED_NV && (rs.iVideoRenderer != VIDRNDT_EVR_CP || !s.VideoFilters[VDEC_H264_MVC])) {
+		rs.iVideoRenderer = VIDRNDT_EVR_CP;
+		s.VideoFilters[VDEC_H264_MVC] = true;
+		s.iStereo3DMode = iNewMode;
+
+		if (m_eMediaLoadState == MLS_LOADED) {
+			if (m_pD3DFS && IsD3DFullScreenMode()) {
+				ToggleD3DFullscreen(true);
+			} else if (m_bFullScreen) {
+				ToggleFullscreen(true, true);
+			}
+			const REFERENCE_TIME rtPos = GetPos();
+			// TODO: translate (literal string, no resource yet)
+			m_OSD.DisplayMessage(OSD_TOPLEFT, L"Frame packed 3D: switched to the EVR (CP) renderer and the MVC decoder", 4000);
+			OpenCurPlaylistItem(rtPos, FALSE);
+		}
+		return;
+	}
 
 	// Entering/leaving the frame packed mode while in D3D fullscreen: leave D3D fullscreen first
 	// (restores the desktop mode), change the mode, then re-enter (forced display mode + device re-creation).
@@ -18598,7 +18628,7 @@ afx_msg void CMainFrame::OnLanguage(UINT nID)
 
 	if (nID == CMPlayerCApp::GetLanguageIndex(ID_LANGUAGE_HEBREW)) { // Show a warning when switching to Hebrew (must not be translated)
 		MessageBoxW(L"The Hebrew translation will be correctly displayed (with a right-to-left layout) after restarting the application.\n",
-					L"MPC-BE", MB_ICONINFORMATION | MB_OK);
+					L"MPC-3D", MB_ICONINFORMATION | MB_OK);
 	}
 
 	CMPlayerCApp::SetLanguage(nID);
@@ -21450,3 +21480,201 @@ void CMainFrame::Stop()
 	m_CMediaControls.UpdateButtons();
 }
 
+// MPC-3D: menu inside the frame packed 3D picture.
+// It shows the player's normal context menu (same items, same check marks, same commands) as OSD text,
+// which the renderer draws into both eyes. Mouse wheel / Up / Down move, left click / Enter / Right open or choose,
+// right click / Backspace / Left go back, Esc closes. Items that open dialogs ("...") are left out:
+// dialogs can't be seen in exclusive fullscreen.
+
+void CMainFrame::OpenMenu3D()
+{
+	CMenu* pMenu = m_popupMenu.GetSubMenu(0);
+	if (!pMenu) {
+		return;
+	}
+
+	m_bMenu3D = true;
+	m_Menu3DStack.assign(1, pMenu->GetSafeHmenu());
+	m_Menu3DSelStack.clear();
+	m_Menu3DTitleStack.assign(1, L"MPC-3D");
+	ShowMenu3DLevel(0);
+}
+
+void CMainFrame::ShowMenu3DLevel(int nSel)
+{
+	if (m_Menu3DStack.empty()) {
+		CloseMenu3D();
+		return;
+	}
+
+	const HMENU hMenu = m_Menu3DStack.back();
+	// fill the dynamic submenus (audio, subtitles, chapters ...) and update check marks like a real popup does
+	SendMessageW(WM_INITMENUPOPUP, (WPARAM)hMenu, MAKELPARAM(0, FALSE));
+
+	std::vector<OSDMenu3DLine> lines;
+	m_Menu3DEntries.clear();
+
+	const int count = ::GetMenuItemCount(hMenu);
+	for (int i = 0; i < count; i++) {
+		wchar_t buf[256] = {};
+		MENUITEMINFOW mii = { sizeof(mii) };
+		mii.fMask = MIIM_FTYPE | MIIM_STATE | MIIM_ID | MIIM_SUBMENU | MIIM_STRING;
+		mii.dwTypeData = buf;
+		mii.cch = (UINT)std::size(buf) - 1;
+		if (!::GetMenuItemInfoW(hMenu, i, TRUE, &mii) || (mii.fType & MFT_SEPARATOR)) {
+			continue;
+		}
+
+		CString text(buf);
+		const int tab = text.Find(L'\t');
+		if (tab >= 0) {
+			text.Truncate(tab);
+		}
+		text.Replace(L"&&", L"\x0001");
+		text.Remove(L'&');
+		text.Replace(L"\x0001", L"&");
+		text.Trim();
+		if (text.IsEmpty() || (!mii.hSubMenu && text.Right(3) == L"...") || (!mii.hSubMenu && text.Right(1) == L"\x2026")) {
+			continue;
+		}
+
+		OSDMenu3DLine line;
+		line.text = text;
+		line.bChecked = !!(mii.fState & MFS_CHECKED);
+		line.bEnabled = !(mii.fState & MFS_DISABLED);
+		line.bSubMenu = mii.hSubMenu != nullptr;
+		lines.push_back(line);
+		m_Menu3DEntries.push_back({ mii.wID, mii.hSubMenu, line.bEnabled });
+	}
+
+	if (lines.empty()) {
+		OSDMenu3DLine line;
+		line.text = L"(empty)";
+		line.bEnabled = false;
+		lines.push_back(line);
+		m_Menu3DEntries.push_back({ 0, nullptr, false });
+	}
+
+	m_nMenu3DSel = std::clamp(nSel, 0, (int)lines.size() - 1);
+	m_OSD.SetMenu3D(m_Menu3DTitleStack.back(), lines, m_nMenu3DSel);
+}
+
+void CMainFrame::CloseMenu3D()
+{
+	m_bMenu3D = false;
+	m_Menu3DStack.clear();
+	m_Menu3DSelStack.clear();
+	m_Menu3DTitleStack.clear();
+	m_Menu3DEntries.clear();
+	m_OSD.ClearMenu3D();
+}
+
+bool CMainFrame::HandleMenu3DMessage(const MSG* pMsg)
+{
+	// the menu lives only in frame packed D3D fullscreen
+	if (!IsFramePackedNV() || !IsD3DFullScreenMode()) {
+		CloseMenu3D();
+		return false;
+	}
+
+	enum { None, Up, Down, Enter, Back, Close } action = None;
+
+	switch (pMsg->message) {
+	case WM_KEYDOWN:
+		switch (pMsg->wParam) {
+		case VK_UP:     action = Up;    break;
+		case VK_DOWN:   action = Down;  break;
+		case VK_RETURN:
+		case VK_RIGHT:
+		case VK_SPACE:  action = Enter; break;
+		case VK_BACK:
+		case VK_LEFT:   action = Back;  break;
+		case VK_ESCAPE: action = Close; break;
+		case VK_HOME:
+			ShowMenu3DLevel(0);
+			return true;
+		case VK_END:
+			ShowMenu3DLevel(INT_MAX);
+			return true;
+		default:
+			return true; // other keys are swallowed while the menu is open
+		}
+		break;
+	case WM_KEYUP:
+	case WM_CHAR:
+	case WM_SYSKEYDOWN:
+	case WM_SYSKEYUP:
+		return true;
+	case WM_MOUSEWHEEL:
+		action = GET_WHEEL_DELTA_WPARAM(pMsg->wParam) > 0 ? Up : Down;
+		break;
+	case WM_LBUTTONUP:
+		action = Enter;
+		break;
+	case WM_RBUTTONUP:
+		action = Back;
+		break;
+	case WM_LBUTTONDOWN:
+	case WM_LBUTTONDBLCLK:
+	case WM_RBUTTONDOWN:
+	case WM_RBUTTONDBLCLK:
+	case WM_MBUTTONDOWN:
+	case WM_MBUTTONUP:
+	case WM_XBUTTONDOWN:
+	case WM_XBUTTONUP:
+		return true;
+	default:
+		return false;
+	}
+
+	const int count = (int)m_Menu3DEntries.size();
+	switch (action) {
+	case Up:
+		ShowMenu3DLevel(m_nMenu3DSel > 0 ? m_nMenu3DSel - 1 : count - 1);
+		break;
+	case Down:
+		ShowMenu3DLevel(m_nMenu3DSel < count - 1 ? m_nMenu3DSel + 1 : 0);
+		break;
+	case Enter:
+		if (m_nMenu3DSel >= 0 && m_nMenu3DSel < count) {
+			const Menu3DEntry entry = m_Menu3DEntries[m_nMenu3DSel];
+			if (!entry.bEnabled) {
+				break;
+			}
+			if (entry.hSubMenu) {
+				wchar_t buf[256] = {};
+				::GetMenuStringW(m_Menu3DStack.back(), m_nMenu3DSel, buf, (int)std::size(buf) - 1, MF_BYPOSITION);
+				CString title(buf);
+				const int tab = title.Find(L'\t');
+				if (tab >= 0) {
+					title.Truncate(tab);
+				}
+				title.Remove(L'&');
+				m_Menu3DSelStack.push_back(m_nMenu3DSel);
+				m_Menu3DStack.push_back(entry.hSubMenu);
+				m_Menu3DTitleStack.push_back(title);
+				ShowMenu3DLevel(0);
+			} else if (entry.id) {
+				CloseMenu3D();
+				PostMessageW(WM_COMMAND, entry.id);
+			}
+		}
+		break;
+	case Back:
+		if (m_Menu3DStack.size() > 1) {
+			m_Menu3DStack.pop_back();
+			m_Menu3DTitleStack.pop_back();
+			const int sel = m_Menu3DSelStack.back();
+			m_Menu3DSelStack.pop_back();
+			ShowMenu3DLevel(sel);
+		} else {
+			CloseMenu3D();
+		}
+		break;
+	case Close:
+		CloseMenu3D();
+		break;
+	}
+
+	return true;
+}

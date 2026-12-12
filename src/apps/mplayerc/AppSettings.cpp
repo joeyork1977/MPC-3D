@@ -1571,6 +1571,12 @@ void CAppSettings::LoadSettings(bool bForce/* = false*/)
 		}
 	}
 
+	// Frame packed 3D works only with the EVR (CP) renderer and the MVC 3D decoder
+	if (iStereo3DMode == STEREO3D_FRAMEPACKED_NV) {
+		m_VRSettings.iVideoRenderer = VIDRNDT_EVR_CP;
+		VideoFilters[VDEC_H264_MVC] = true;
+	}
+
 	if (fLaunchfullscreen && !ExclusiveFSAllowed()) {
 		nCLSwitches |= CLSW_FULLSCREEN;
 	}
