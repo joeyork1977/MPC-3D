@@ -1019,6 +1019,8 @@ public:
 	afx_msg void OnViewAspectRatio(UINT nID);
 	afx_msg void OnUpdateViewAspectRatio(CCmdUI* pCmdUI);
 	afx_msg void OnViewAspectRatioNext();
+	static int GetStereo3DMvcOutputMode(int iStereo3DMode);
+	int GetStereo3DTransform(int iStereo3DMode, BOOL bMvcActive) const;
 	afx_msg void OnUpdateViewStereo3DMode(CCmdUI* pCmdUI);
 	afx_msg void OnViewStereo3DMode(UINT nID);
 	afx_msg void OnUpdateViewSwapLeftRight(CCmdUI* pCmdUI);

@@ -69,20 +69,47 @@ CDX9AllocatorPresenter::CDX9AllocatorPresenter(HWND hWnd, bool bFullscreen, HRES
 	m_hD3D9 = LoadLibraryW(L"d3d9.dll");
 	if (m_hD3D9) {
 		(FARPROC&)m_pfDirect3DCreate9Ex = GetProcAddress(m_hD3D9, "Direct3DCreate9Ex");
+		(FARPROC&)m_pfDirect3DCreate9   = GetProcAddress(m_hD3D9, "Direct3DCreate9");
 	}
 
-	if (m_pfDirect3DCreate9Ex) {
-		m_pfDirect3DCreate9Ex(D3D_SDK_VERSION, &m_pD3D9Ex);
-		if (!m_pD3D9Ex) {
-			m_pfDirect3DCreate9Ex(D3D9b_SDK_VERSION, &m_pD3D9Ex);
-		}
-	}
-	if (!m_pD3D9Ex) {
+	// the stereo settings are not known yet, so start with 9Ex; CreateDevice() switches to plain D3D9 when needed
+	if (FAILED(CreateD3D9Interfaces(false, m_pD3D9, m_pD3D9Ex))) {
 		hr = E_FAIL;
 		_Error += L"Failed to create Direct3D 9Ex\n";
 		return;
 	}
-	m_pD3D9 = m_pD3D9Ex;
+}
+
+// Creates either an IDirect3D9Ex (Direct3DCreate9Ex) or a plain IDirect3D9 (Direct3DCreate9, pD3DEx is left null).
+// The NVIDIA 3D Vision driver honours the NV3D stereo signature only on a plain device.
+HRESULT CDX9AllocatorPresenter::CreateD3D9Interfaces(bool bPlain, CComPtr<IDirect3D9>& pD3D, CComPtr<IDirect3D9Ex>& pD3DEx)
+{
+	CComPtr<IDirect3D9>   pNewD3D;
+	CComPtr<IDirect3D9Ex> pNewD3DEx;
+
+	if (bPlain) {
+		if (m_pfDirect3DCreate9) {
+			pNewD3D.Attach(m_pfDirect3DCreate9(D3D_SDK_VERSION));
+			if (!pNewD3D) {
+				pNewD3D.Attach(m_pfDirect3DCreate9(D3D9b_SDK_VERSION));
+			}
+		}
+	} else if (m_pfDirect3DCreate9Ex) {
+		m_pfDirect3DCreate9Ex(D3D_SDK_VERSION, &pNewD3DEx);
+		if (!pNewD3DEx) {
+			m_pfDirect3DCreate9Ex(D3D9b_SDK_VERSION, &pNewD3DEx);
+		}
+		pNewD3D = pNewD3DEx;
+	}
+
+	if (!pNewD3D) {
+		return E_FAIL;
+	}
+
+	pD3D   = pNewD3D;
+	pD3DEx = pNewD3DEx;
+
+	return S_OK;
 }
 
 CDX9AllocatorPresenter::~CDX9AllocatorPresenter()
@@ -521,10 +548,31 @@ HRESULT CDX9AllocatorPresenter::CreateDevice(CString &_Error)
 		return E_UNEXPECTED;
 	}
 
+	// STEREO3D_TopBottom_to_NV3D needs a plain Direct3DCreate9 + IDirect3D9::CreateDevice device (m_pD3D9Ex/m_pDevice9Ex stay null).
+	// Switching between the plain and the 9Ex mode needs a new D3D9 object and a new device (not a Reset).
+	const bool bPlainD3D9 = IsPlainD3D9Mode();
+	bool bD3D9ModeChanged = false;
+	if (bPlainD3D9 == !!m_pD3D9Ex) {
+		DLog(L"    => D3D9 mode changed: %s", bPlainD3D9 ? L"9Ex -> plain" : L"plain -> 9Ex");
+
+		m_pDevice9Refresh.Release();
+		m_pDevice9.Release();
+		m_pDevice9Ex.Release();
+
+		HRESULT hrD3D = CreateD3D9Interfaces(bPlainD3D9, m_pD3D9, m_pD3D9Ex);
+		if (FAILED(hrD3D)) {
+			_Error += bPlainD3D9 ? L"Failed to create Direct3D 9\n" : L"Failed to create Direct3D 9Ex\n";
+			return hrD3D;
+		}
+		bD3D9ModeChanged = true;
+	}
+	DLog(bPlainD3D9 ? L"CreateDevice (plain D3D9, NV3D mode)" : L"CreateDevice (D3D9Ex)");
+
 	m_AdapterCount = m_pD3D9->GetAdapterCount();
 
 	UINT currentAdapter = GetAdapter(m_pD3D9);
-	bool bTryToReset = (currentAdapter == m_CurrentAdapter);
+	// a plain device is always re-created: Reset() would need every D3DPOOL_DEFAULT resource released first (not needed with 9Ex)
+	bool bTryToReset = (currentAdapter == m_CurrentAdapter) && !bD3D9ModeChanged && !bPlainD3D9;
 
 	if (m_bNeedCreateWindow || !bTryToReset) {
 		m_bNeedCreateWindow = false;
@@ -679,12 +727,21 @@ HRESULT CDX9AllocatorPresenter::CreateDevice(CString &_Error)
 		if (!bTryToReset) {
 			m_pDevice9.Release();
 			m_pDevice9Ex.Release();
-			hr = m_pD3D9Ex->CreateDeviceEx(
-					m_CurrentAdapter, D3DDEVTYPE_HAL, m_FocusThread->GetFocusWindow(),
-					GetVertexProcessing() | D3DCREATE_FPU_PRESERVE | D3DCREATE_MULTITHREADED | D3DCREATE_ENABLE_PRESENTSTATS | D3DCREATE_NOWINDOWCHANGES, //D3DCREATE_MANAGED
-					&m_d3dpp, &d3ddmEx, &m_pDevice9Ex);
-			m_pDevice9 = m_pDevice9Ex;
-			DLog(L"    => CreateDeviceEx(fullscreen) : %s", S_OK == hr ? L"S_OK" : GetWindowsErrorMessage(hr, m_hD3D9).GetString());
+			if (m_pD3D9Ex) {
+				hr = m_pD3D9Ex->CreateDeviceEx(
+						m_CurrentAdapter, D3DDEVTYPE_HAL, m_FocusThread->GetFocusWindow(),
+						GetVertexProcessing() | D3DCREATE_FPU_PRESERVE | D3DCREATE_MULTITHREADED | D3DCREATE_ENABLE_PRESENTSTATS | D3DCREATE_NOWINDOWCHANGES, //D3DCREATE_MANAGED
+						&m_d3dpp, &d3ddmEx, &m_pDevice9Ex);
+				m_pDevice9 = m_pDevice9Ex;
+				DLog(L"    => CreateDeviceEx(fullscreen) : %s", S_OK == hr ? L"S_OK" : GetWindowsErrorMessage(hr, m_hD3D9).GetString());
+			} else {
+				// plain D3D9: no PRESENTSTATS (Ex-only); the refresh rate is taken from m_d3dpp.FullScreen_RefreshRateInHz
+				hr = m_pD3D9->CreateDevice(
+						m_CurrentAdapter, D3DDEVTYPE_HAL, m_FocusThread->GetFocusWindow(),
+						GetVertexProcessing() | D3DCREATE_FPU_PRESERVE | D3DCREATE_MULTITHREADED | D3DCREATE_NOWINDOWCHANGES,
+						&m_d3dpp, &m_pDevice9);
+				DLog(L"    => CreateDevice(fullscreen, plain) : %s", S_OK == hr ? L"S_OK" : GetWindowsErrorMessage(hr, m_hD3D9).GetString());
+			}
 		}
 
 		if (m_pDevice9) {
@@ -694,7 +751,8 @@ HRESULT CDX9AllocatorPresenter::CreateDevice(CString &_Error)
 	} else {
 		m_d3dpp.Windowed = TRUE;
 		m_d3dpp.hDeviceWindow = m_hWndVR ? m_hWndVR : m_hWnd;
-		if (m_ExtraSets.iPresentMode == 0 || m_bPreviewMode) {
+		if (m_ExtraSets.iPresentMode == 0 || m_bPreviewMode || !m_pD3D9Ex) {
+			// D3DSWAPEFFECT_FLIPEX is Ex-only, so a plain device always uses COPY
 			m_d3dpp.SwapEffect = D3DSWAPEFFECT_COPY;
 		}
 		else {
@@ -724,12 +782,20 @@ HRESULT CDX9AllocatorPresenter::CreateDevice(CString &_Error)
 			m_pDevice9Ex.Release();
 			// We can get 0x8876086a here when switching from two displays to one display using Win + P (Windows 7)
 			// Cause: We might not reinitialize dx correctly during the switch
-			hr = m_pD3D9Ex->CreateDeviceEx(
-					m_CurrentAdapter, D3DDEVTYPE_HAL, m_hWndVR ? m_hWndVR : m_hWnd,
-					GetVertexProcessing() | D3DCREATE_FPU_PRESERVE | D3DCREATE_MULTITHREADED | D3DCREATE_ENABLE_PRESENTSTATS, //D3DCREATE_MANAGED
-					&m_d3dpp, nullptr, &m_pDevice9Ex);
-			m_pDevice9 = m_pDevice9Ex;
-			DLog(L"    => CreateDeviceEx(window) : %s", S_OK == hr ? L"S_OK" : GetWindowsErrorMessage(hr, m_hD3D9).GetString());
+			if (m_pD3D9Ex) {
+				hr = m_pD3D9Ex->CreateDeviceEx(
+						m_CurrentAdapter, D3DDEVTYPE_HAL, m_hWndVR ? m_hWndVR : m_hWnd,
+						GetVertexProcessing() | D3DCREATE_FPU_PRESERVE | D3DCREATE_MULTITHREADED | D3DCREATE_ENABLE_PRESENTSTATS, //D3DCREATE_MANAGED
+						&m_d3dpp, nullptr, &m_pDevice9Ex);
+				m_pDevice9 = m_pDevice9Ex;
+				DLog(L"    => CreateDeviceEx(window) : %s", S_OK == hr ? L"S_OK" : GetWindowsErrorMessage(hr, m_hD3D9).GetString());
+			} else {
+				hr = m_pD3D9->CreateDevice(
+						m_CurrentAdapter, D3DDEVTYPE_HAL, m_hWndVR ? m_hWndVR : m_hWnd,
+						GetVertexProcessing() | D3DCREATE_FPU_PRESERVE | D3DCREATE_MULTITHREADED,
+						&m_d3dpp, &m_pDevice9);
+				DLog(L"    => CreateDevice(window, plain) : %s", S_OK == hr ? L"S_OK" : GetWindowsErrorMessage(hr, m_hD3D9).GetString());
+			}
 		}
 
 		if (m_pDevice9) {
@@ -791,8 +857,9 @@ HRESULT CDX9AllocatorPresenter::CreateDevice(CString &_Error)
 	m_strProcessingFmt = GetD3DFormatStr(m_SurfaceFmt);
 	m_strBackbufferFmt = GetD3DFormatStr(m_BackbufferFmt);
 
-	if (!m_pDevice9Refresh) {
-		CComPtr<IDirect3DDevice9Ex> pDevice9ExRefresh;
+	// The raster-status device is only for stats. In the NVIDIA 3D Vision mode a second device beside the
+	// exclusive fullscreen one could disturb the stereo driver, so don't create it there.
+	if (!m_pDevice9Refresh && !(IsPlainD3D9Mode() && m_bIsFullscreen)) {
 		D3DPRESENT_PARAMETERS d3dpp = { 0 };
 		d3dpp.Windowed = TRUE;
 		d3dpp.BackBufferWidth = 640;
@@ -802,12 +869,21 @@ HRESULT CDX9AllocatorPresenter::CreateDevice(CString &_Error)
 		d3dpp.SwapEffect = D3DSWAPEFFECT_DISCARD;
 		d3dpp.Flags = D3DPRESENTFLAG_VIDEO;
 
-		hr = m_pD3D9Ex->CreateDeviceEx(
-				m_CurrentAdapter, D3DDEVTYPE_HAL, GetShellWindow(),
-				D3DCREATE_SOFTWARE_VERTEXPROCESSING | D3DCREATE_MULTITHREADED | D3DCREATE_FPU_PRESERVE,
-				&d3dpp, nullptr, &pDevice9ExRefresh);
-		m_pDevice9Refresh = pDevice9ExRefresh;
-		DLog(L"    => CreateDeviceEx(m_pDevice9Refresh) : %s", S_OK == hr ? L"S_OK" : GetWindowsErrorMessage(hr, m_hD3D9).GetString());
+		if (m_pD3D9Ex) {
+			CComPtr<IDirect3DDevice9Ex> pDevice9ExRefresh;
+			hr = m_pD3D9Ex->CreateDeviceEx(
+					m_CurrentAdapter, D3DDEVTYPE_HAL, GetShellWindow(),
+					D3DCREATE_SOFTWARE_VERTEXPROCESSING | D3DCREATE_MULTITHREADED | D3DCREATE_FPU_PRESERVE,
+					&d3dpp, nullptr, &pDevice9ExRefresh);
+			m_pDevice9Refresh = pDevice9ExRefresh;
+			DLog(L"    => CreateDeviceEx(m_pDevice9Refresh) : %s", S_OK == hr ? L"S_OK" : GetWindowsErrorMessage(hr, m_hD3D9).GetString());
+		} else {
+			hr = m_pD3D9->CreateDevice(
+					m_CurrentAdapter, D3DDEVTYPE_HAL, GetShellWindow(),
+					D3DCREATE_SOFTWARE_VERTEXPROCESSING | D3DCREATE_MULTITHREADED | D3DCREATE_FPU_PRESERVE,
+					&d3dpp, &m_pDevice9Refresh);
+			DLog(L"    => CreateDevice(m_pDevice9Refresh, plain) : %s", S_OK == hr ? L"S_OK" : GetWindowsErrorMessage(hr, m_hD3D9).GetString());
+		}
 	}
 
 	if (!bTryToReset) {
@@ -835,6 +911,13 @@ HRESULT CDX9AllocatorPresenter::ResetD3D9Device()
 	DLog(L"CDX9AllocatorPresenter::ResetD3D9Device()");
 
 	CAutoLock cRenderLock(&m_RenderLock);
+
+	if (!m_pD3D9Ex) {
+		// A plain device can't be Reset while D3DPOOL_DEFAULT resources (video surfaces, textures, subpics) exist,
+		// so request a full device re-creation instead (the callers send a reset request on failure).
+		DLog(L"    => plain D3D9 device: full re-creation needed");
+		return E_FAIL;
+	}
 
 	CSize backBufferSize;
 	GetMaxResolution(m_pD3D9, backBufferSize);
@@ -1713,21 +1796,16 @@ STDMETHODIMP_(bool) CDX9AllocatorPresenter::DisplayChange()
 
 	ASSERT(m_MainThreadId == GetCurrentThreadId());
 
+	CComPtr<IDirect3D9>   pD3D;
 	CComPtr<IDirect3D9Ex> pD3DEx;
 
-	if (m_pfDirect3DCreate9Ex) {
-		m_pfDirect3DCreate9Ex(D3D_SDK_VERSION, &pD3DEx);
-		if (!pD3DEx) {
-			m_pfDirect3DCreate9Ex(D3D9b_SDK_VERSION, &pD3DEx);
-		}
-	}
-
-	if (pD3DEx) {
-		const UINT adapterCount = pD3DEx->GetAdapterCount();
+	// create the same kind of D3D9 object as CreateDevice() (plain for NV3D mode, 9Ex otherwise)
+	if (SUCCEEDED(CreateD3D9Interfaces(IsPlainD3D9Mode(), pD3D, pD3DEx))) {
+		const UINT adapterCount = pD3D->GetAdapterCount();
 		if (adapterCount != m_AdapterCount) {
 			m_AdapterCount = adapterCount;
 			m_pD3D9Ex = pD3DEx;
-			m_pD3D9 = m_pD3D9Ex;
+			m_pD3D9 = pD3D;
 		}
 	}
 
@@ -1782,6 +1860,24 @@ STDMETHODIMP_(void) CDX9AllocatorPresenter::SetPosition(RECT w, RECT v)
 
 	if (bWindowSizeChanged) {
 		m_bFont3DUpdate = true; // do not set "false" here
+	}
+}
+
+STDMETHODIMP_(void) CDX9AllocatorPresenter::SetStereo3DSettings(Stereo3DSettings* pStereo3DSets)
+{
+	if (pStereo3DSets) {
+		CAutoLock cRenderLock(&m_RenderLock);
+
+		const bool bWasPlain = IsPlainD3D9Mode();
+		__super::SetStereo3DSettings(pStereo3DSets);
+
+		// switching into/out of STEREO3D_TopBottom_to_NV3D needs another D3D9 object type, so the device must be
+		// fully re-created. WM_RESET_DEVICE -> ResetDevice() -> CreateDevice() does it (it sees the mode mismatch).
+		if (bWasPlain != IsPlainD3D9Mode() && m_pDevice9) {
+			DLog(L"CDX9AllocatorPresenter::SetStereo3DSettings() : NV3D mode changed - need re-create the device");
+			m_bPendingResetDevice = true;
+			SendResetRequest();
+		}
 	}
 }
 

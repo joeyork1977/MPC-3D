@@ -531,6 +531,8 @@ HRESULT CDX9RenderingEngine::Stereo3DTransform(IDirect3DSurface9* pRenderTarget,
 			m_pDevice9->SetPixelShader(nullptr);
 		}
 	}
+	// TODO: STEREO3D_TopBottom_to_NV3D - copy the eyes (screen-space texture, top/bottom) into a side-by-side
+	// surface carrying the NV3D stereo signature (plain D3D9 device only) and StretchRect it to the backbuffer.
 
 	return hr;
 }

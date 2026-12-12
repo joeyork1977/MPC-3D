@@ -328,8 +328,8 @@ BEGIN_MESSAGE_MAP(CMainFrame, CFrameWnd)
 	ON_COMMAND_RANGE(ID_ASPECTRATIO_START, ID_ASPECTRATIO_END, OnViewAspectRatio)
 	ON_UPDATE_COMMAND_UI_RANGE(ID_ASPECTRATIO_START, ID_ASPECTRATIO_END, OnUpdateViewAspectRatio)
 	ON_COMMAND(ID_ASPECTRATIO_NEXT, OnViewAspectRatioNext)
-	ON_COMMAND_RANGE(ID_STEREO3D_AUTO, ID_STEREO3D_OVERUNDER, OnViewStereo3DMode)
-	ON_UPDATE_COMMAND_UI_RANGE(ID_STEREO3D_AUTO, ID_STEREO3D_OVERUNDER, OnUpdateViewStereo3DMode)
+	ON_COMMAND_RANGE(ID_STEREO3D_AUTO, ID_STEREO3D_FRAMEPACKED_NV, OnViewStereo3DMode)
+	ON_UPDATE_COMMAND_UI_RANGE(ID_STEREO3D_AUTO, ID_STEREO3D_FRAMEPACKED_NV, OnUpdateViewStereo3DMode)
 	ON_UPDATE_COMMAND_UI(ID_STEREO3D_SWAP_LEFTRIGHT, OnUpdateViewSwapLeftRight)
 	ON_COMMAND(ID_STEREO3D_SWAP_LEFTRIGHT, OnViewSwapLeftRight)
 	ON_COMMAND_RANGE(ID_ONTOP_NEVER, ID_ONTOP_WHILEPLAYINGVIDEO, OnViewOntop)
@@ -4584,12 +4584,7 @@ void CMainFrame::OnFilePostOpenMedia(std::unique_ptr<OpenMediaData>& pOMD)
 		pEFC->Flt_GetInt("decode_mode_mvc", &bMvcActive);
 	}
 
-	if (s.iStereo3DMode == STEREO3D_ROWINTERLEAVED || s.iStereo3DMode == STEREO3D_ROWINTERLEAVED_2X
-			|| (s.iStereo3DMode == STEREO3D_AUTO && bMvcActive && !m_pBFmadVR)) {
-		rs.Stereo3DSets.iTransform = STEREO3D_HalfOverUnder_to_Interlace;
-	} else {
-		rs.Stereo3DSets.iTransform = STEREO3D_AsIs;
-	}
+	rs.Stereo3DSets.iTransform = GetStereo3DTransform(s.iStereo3DMode, bMvcActive);
 	rs.Stereo3DSets.bSwapLR = s.bStereo3DSwapLR;
 	if (m_pCAP) {
 		m_pCAP->SetStereo3DSettings(&rs.Stereo3DSets);
@@ -8112,6 +8107,33 @@ void CMainFrame::OnViewAspectRatioNext()
 	OnViewAspectRatio(nID);
 }
 
+// maps the Stereo 3D menu mode to the MVC decoder output mode
+int CMainFrame::GetStereo3DMvcOutputMode(int iStereo3DMode)
+{
+	switch (iStereo3DMode) {
+	case STEREO3D_MONO:              return MVC_OUTPUT_Mono;
+	case STEREO3D_ROWINTERLEAVED:    return MVC_OUTPUT_HalfTopBottom;
+	case STEREO3D_ROWINTERLEAVED_2X: return MVC_OUTPUT_TopBottom;
+	case STEREO3D_HALFOVERUNDER:     return MVC_OUTPUT_HalfTopBottom;
+	case STEREO3D_OVERUNDER:         return MVC_OUTPUT_TopBottom;
+	case STEREO3D_FRAMEPACKED_NV:    return MVC_OUTPUT_TopBottom;
+	}
+	return MVC_OUTPUT_Auto;
+}
+
+// maps the Stereo 3D menu mode to the renderer transform
+int CMainFrame::GetStereo3DTransform(int iStereo3DMode, BOOL bMvcActive) const
+{
+	if (iStereo3DMode == STEREO3D_ROWINTERLEAVED || iStereo3DMode == STEREO3D_ROWINTERLEAVED_2X
+			|| (iStereo3DMode == STEREO3D_AUTO && bMvcActive && !m_pBFmadVR)) {
+		return STEREO3D_HalfOverUnder_to_Interlace;
+	}
+	if (iStereo3DMode == STEREO3D_FRAMEPACKED_NV) {
+		return STEREO3D_TopBottom_to_NV3D;
+	}
+	return STEREO3D_AsIs;
+}
+
 void CMainFrame::OnUpdateViewStereo3DMode(CCmdUI* pCmdUI)
 {
 	bool bCheck = AfxGetAppSettings().iStereo3DMode == (pCmdUI->m_nID - ID_STEREO3D_AUTO);
@@ -8124,30 +8146,18 @@ void CMainFrame::OnViewStereo3DMode(UINT nID)
 	CRenderersSettings& rs = s.m_VRSettings;
 
 	s.iStereo3DMode = nID - ID_STEREO3D_AUTO;
-	ASSERT(s.iStereo3DMode >= STEREO3D_AUTO && s.iStereo3DMode <= STEREO3D_OVERUNDER);
+	ASSERT(s.iStereo3DMode >= STEREO3D_AUTO && s.iStereo3DMode <= STEREO3D_FRAMEPACKED_NV);
 
 	BOOL bMvcActive = FALSE;
 	if (CComQIPtr<IExFilterConfig> pEFC = FindFilter(__uuidof(CMPCVideoDecFilter), m_pGB)) {
-		int iMvcOutputMode = MVC_OUTPUT_Auto;
-		switch (s.iStereo3DMode) {
-		case STEREO3D_MONO:              iMvcOutputMode = MVC_OUTPUT_Mono;          break;
-		case STEREO3D_ROWINTERLEAVED:    iMvcOutputMode = MVC_OUTPUT_HalfTopBottom; break;
-		case STEREO3D_ROWINTERLEAVED_2X: iMvcOutputMode = MVC_OUTPUT_TopBottom;     break;
-		case STEREO3D_HALFOVERUNDER:     iMvcOutputMode = MVC_OUTPUT_HalfTopBottom; break;
-		case STEREO3D_OVERUNDER:         iMvcOutputMode = MVC_OUTPUT_TopBottom;     break;
-		}
+		const int iMvcOutputMode = GetStereo3DMvcOutputMode(s.iStereo3DMode);
 		const int mvc_mode_value = (iMvcOutputMode << 16) | (s.bStereo3DSwapLR ? 1 : 0);
 
 		pEFC->Flt_SetInt("mvc_mode", mvc_mode_value);
 		pEFC->Flt_GetInt("decode_mode_mvc", &bMvcActive);
 	}
 
-	if (s.iStereo3DMode == STEREO3D_ROWINTERLEAVED || s.iStereo3DMode == STEREO3D_ROWINTERLEAVED_2X
-			|| (s.iStereo3DMode == STEREO3D_AUTO && bMvcActive && !m_pBFmadVR)) {
-		rs.Stereo3DSets.iTransform = STEREO3D_HalfOverUnder_to_Interlace;
-	} else {
-		rs.Stereo3DSets.iTransform = STEREO3D_AsIs;
-	}
+	rs.Stereo3DSets.iTransform = GetStereo3DTransform(s.iStereo3DMode, bMvcActive);
 	rs.Stereo3DSets.bSwapLR = s.bStereo3DSwapLR;
 	if (m_pCAP) {
 		m_pCAP->SetStereo3DSettings(&rs.Stereo3DSets);
@@ -8171,14 +8181,7 @@ void CMainFrame::OnViewSwapLeftRight()
 	IFilterGraph* pFG = m_pGB;
 	if (pFG) {
 		if (CComQIPtr<IExFilterConfig> pEFC = FindFilter(__uuidof(CMPCVideoDecFilter), pFG)) {
-			int iMvcOutputMode = MVC_OUTPUT_Auto;
-			switch (s.iStereo3DMode) {
-			case STEREO3D_MONO:              iMvcOutputMode = MVC_OUTPUT_Mono;          break;
-			case STEREO3D_ROWINTERLEAVED:    iMvcOutputMode = MVC_OUTPUT_HalfTopBottom; break;
-			case STEREO3D_ROWINTERLEAVED_2X: iMvcOutputMode = MVC_OUTPUT_TopBottom;     break;
-			case STEREO3D_HALFOVERUNDER:     iMvcOutputMode = MVC_OUTPUT_HalfTopBottom; break;
-			case STEREO3D_OVERUNDER:         iMvcOutputMode = MVC_OUTPUT_TopBottom;     break;
-			}
+			const int iMvcOutputMode = GetStereo3DMvcOutputMode(s.iStereo3DMode);
 			const int mvc_mode_value = (iMvcOutputMode << 16) | (s.bStereo3DSwapLR ? 1 : 0);
 
 			pEFC->Flt_SetInt("mvc_mode", mvc_mode_value);

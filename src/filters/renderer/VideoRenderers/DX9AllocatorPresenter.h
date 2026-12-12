@@ -64,6 +64,7 @@ namespace DSObjects
 
 		HMODULE m_hD3D9;
 		HRESULT (__stdcall * m_pfDirect3DCreate9Ex)(UINT SDKVersion, IDirect3D9Ex**) = nullptr;
+		IDirect3D9* (__stdcall * m_pfDirect3DCreate9)(UINT SDKVersion) = nullptr; // plain D3D9, used for STEREO3D_TopBottom_to_NV3D
 
 		CCritSec m_RenderLock;
 
@@ -77,6 +78,9 @@ namespace DSObjects
 
 		HANDLE LockD3DDevice();
 		void UnlockD3DDevice(HANDLE& lockOwner);
+
+		bool IsPlainD3D9Mode() const { return m_Stereo3DSets.iTransform == STEREO3D_TopBottom_to_NV3D; }
+		HRESULT CreateD3D9Interfaces(bool bPlain, CComPtr<IDirect3D9>& pD3D, CComPtr<IDirect3D9Ex>& pD3DEx);
 
 		HRESULT CreateDevice(CString &_Error);
 		HRESULT AllocSurfaces();
@@ -245,6 +249,7 @@ namespace DSObjects
 		STDMETHODIMP_(void) ResetStats() override;
 		STDMETHODIMP_(void) SetPosition(RECT w, RECT v) override;
 		STDMETHODIMP_(void) SetExtraSettings(ExtraRendererSettings* pExtraSets) override;
+		STDMETHODIMP_(void) SetStereo3DSettings(Stereo3DSettings* pStereo3DSets) override;
 
 		// ID3DFullscreenControl
 		STDMETHODIMP SetD3DFullscreen(bool fEnabled);

@@ -42,6 +42,7 @@ enum {
 enum {
 	STEREO3D_AsIs = 0,
 	STEREO3D_HalfOverUnder_to_Interlace,
+	STEREO3D_TopBottom_to_NV3D, // requires a plain (non-Ex) D3D9 device, see CDX9AllocatorPresenter::CreateDevice
 };
 
 enum :int {
