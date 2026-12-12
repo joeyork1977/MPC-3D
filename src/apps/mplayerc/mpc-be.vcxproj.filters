@@ -330,6 +330,9 @@
     <ClCompile Include="Content.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="BDNavigator.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
     <ClCompile Include="DiskImage.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
@@ -510,6 +513,9 @@
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="OSD.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="BDNavigator.h">
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="DiskImage.h">

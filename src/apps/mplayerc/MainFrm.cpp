@@ -22,6 +22,8 @@
 #include "stdafx.h"
 
 #include "MainFrm.h"
+#include <IMPC3DOverlay.h>
+#include "libbluray/keys.h"
 #include <afxglobals.h>
 #include <..\src\mfc\afximpl.h>
 
@@ -205,6 +207,7 @@ BEGIN_MESSAGE_MAP(CMainFrame, CFrameWnd)
 	ON_MESSAGE(WM_RESET_DEVICE, OnResetDevice)
 
 	ON_MESSAGE(WM_POSTOPEN, OnPostOpen)
+	ON_MESSAGE(WM_BDNAV, OnBDNav)
 
 	ON_MESSAGE_VOID(WM_SAVESETTINGS, SaveAppSettings)
 
@@ -1320,6 +1323,9 @@ BOOL CMainFrame::PreTranslateMessage(MSG* pMsg)
 	if (m_bMenu3D && HandleMenu3DMessage(pMsg)) {
 		return TRUE;
 	}
+	if (!m_bMenu3D && m_pBDNav && m_pBDNav->IsMenuVisible() && HandleBDNavMessage(pMsg)) {
+		return TRUE;
+	}
 
 	if (pMsg->message == WM_KEYDOWN) {
 		if (pMsg->wParam == VK_ESCAPE) {
@@ -1339,6 +1345,10 @@ BOOL CMainFrame::PreTranslateMessage(MSG* pMsg)
 			PostMessageW(WM_COMMAND, ID_NAVIGATE_SKIPFORWARD);
 			return TRUE;
 		}
+	} else if (pMsg->message == WM_SYSKEYDOWN && pMsg->wParam == VK_F4 && IsD3DFullScreenMode()) {
+		// MPC-3D: Alt+F4 lands on the D3D fullscreen window, which doesn't close the player; close it here
+		PostMessageW(WM_COMMAND, ID_FILE_EXIT);
+		return TRUE;
 	} else if (pMsg->message == WM_SYSKEYDOWN && pMsg->wParam == VK_MENU
 			&& (m_bIsMadVRExclusiveMode || m_bIsMPCVRExclusiveMode || CursorOnD3DFullScreenWindow())) {
 		// disable pressing Alt on D3D FullScreen window/madVR Exclusive/MPCVR Exclusive.
@@ -2565,6 +2575,9 @@ void CMainFrame::OnTimer(UINT_PTR nIDEvent)
 
 						m_pMS->GetDuration(&rtDur);
 						m_pMS->GetCurrentPosition(&rtNow);
+						if (m_pBDNav && !m_bBDNavOpening) {
+							m_pBDNav->SetPlayerPosition(rtNow);
+						}
 
 						if (m_abRepeatPositionBEnabled && rtNow >= m_abRepeatPositionB) {
 							PerformABRepeat();
@@ -3121,6 +3134,12 @@ bool CMainFrame::DoAfterPlaybackEvent()
 bool CMainFrame::GraphEventComplete()
 {
 	m_bGraphEventComplete = true;
+
+	if (m_pBDNav) {
+		// disc navigation decides what comes next (the last frame stays on screen meanwhile)
+		m_pBDNav->PlayerReachedEnd();
+		return false;
+	}
 
 	CAppSettings& s = AfxGetAppSettings();
 
@@ -4579,6 +4598,15 @@ void CMainFrame::OnFilePostOpenMedia(std::unique_ptr<OpenMediaData>& pOMD)
 	ASSERT(m_eMediaLoadState == MLS_LOADING);
 	SetLoadState(MLS_LOADED);
 
+	if (m_pBDNav) {
+		m_bIsBDPlay = TRUE;
+		if (m_bBDNavOpening) {
+			m_bBDNavOpening = false;
+			m_pBDNav->PlaylistOpened();
+		}
+		ApplyBDOverlay();
+	}
+
 	// destroy invisible top-level d3dfs window if there is no video renderer
 	if (IsD3DFullScreenMode() && !m_pD3DFS) {
 		DestroyD3DWindow();
@@ -4912,7 +4940,9 @@ void CMainFrame::OnFilePostCloseMedia()
 
 	SetAlwaysOnTop(s.iOnTop);
 
-	m_bIsBDPlay = FALSE;
+	if (!m_bBDNavSwitch) {
+		m_bIsBDPlay = FALSE;
+	}
 
 	// close all menus
 	SendMessageW(WM_CANCELMODE);
@@ -4928,8 +4958,13 @@ void CMainFrame::OnFilePostCloseMedia()
 
 	SetAudioPicture(FALSE);
 
-	if (m_bNeedUnmountImage) {
-		m_DiskImage.UnmountDiskImage();
+	if (m_bBDNavSwitch) {
+		// the disc navigator opens the next playlist of the same disc
+	} else {
+		StopBDNavigator();
+		if (m_bNeedUnmountImage) {
+			m_DiskImage.UnmountDiskImage();
+		}
 	}
 	m_bNeedUnmountImage = TRUE;
 
@@ -8207,7 +8242,7 @@ void CMainFrame::OnViewStereo3DMode(UINT nID)
 			}
 			s.iStereo3DMode = iNewMode;
 			const REFERENCE_TIME rtPos = GetPos();
-			OpenCurPlaylistItem(rtPos, FALSE);
+			ReopenCurrentAt(rtPos);
 			return;
 		}
 	}
@@ -8229,7 +8264,7 @@ void CMainFrame::OnViewStereo3DMode(UINT nID)
 			}
 			const REFERENCE_TIME rtPos = GetPos();
 			m_OSD.DisplayMessage(OSD_TOPLEFT, ResStr(IDS_FRAMEPACKED_SWITCHED_RENDERER), 4000);
-			OpenCurPlaylistItem(rtPos, FALSE);
+			ReopenCurrentAt(rtPos);
 		}
 		return;
 	}
@@ -10081,6 +10116,15 @@ void CMainFrame::OnNavigateMenu(UINT nID)
 {
 	nID -= ID_NAVIGATE_TITLEMENU;
 
+	if (m_pBDNav) {
+		if (nID == 0) {
+			m_pBDNav->MenuCall();      // Title Menu = disc top menu
+		} else if (nID == 1) {
+			m_pBDNav->PopupMenu();     // Root Menu = pop-up menu
+		}
+		return;
+	}
+
 	if (m_eMediaLoadState != MLS_LOADED || GetPlaybackMode() != PM_DVD) {
 		return;
 	}
@@ -10098,6 +10142,11 @@ void CMainFrame::OnUpdateNavigateMenu(CCmdUI* pCmdUI)
 {
 	UINT nID = pCmdUI->m_nID - ID_NAVIGATE_TITLEMENU;
 	ULONG ulUOPs;
+
+	if (m_pBDNav) {
+		pCmdUI->Enable(nID == 0 || (nID == 1 && m_pBDNav->IsPopupAvailable()));
+		return;
+	}
 
 	if (m_eMediaLoadState != MLS_LOADED || GetPlaybackMode() != PM_DVD
 			|| FAILED(m_pDVDI->GetCurrentUOPS(&ulUOPs))) {
@@ -11891,6 +11940,7 @@ void CMainFrame::MoveVideoWindow(bool bShowStats/* = false*/, bool bForcedSetVid
 			rVid.bottom = std::round(dBottom);
 		}
 
+		m_rcBDVideo = rVid;
 		if (m_pCAP) {
 			m_pCAP->SetPosition(rWnd, rVid);
 		} else {
@@ -19901,6 +19951,19 @@ BOOL CMainFrame::OpenBD(const CString& path, REFERENCE_TIME rtStart, BOOL bAddRe
 			m_bIsBDPlay = TRUE;
 			m_LastOpenBDPath = bdmv_folder;
 
+			// disc menus: libbluray runs the disc's navigation and asks for the playlists to play
+			if (mpls_file.IsEmpty() && (rtStart == INVALID_TIME || rtStart <= 0)
+					&& AfxGetAppSettings().bBDShowMenu && StartBDNavigator(bdmv_folder)) {
+				const auto rtMinMPlsDuration = (REFERENCE_TIME)AfxGetAppSettings().nMinMPlsDuration * 60 * UNITS;
+				m_BDPlaylists.clear();
+				for (const auto& item : Playlist) {
+					if (item.Duration() >= rtMinMPlsDuration) {
+						m_BDPlaylists.emplace_back(item);
+					}
+				}
+				return TRUE;
+			}
+
 			if (OpenFile(mpls_file.GetLength() ? mpls_file : main_mpls_file, rtStart, FALSE) == TRUE) {
 				const auto rtMinMPlsDuration = (REFERENCE_TIME)AfxGetAppSettings().nMinMPlsDuration * 60 * UNITS;
 				m_BDPlaylists.clear();
@@ -21725,4 +21788,233 @@ CPoint CMainFrame::GetMenu3DCursorPos()
 		m_pVideoWnd->ScreenToClient(&pt);
 	}
 	return pt;
+}
+
+// Blu-ray disc menus (libbluray)
+
+bool CMainFrame::StartBDNavigator(const CString& bdmvFolder)
+{
+	StopBDNavigator();
+
+	CString error;
+	if (!CBDNavigator::IsLibraryAvailable(error)) {
+		DLog(L"CMainFrame::StartBDNavigator() : %s", error.GetString());
+		return false;
+	}
+
+	// the menu graphics are drawn by EVR (custom presenter), the renderer frame packed 3D uses too
+	if (GetRenderersSettings().iVideoRenderer != VIDRNDT_EVR_CP) {
+		m_OSD.DisplayMessage(OSD_TOPLEFT, L"Disc menus need the EVR (custom presenter) video renderer - playing the main movie.", 5000);
+		return false;
+	}
+
+	CAppSettings& s = AfxGetAppSettings();
+	CBDNavigator::Settings st;
+
+	// Java for BD-J menus: the one installed beside the player, else libbluray looks for one
+	const CString jre = GetProgramDir() + L"jre";
+	if (::PathIsDirectoryW(jre + L"\\bin")) {
+		st.strJavaHome = jre;
+	}
+	PWSTR appData = nullptr;
+	if (SUCCEEDED(SHGetKnownFolderPath(FOLDERID_RoamingAppData, 0, nullptr, &appData))) {
+		st.strStorageRoot = CString(appData) + L"\\MPC-3D\\bluray";
+		CoTaskMemFree(appData);
+	}
+	const auto& lr = CMPlayerCApp::languageResources[s.iCurrentLanguage];
+	if (lr.iso6392 && wcslen(lr.iso6392) == 3) {
+		st.strLanguage = CStringA(lr.iso6392);
+	}
+	st.b3D = true;
+
+	CString root = bdmvFolder.Left(bdmvFolder.GetLength() - 5); // without "\BDMV"
+	if (root.GetLength() == 2 && root[1] == L':') {
+		root += L'\\';
+	}
+
+	auto nav = std::make_unique<CBDNavigator>();
+	if (!nav->Open(m_hWnd, root, st, error)) {
+		DLog(L"CMainFrame::StartBDNavigator() : %s", error.GetString());
+		m_OSD.DisplayMessage(OSD_TOPLEFT, error + L" Playing the main movie.", 5000);
+		return false;
+	}
+
+	m_pBDNav = std::move(nav);
+	m_bBDNavOpening = false;
+	m_szBDOverlay = { 1920, 1080 };
+	return true;
+}
+
+void CMainFrame::StopBDNavigator()
+{
+	if (m_pBDNav) {
+		m_pBDNav.reset();
+		if (CComQIPtr<IMPC3DOverlay> pOverlay = m_pCAP.p) {
+			pOverlay->SetOverlayARGB(nullptr, 0, 0);
+		}
+	}
+	m_bBDNavOpening = false;
+}
+
+void CMainFrame::BDNavOpenPlaylist(int nPlaylist, REFERENCE_TIME rtStart)
+{
+	if (!m_pBDNav || nPlaylist < 0 || m_LastOpenBDPath.IsEmpty()) {
+		return;
+	}
+
+	// the same playlist again (a looping menu): seek instead of opening it again
+	if (m_eMediaLoadState == MLS_LOADED && nPlaylist == m_pBDNav->GetCurrentPlaylist()) {
+		SeekTo(rtStart, false);
+		if (GetMediaState() != State_Running) {
+			SendMessageW(WM_COMMAND, ID_PLAY_PLAY);
+		}
+		m_pBDNav->PlaylistOpened();
+		return;
+	}
+
+	CString path;
+	path.Format(L"%s\\PLAYLIST\\%05d.mpls", m_LastOpenBDPath.GetString(), nPlaylist);
+
+	m_bBDNavOpening = true;
+	m_bBDNavSwitch = true;
+	const BOOL bOK = OpenFile(path, rtStart, FALSE);
+	m_bBDNavSwitch = false;
+
+	if (!bOK && m_pBDNav) {
+		m_bBDNavOpening = false;
+		m_pBDNav->PlaylistOpened();
+	}
+}
+
+void CMainFrame::ReopenCurrentAt(REFERENCE_TIME rtPos)
+{
+	if (m_pBDNav && m_pBDNav->GetCurrentPlaylist() >= 0 && !m_LastOpenBDPath.IsEmpty()) {
+		// keep the disc navigation running: open the same playlist again with the new renderer settings
+		CString path;
+		path.Format(L"%s\\PLAYLIST\\%05d.mpls", m_LastOpenBDPath.GetString(), m_pBDNav->GetCurrentPlaylist());
+		m_bBDNavSwitch = true;
+		OpenFile(path, rtPos, FALSE);
+		m_bBDNavSwitch = false;
+		return;
+	}
+
+	OpenCurPlaylistItem(rtPos, FALSE);
+}
+
+void CMainFrame::ApplyBDOverlay()
+{
+	if (!m_pBDNav || !m_pCAP) {
+		return;
+	}
+	CComQIPtr<IMPC3DOverlay> pOverlay = m_pCAP.p;
+	if (!pOverlay) {
+		return;
+	}
+
+	std::vector<DWORD> argb;
+	int w = 0, h = 0;
+	if (m_pBDNav->GetOverlay(argb, w, h)) {
+		pOverlay->SetOverlayARGB(argb.data(), w, h);
+		m_szBDOverlay = { w, h };
+	} else {
+		pOverlay->SetOverlayARGB(nullptr, 0, 0);
+	}
+	RepaintVideo();
+}
+
+bool CMainFrame::GetBDNavMousePos(CPoint& pt)
+{
+	const CPoint c = GetMenu3DCursorPos();
+	if (m_rcBDVideo.IsRectEmpty() || !m_rcBDVideo.PtInRect(c)) {
+		return false;
+	}
+	pt.x = MulDiv(c.x - m_rcBDVideo.left, m_szBDOverlay.cx, m_rcBDVideo.Width());
+	pt.y = MulDiv(c.y - m_rcBDVideo.top, m_szBDOverlay.cy, m_rcBDVideo.Height());
+	return true;
+}
+
+bool CMainFrame::HandleBDNavMessage(const MSG* pMsg)
+{
+	switch (pMsg->message) {
+		case WM_KEYDOWN: {
+			if (GetKeyState(VK_CONTROL) < 0 || GetKeyState(VK_MENU) < 0) {
+				return false;
+			}
+			unsigned key = BD_VK_NONE;
+			const WPARAM vk = pMsg->wParam;
+			switch (vk) {
+				case VK_UP:     key = BD_VK_UP;    break;
+				case VK_DOWN:   key = BD_VK_DOWN;  break;
+				case VK_LEFT:   key = BD_VK_LEFT;  break;
+				case VK_RIGHT:  key = BD_VK_RIGHT; break;
+				case VK_RETURN: key = BD_VK_ENTER; break;
+				default:
+					if (vk >= '0' && vk <= '9') {
+						key = BD_VK_0 + (unsigned)(vk - '0');
+					} else if (vk >= VK_NUMPAD0 && vk <= VK_NUMPAD9) {
+						key = BD_VK_0 + (unsigned)(vk - VK_NUMPAD0);
+					}
+					break;
+			}
+			if (key == BD_VK_NONE) {
+				return false;
+			}
+			m_pBDNav->Key(key);
+			return true;
+		}
+		case WM_MOUSEMOVE: {
+			CPoint pt;
+			if (GetBDNavMousePos(pt)) {
+				m_pBDNav->MouseMove(pt.x, pt.y);
+			}
+			return false;
+		}
+		case WM_LBUTTONDOWN:
+		case WM_LBUTTONDBLCLK: {
+			CPoint pt;
+			return GetBDNavMousePos(pt);
+		}
+		case WM_LBUTTONUP: {
+			CPoint pt;
+			if (GetBDNavMousePos(pt)) {
+				m_pBDNav->MouseClick(pt.x, pt.y);
+				return true;
+			}
+			return false;
+		}
+	}
+	return false;
+}
+
+LRESULT CMainFrame::OnBDNav(WPARAM wParam, LPARAM lParam)
+{
+	if (!m_pBDNav) {
+		return 0;
+	}
+
+	switch (wParam) {
+		case BDNAV_OPEN_PLAYLIST:
+			BDNavOpenPlaylist(m_pBDNav->GetPendingPlaylist(), m_pBDNav->GetPendingStart());
+			break;
+		case BDNAV_SEEK:
+			if (m_eMediaLoadState == MLS_LOADED) {
+				SeekTo(m_pBDNav->GetPendingStart(), false);
+				if (GetMediaState() != State_Running) {
+					SendMessageW(WM_COMMAND, ID_PLAY_PLAY);
+				}
+			}
+			m_pBDNav->PlaylistOpened();
+			break;
+		case BDNAV_OVERLAY:
+			ApplyBDOverlay();
+			break;
+		case BDNAV_ERROR:
+			DLog(L"CMainFrame::OnBDNav() : navigation error %d", (int)lParam);
+			m_OSD.DisplayMessage(OSD_TOPLEFT, L"Disc menu error - menus are off.", 4000);
+			StopBDNavigator();
+			break;
+		default:
+			break;
+	}
+	return 0;
 }

@@ -319,10 +319,11 @@ BEGIN
     CONTROL         "Audio",IDC_RADIO4,"Button",BS_AUTORADIOBUTTON,10,86,65,8
     CONTROL         "Sous-titres",IDC_RADIO5,"Button",BS_AUTORADIOBUTTON,10,98,65,8
     LISTBOX         IDC_LIST1,79,74,208,66,WS_VSCROLL | WS_GROUP | WS_TABSTOP
-    GROUPBOX        "Réglages complémentaires",IDC_STATIC,5,140,286,37
+    GROUPBOX        "Réglages complémentaires",IDC_STATIC,5,140,286,52
     CONTROL         "Autoriser les sous-titres malentendants pour le décodeur ""Line 21""",IDC_CHECK2,
                     "Button",BS_AUTOCHECKBOX | WS_TABSTOP,10,152,278,9
     CONTROL         "Démarrer la lecture à partir du titre principal",IDC_CHECK3,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,10,164,220,9
+    CONTROL         "Blu-ray : afficher le menu du disque (sinon lire le film principal)",IDC_CHECK_BD_MENU,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,10,176,278,9
 END
 
 IDD_PPAGEPLAYBACK DIALOGEX 0, 0, 296, 264

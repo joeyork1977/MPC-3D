@@ -30,6 +30,7 @@
 #include <deque>
 #include <mutex>
 #include <ID3DFullscreenControl.h>
+#include <IMPC3DOverlay.h>
 #include <MediaOffset3D.h>
 #include "D3DUtil/D3D9Font.h"
 
@@ -43,6 +44,7 @@ namespace DSObjects
 	class CDX9AllocatorPresenter
 		: public CDX9RenderingEngine
 		, public ID3DFullscreenControl
+		, public IMPC3DOverlay
 	{
 	protected:
 		UINT	m_CurrentAdapter = UINT_MAX;
@@ -74,6 +76,14 @@ namespace DSObjects
 
 		bool                       m_bAlphaBitmapEnable = false;
 		CComPtr<IDirect3DTexture9> m_pAlphaBitmapTexture;
+
+		// IMPC3DOverlay: Blu-ray menu graphics (premultiplied ARGB, one video frame)
+		CCritSec                   m_OverlayLock;
+		std::vector<DWORD>         m_OverlayData;
+		CSize                      m_OverlaySize;
+		bool                       m_bOverlayDirty = false;
+		CComPtr<IDirect3DTexture9> m_pOverlayTexture;
+		void DrawMenuOverlay(const CRect& rDstVid);
 		MFVideoAlphaBitmapParams   m_AlphaBitmapParams = {};
 
 		HANDLE LockD3DDevice();
@@ -256,5 +266,8 @@ namespace DSObjects
 		// ID3DFullscreenControl
 		STDMETHODIMP SetD3DFullscreen(bool fEnabled);
 		STDMETHODIMP GetD3DFullscreen(bool* pfEnabled);
+
+		// IMPC3DOverlay
+		STDMETHODIMP SetOverlayARGB(const DWORD* pARGB, int width, int height);
 	};
 }

@@ -109,6 +109,7 @@
     <ClCompile Include="controls\StatusLabel.cpp" />
     <ClCompile Include="controls\WinHotkeyCtrl.cpp" />
     <ClCompile Include="CShockwaveFlash.cpp" />
+    <ClCompile Include="BDNavigator.cpp" />
     <ClCompile Include="DiskImage.cpp" />
     <ClCompile Include="FileDialogs.cpp" />
     <ClCompile Include="filters\ChaptersSouce.cpp" />
@@ -246,6 +247,7 @@
     <ClInclude Include="controls\WinHotkeyCtrl.h" />
     <ClInclude Include="CShockwaveFlash.h" />
     <ClInclude Include="DIB.h" />
+    <ClInclude Include="BDNavigator.h" />
     <ClInclude Include="DiskImage.h" />
     <ClInclude Include="FileDialogs.h" />
     <ClInclude Include="filters\ChaptersSouce.h" />

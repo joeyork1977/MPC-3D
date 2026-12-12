@@ -802,6 +802,7 @@ void CAppSettings::ResetSettings()
 	m_DVBChannels.clear();
 
 	bStartMainTitle = false;
+	bBDShowMenu = true;
 	bNormalStartDVD = true;
 
 	bRemainingTime = false;
@@ -1393,6 +1394,7 @@ void CAppSettings::LoadSettings(bool bForce/* = false*/)
 	profile.ReadUInt(IDS_R_DVD, IDS_RS_DVD_SUBTITLESLANG, *(unsigned*)&idSubtitlesLang);
 	profile.ReadBool(IDS_R_DVD, IDS_RS_DVD_CLOSEDCAPTIONS, bClosedCaptions);
 	profile.ReadBool(IDS_R_DVD, IDS_RS_DVD_STARTMAINTITLE, bStartMainTitle);
+	profile.ReadBool(IDS_R_DVD, IDS_RS_BD_SHOW_MENU, bBDShowMenu);
 	bNormalStartDVD = true;
 
 	profile.ReadString(IDS_R_SETTINGS, IDS_RS_SNAPSHOTPATH, strSnapShotPath);
@@ -1723,6 +1725,7 @@ void CAppSettings::SaveSettings()
 	profile.WriteUInt(IDS_R_DVD, IDS_RS_DVD_SUBTITLESLANG, idSubtitlesLang);
 	profile.WriteBool(IDS_R_DVD, IDS_RS_DVD_CLOSEDCAPTIONS, bClosedCaptions);
 	profile.WriteBool(IDS_R_DVD, IDS_RS_DVD_STARTMAINTITLE, bStartMainTitle);
+	profile.WriteBool(IDS_R_DVD, IDS_RS_BD_SHOW_MENU, bBDShowMenu);
 
 	CString style;
 	profile.WriteString(IDS_R_SETTINGS, IDS_RS_SPSTYLE, style <<= subdefstyle);

@@ -77,6 +77,7 @@
 #include "ColorControl.h"
 #include "RateControl.h"
 #include "DiskImage.h"
+#include "BDNavigator.h"
 #include <filters/renderer/VideoRenderers/AllocatorCommon.h>
 #include "MediaControls.h"
 #include <limits>
@@ -1346,6 +1347,21 @@ public:
 
 	CHdmvClipInfo::CPlaylist m_BDPlaylists;
 	BOOL m_bIsBDPlay;
+
+	// Blu-ray disc menus (libbluray)
+	std::unique_ptr<CBDNavigator> m_pBDNav;
+	bool   m_bBDNavSwitch  = false; // the navigator is replacing the playlist: keep the disc mounted and the navigator running
+	bool   m_bBDNavOpening = false; // a playlist asked for by the navigator is being opened
+	CRect  m_rcBDVideo;             // video rectangle in the video window (for the menu mouse)
+	CSize  m_szBDOverlay = { 1920, 1080 };
+	bool StartBDNavigator(const CString& bdmvFolder);
+	void StopBDNavigator();
+	void BDNavOpenPlaylist(int nPlaylist, REFERENCE_TIME rtStart);
+	void ApplyBDOverlay();
+	bool HandleBDNavMessage(const MSG* pMsg);
+	bool GetBDNavMousePos(CPoint& pt);
+	void ReopenCurrentAt(REFERENCE_TIME rtPos);
+	afx_msg LRESULT OnBDNav(WPARAM wParam, LPARAM lParam);
 	BOOL OpenBD(const CString& path, REFERENCE_TIME rtStart, BOOL bAddRecent);
 
 	// TRUE if the file name is "index.bdmv"

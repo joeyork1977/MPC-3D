@@ -319,10 +319,11 @@ BEGIN
     CONTROL         "Ses",IDC_RADIO4,"Button",BS_AUTORADIOBUTTON,10,86,65,8
     CONTROL         "Alt yazılar",IDC_RADIO5,"Button",BS_AUTORADIOBUTTON,10,98,65,8
     LISTBOX         IDC_LIST1,79,74,208,66,WS_VSCROLL | WS_GROUP | WS_TABSTOP
-    GROUPBOX        "Diğer ayarlar",IDC_STATIC,5,140,286,37
+    GROUPBOX        "Diğer ayarlar",IDC_STATIC,5,140,286,52
     CONTROL         "Line 21 Çözücüsü için görüntü almaya izin ver",IDC_CHECK2,
                     "Button",BS_AUTOCHECKBOX | WS_TABSTOP,10,152,278,9
     CONTROL         "Oynatıma Ana Başlık'tan başla",IDC_CHECK3,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,10,164,220,9
+    CONTROL         "Blu-ray: disk menüsünü göster (aksi halde ana filmi oynat)",IDC_CHECK_BD_MENU,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,10,176,278,9
 END
 
 IDD_PPAGEPLAYBACK DIALOGEX 0, 0, 296, 264

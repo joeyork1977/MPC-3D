@@ -469,6 +469,7 @@ public:
 	ULONG				lDVDChapter;
 	DVD_HMSF_TIMECODE	DVDPosition;
 	bool				bStartMainTitle;
+	bool				bBDShowMenu;
 	bool				bNormalStartDVD;
 
 	bool				bPasteClipboardURL;

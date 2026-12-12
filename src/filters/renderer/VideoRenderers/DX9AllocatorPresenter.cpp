@@ -125,6 +125,7 @@ CDX9AllocatorPresenter::~CDX9AllocatorPresenter()
 	m_Font3D.InvalidateDeviceObjects();
 	m_pLine.Release();
 	m_pAlphaBitmapTexture.Release();
+	m_pOverlayTexture.Release();
 	CleanupRenderingEngine();
 
 	m_pDevice9Refresh.Release();
@@ -539,6 +540,11 @@ HRESULT CDX9AllocatorPresenter::CreateDevice(CString &_Error)
 
 	m_bAlphaBitmapEnable = false;
 	m_pAlphaBitmapTexture.Release();
+	{
+		CAutoLock lock(&m_OverlayLock);
+		m_pOverlayTexture.Release();
+		m_bOverlayDirty = !m_OverlayData.empty();
+	}
 	ZeroMemory(&m_AlphaBitmapParams, sizeof(m_AlphaBitmapParams));
 
 	CleanupRenderingEngine();
@@ -1480,6 +1486,9 @@ STDMETHODIMP_(bool) CDX9AllocatorPresenter::Paint(bool fAll)
 		if (m_bEnableSubPic) {
 			AlphaBltSubPic(rSrcPri, rDstVid, xSubtitlesOffset);
 		}
+
+		// Blu-ray menu graphics, over the video frame (same place in both eyes)
+		DrawMenuOverlay(rDstVid);
 
 		if (m_bAlphaBitmapEnable && m_pAlphaBitmapTexture) {
 			const int xOffsetInPixels = 4;
@@ -2631,4 +2640,57 @@ STDMETHODIMP CDX9AllocatorPresenter::GetD3DFullscreen(bool* pfEnabled)
 	CheckPointer(pfEnabled, E_POINTER);
 	*pfEnabled = m_bIsFullscreen;
 	return S_OK;
+}
+
+// IMPC3DOverlay
+
+STDMETHODIMP CDX9AllocatorPresenter::SetOverlayARGB(const DWORD* pARGB, int width, int height)
+{
+	CAutoLock lock(&m_OverlayLock);
+	if (!pARGB || width <= 0 || height <= 0) {
+		m_OverlayData.clear();
+		m_OverlaySize.SetSize(0, 0);
+	} else {
+		m_OverlayData.assign(pARGB, pARGB + (size_t)width * height);
+		m_OverlaySize.SetSize(width, height);
+	}
+	m_bOverlayDirty = true;
+	return S_OK;
+}
+
+void CDX9AllocatorPresenter::DrawMenuOverlay(const CRect& rDstVid)
+{
+	CAutoLock lock(&m_OverlayLock);
+	if (m_OverlayData.empty()) {
+		return;
+	}
+
+	if (m_bOverlayDirty || !m_pOverlayTexture) {
+		if (m_pOverlayTexture) {
+			D3DSURFACE_DESC desc = {};
+			m_pOverlayTexture->GetLevelDesc(0, &desc);
+			if ((int)desc.Width != m_OverlaySize.cx || (int)desc.Height != m_OverlaySize.cy) {
+				m_pOverlayTexture.Release();
+			}
+		}
+		if (!m_pOverlayTexture
+				&& FAILED(m_pDevice9->CreateTexture(m_OverlaySize.cx, m_OverlaySize.cy, 1, D3DUSAGE_DYNAMIC, D3DFMT_A8R8G8B8, D3DPOOL_DEFAULT, &m_pOverlayTexture, nullptr))) {
+			return;
+		}
+		D3DLOCKED_RECT lr;
+		if (SUCCEEDED(m_pOverlayTexture->LockRect(0, &lr, nullptr, D3DLOCK_DISCARD))) {
+			const BYTE* src = (const BYTE*)m_OverlayData.data();
+			BYTE* dst = (BYTE*)lr.pBits;
+			const size_t line = (size_t)m_OverlaySize.cx * 4;
+			for (int y = 0; y < m_OverlaySize.cy; y++, src += line, dst += lr.Pitch) {
+				memcpy(dst, src, line);
+			}
+			m_pOverlayTexture->UnlockRect(0);
+			m_bOverlayDirty = false;
+		}
+	}
+
+	CRect rSrc(0, 0, m_OverlaySize.cx, m_OverlaySize.cy);
+	CRect rDst(rDstVid);
+	AlphaBlt(rSrc, rDst, m_pOverlayTexture);
 }
