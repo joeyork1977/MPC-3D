@@ -82,6 +82,7 @@ CDX9AllocatorPresenter::CDX9AllocatorPresenter(HWND hWnd, bool bFullscreen, HRES
 		_Error += L"Failed to create Direct3D 9Ex\n";
 		return;
 	}
+	m_pD3D9 = m_pD3D9Ex;
 }
 
 CDX9AllocatorPresenter::~CDX9AllocatorPresenter()
@@ -99,8 +100,10 @@ CDX9AllocatorPresenter::~CDX9AllocatorPresenter()
 	m_pAlphaBitmapTexture.Release();
 	CleanupRenderingEngine();
 
+	m_pDevice9Refresh.Release();
+	m_pDevice9.Release();
 	m_pDevice9Ex.Release();
-	m_pDevice9ExRefresh.Release();
+	m_pD3D9.Release();
 	m_pD3D9Ex.Release();
 
 	if (m_hD3D9) {
@@ -382,13 +385,43 @@ void CDX9AllocatorPresenter::UnlockD3DDevice(HANDLE& lockOwner)
 	}
 }
 
-static void GetMaxResolution(IDirect3D9Ex* pD3DEx, CSize& size)
+// Ex-only calls with fallbacks for a plain IDirect3DDevice9 / IDirect3D9 (pDevEx / pD3DEx can be null)
+static HRESULT GetAdapterDisplayModeCompat(IDirect3D9* pD3D, IDirect3D9Ex* pD3DEx, UINT adapter, D3DDISPLAYMODEEX* pModeEx)
+{
+	if (pD3DEx) {
+		return pD3DEx->GetAdapterDisplayModeEx(adapter, pModeEx, nullptr);
+	}
+
+	D3DDISPLAYMODE mode = {};
+	HRESULT hr = pD3D->GetAdapterDisplayMode(adapter, &mode);
+	if (SUCCEEDED(hr)) {
+		pModeEx->Size = sizeof(*pModeEx);
+		pModeEx->Width = mode.Width;
+		pModeEx->Height = mode.Height;
+		pModeEx->RefreshRate = mode.RefreshRate;
+		pModeEx->Format = mode.Format;
+		pModeEx->ScanLineOrdering = D3DSCANLINEORDERING_PROGRESSIVE;
+	}
+	return hr;
+}
+
+static HRESULT ResetDeviceCompat(IDirect3DDevice9* pDev, IDirect3DDevice9Ex* pDevEx, D3DPRESENT_PARAMETERS* pPP, D3DDISPLAYMODEEX* pModeEx)
+{
+	return pDevEx ? pDevEx->ResetEx(pPP, pModeEx) : pDev->Reset(pPP);
+}
+
+static HRESULT CheckDeviceStateCompat(IDirect3DDevice9* pDev, IDirect3DDevice9Ex* pDevEx, HWND hWnd)
+{
+	return pDevEx ? pDevEx->CheckDeviceState(hWnd) : pDev->TestCooperativeLevel();
+}
+
+static void GetMaxResolution(IDirect3D9* pD3D, CSize& size)
 {
 	UINT cx = 0;
 	UINT cy = 0;
-	for (UINT adp = 0, num_adp = pD3DEx->GetAdapterCount(); adp < num_adp; ++adp) {
+	for (UINT adp = 0, num_adp = pD3D->GetAdapterCount(); adp < num_adp; ++adp) {
 		D3DDISPLAYMODE d3ddm = { sizeof(d3ddm) };
-		if (SUCCEEDED(pD3DEx->GetAdapterDisplayMode(adp, &d3ddm))) {
+		if (SUCCEEDED(pD3D->GetAdapterDisplayMode(adp, &d3ddm))) {
 			cx = std::max(cx, d3ddm.Width);
 			cy = std::max(cy, d3ddm.Height);
 		}
@@ -483,14 +516,14 @@ HRESULT CDX9AllocatorPresenter::CreateDevice(CString &_Error)
 
 	CleanupRenderingEngine();
 
-	if (!m_pD3D9Ex) {
+	if (!m_pD3D9) {
 		_Error += L"Failed to create D3D9 Ex\n";
 		return E_UNEXPECTED;
 	}
 
-	m_AdapterCount = m_pD3D9Ex->GetAdapterCount();
+	m_AdapterCount = m_pD3D9->GetAdapterCount();
 
-	UINT currentAdapter = GetAdapter(m_pD3D9Ex);
+	UINT currentAdapter = GetAdapter(m_pD3D9);
 	bool bTryToReset = (currentAdapter == m_CurrentAdapter);
 
 	if (m_bNeedCreateWindow || !bTryToReset) {
@@ -525,8 +558,9 @@ HRESULT CDX9AllocatorPresenter::CreateDevice(CString &_Error)
 	}
 
 	if (!bTryToReset) {
+		m_pDevice9.Release();
 		m_pDevice9Ex.Release();
-		m_pDevice9ExRefresh.Release();
+		m_pDevice9Refresh.Release();
 		m_CurrentAdapter = currentAdapter;
 
 		m_GPUUsage.Init(m_D3D9DeviceName, m_D3D9Device);
@@ -538,7 +572,7 @@ HRESULT CDX9AllocatorPresenter::CreateDevice(CString &_Error)
 	DwmIsCompositionEnabled(&m_bCompositionEnabled);
 
 	// detect FP 16-bit textures support
-	m_bFP16Support = SUCCEEDED(m_pD3D9Ex->CheckDeviceFormat(m_CurrentAdapter, D3DDEVTYPE_HAL, D3DFMT_X8R8G8B8, D3DUSAGE_QUERY_FILTER, D3DRTYPE_VOLUMETEXTURE, D3DFMT_A16B16G16R16F));
+	m_bFP16Support = SUCCEEDED(m_pD3D9->CheckDeviceFormat(m_CurrentAdapter, D3DDEVTYPE_HAL, D3DFMT_X8R8G8B8, D3DUSAGE_QUERY_FILTER, D3DRTYPE_VOLUMETEXTURE, D3DFMT_A16B16G16R16F));
 
 	// set surface formats
 	switch (m_ExtraSets.iSurfaceFormat) {
@@ -549,7 +583,7 @@ HRESULT CDX9AllocatorPresenter::CreateDevice(CString &_Error)
 		}
 		[[fallthrough]];
 	case D3DFMT_A2R10G10B10: {
-		bool b10bitSupport = SUCCEEDED(m_pD3D9Ex->CheckDeviceFormat(m_CurrentAdapter, D3DDEVTYPE_HAL, D3DFMT_X8R8G8B8, D3DUSAGE_QUERY_FILTER, D3DRTYPE_TEXTURE, D3DFMT_A2R10G10B10));
+		bool b10bitSupport = SUCCEEDED(m_pD3D9->CheckDeviceFormat(m_CurrentAdapter, D3DDEVTYPE_HAL, D3DFMT_X8R8G8B8, D3DUSAGE_QUERY_FILTER, D3DRTYPE_TEXTURE, D3DFMT_A2R10G10B10));
 		if (b10bitSupport) {
 			m_SurfaceFmt = D3DFMT_A2R10G10B10;
 			break;
@@ -561,11 +595,11 @@ HRESULT CDX9AllocatorPresenter::CreateDevice(CString &_Error)
 	}
 
 	D3DDISPLAYMODEEX d3ddmEx = { sizeof(d3ddmEx) };
-	m_pD3D9Ex->GetAdapterDisplayModeEx(m_CurrentAdapter, &d3ddmEx, nullptr);
+	GetAdapterDisplayModeCompat(m_pD3D9, m_pD3D9Ex, m_CurrentAdapter, &d3ddmEx);
 	m_ScreenSize.SetSize(d3ddmEx.Width, d3ddmEx.Height);
 
 	CSize backBufferSize;
-	GetMaxResolution(m_pD3D9Ex, backBufferSize);
+	GetMaxResolution(m_pD3D9, backBufferSize);
 
 	if (m_bIsFullscreen && SysVersion::IsWin8orLater() && !SysVersion::IsWin10v1809orLater()) {
 		D3DHook::Hook(m_D3D9Device, d3ddmEx.RefreshRate);
@@ -612,7 +646,7 @@ HRESULT CDX9AllocatorPresenter::CreateDevice(CString &_Error)
 
 	if (m_bIsFullscreen) {
 		if (b10BitOutput) {
-			b10BitOutput = SUCCEEDED(m_pD3D9Ex->CheckDeviceType(m_CurrentAdapter, D3DDEVTYPE_HAL, D3DFMT_A2R10G10B10, D3DFMT_A2R10G10B10, FALSE));
+			b10BitOutput = SUCCEEDED(m_pD3D9->CheckDeviceType(m_CurrentAdapter, D3DDEVTYPE_HAL, D3DFMT_A2R10G10B10, D3DFMT_A2R10G10B10, FALSE));
 		}
 
 		if (b10BitOutput) {
@@ -636,22 +670,24 @@ HRESULT CDX9AllocatorPresenter::CreateDevice(CString &_Error)
 
 		d3ddmEx.Format = m_d3dpp.BackBufferFormat;
 
-		bTryToReset = bTryToReset && m_pDevice9Ex;
+		bTryToReset = bTryToReset && m_pDevice9;
 		if (bTryToReset) {
-			bTryToReset = SUCCEEDED(hr = m_pDevice9Ex->ResetEx(&m_d3dpp, &d3ddmEx));
+			bTryToReset = SUCCEEDED(hr = ResetDeviceCompat(m_pDevice9, m_pDevice9Ex, &m_d3dpp, &d3ddmEx));
 			DLog(L"    => ResetEx(fullscreen) : %s", S_OK == hr ? L"S_OK" : GetWindowsErrorMessage(hr, m_hD3D9).GetString());
 		}
 
 		if (!bTryToReset) {
+			m_pDevice9.Release();
 			m_pDevice9Ex.Release();
 			hr = m_pD3D9Ex->CreateDeviceEx(
 					m_CurrentAdapter, D3DDEVTYPE_HAL, m_FocusThread->GetFocusWindow(),
 					GetVertexProcessing() | D3DCREATE_FPU_PRESERVE | D3DCREATE_MULTITHREADED | D3DCREATE_ENABLE_PRESENTSTATS | D3DCREATE_NOWINDOWCHANGES, //D3DCREATE_MANAGED
 					&m_d3dpp, &d3ddmEx, &m_pDevice9Ex);
+			m_pDevice9 = m_pDevice9Ex;
 			DLog(L"    => CreateDeviceEx(fullscreen) : %s", S_OK == hr ? L"S_OK" : GetWindowsErrorMessage(hr, m_hD3D9).GetString());
 		}
 
-		if (m_pDevice9Ex) {
+		if (m_pDevice9) {
 			m_BackbufferFmt = m_d3dpp.BackBufferFormat;
 			m_DisplayFmt = d3ddmEx.Format;
 		}
@@ -677,13 +713,14 @@ HRESULT CDX9AllocatorPresenter::CreateDevice(CString &_Error)
 		m_d3dpp.BackBufferWidth = m_d3dpp.SwapEffect == D3DSWAPEFFECT_COPY ? backBufferSize.cx : m_windowRect.Width();
 		m_d3dpp.BackBufferHeight = m_d3dpp.SwapEffect == D3DSWAPEFFECT_COPY ? backBufferSize.cy : m_windowRect.Height();
 
-		bTryToReset = bTryToReset && m_pDevice9Ex;
+		bTryToReset = bTryToReset && m_pDevice9;
 		if (bTryToReset) {
-			bTryToReset = SUCCEEDED(hr = m_pDevice9Ex->ResetEx(&m_d3dpp, nullptr));
+			bTryToReset = SUCCEEDED(hr = ResetDeviceCompat(m_pDevice9, m_pDevice9Ex, &m_d3dpp, nullptr));
 			DLog(L"    => ResetEx(window) : %s", S_OK == hr ? L"S_OK" : GetWindowsErrorMessage(hr, m_hD3D9).GetString());
 		}
 
 		if (!bTryToReset) {
+			m_pDevice9.Release();
 			m_pDevice9Ex.Release();
 			// We can get 0x8876086a here when switching from two displays to one display using Win + P (Windows 7)
 			// Cause: We might not reinitialize dx correctly during the switch
@@ -691,24 +728,25 @@ HRESULT CDX9AllocatorPresenter::CreateDevice(CString &_Error)
 					m_CurrentAdapter, D3DDEVTYPE_HAL, m_hWndVR ? m_hWndVR : m_hWnd,
 					GetVertexProcessing() | D3DCREATE_FPU_PRESERVE | D3DCREATE_MULTITHREADED | D3DCREATE_ENABLE_PRESENTSTATS, //D3DCREATE_MANAGED
 					&m_d3dpp, nullptr, &m_pDevice9Ex);
+			m_pDevice9 = m_pDevice9Ex;
 			DLog(L"    => CreateDeviceEx(window) : %s", S_OK == hr ? L"S_OK" : GetWindowsErrorMessage(hr, m_hD3D9).GetString());
 		}
 
-		if (m_pDevice9Ex) {
+		if (m_pDevice9) {
 			m_DisplayFmt = d3ddmEx.Format;
 		}
 
 		m_BackbufferFmt = m_d3dpp.BackBufferFormat;
 	}
 
-	if (m_pDevice9Ex) {
+	if (m_pDevice9) {
 		while (hr == D3DERR_DEVICELOST) {
 			DLog(L"    => D3DERR_DEVICELOST. Trying to Reset.");
-			hr = m_pDevice9Ex->CheckDeviceState(m_hWndVR ? m_hWndVR : m_hWnd);
+			hr = CheckDeviceStateCompat(m_pDevice9, m_pDevice9Ex, m_hWndVR ? m_hWndVR : m_hWnd);
 		}
 		if (hr == D3DERR_DEVICENOTRESET) {
 			DLog(L"    => D3DERR_DEVICENOTRESET");
-			hr = m_pDevice9Ex->ResetEx(&m_d3dpp, m_bIsFullscreen ? &d3ddmEx : nullptr);
+			hr = ResetDeviceCompat(m_pDevice9, m_pDevice9Ex, &m_d3dpp, m_bIsFullscreen ? &d3ddmEx : nullptr);
 		}
 
 		if (m_pDevice9Ex) {
@@ -753,7 +791,8 @@ HRESULT CDX9AllocatorPresenter::CreateDevice(CString &_Error)
 	m_strProcessingFmt = GetD3DFormatStr(m_SurfaceFmt);
 	m_strBackbufferFmt = GetD3DFormatStr(m_BackbufferFmt);
 
-	if (!m_pDevice9ExRefresh) {
+	if (!m_pDevice9Refresh) {
+		CComPtr<IDirect3DDevice9Ex> pDevice9ExRefresh;
 		D3DPRESENT_PARAMETERS d3dpp = { 0 };
 		d3dpp.Windowed = TRUE;
 		d3dpp.BackBufferWidth = 640;
@@ -766,13 +805,14 @@ HRESULT CDX9AllocatorPresenter::CreateDevice(CString &_Error)
 		hr = m_pD3D9Ex->CreateDeviceEx(
 				m_CurrentAdapter, D3DDEVTYPE_HAL, GetShellWindow(),
 				D3DCREATE_SOFTWARE_VERTEXPROCESSING | D3DCREATE_MULTITHREADED | D3DCREATE_FPU_PRESERVE,
-				&d3dpp, nullptr, &m_pDevice9ExRefresh);
-		DLog(L"    => CreateDeviceEx(m_pDevice9ExRefresh) : %s", S_OK == hr ? L"S_OK" : GetWindowsErrorMessage(hr, m_hD3D9).GetString());
+				&d3dpp, nullptr, &pDevice9ExRefresh);
+		m_pDevice9Refresh = pDevice9ExRefresh;
+		DLog(L"    => CreateDeviceEx(m_pDevice9Refresh) : %s", S_OK == hr ? L"S_OK" : GetWindowsErrorMessage(hr, m_hD3D9).GetString());
 	}
 
 	if (!bTryToReset) {
 		m_Font3D.InvalidateDeviceObjects();
-		HRESULT hr2 = m_Font3D.InitDeviceObjects(m_pDevice9Ex);
+		HRESULT hr2 = m_Font3D.InitDeviceObjects(m_pDevice9);
 		DLogIf(FAILED(hr2), L"m_Font3D initialization failed with error %s", HR2Str(hr2));
 		m_bFont3DUpdate = true;
 
@@ -797,10 +837,10 @@ HRESULT CDX9AllocatorPresenter::ResetD3D9Device()
 	CAutoLock cRenderLock(&m_RenderLock);
 
 	CSize backBufferSize;
-	GetMaxResolution(m_pD3D9Ex, backBufferSize);
+	GetMaxResolution(m_pD3D9, backBufferSize);
 
 	D3DDISPLAYMODEEX d3ddmEx = { sizeof(d3ddmEx) };
-	m_pD3D9Ex->GetAdapterDisplayModeEx(m_CurrentAdapter, &d3ddmEx, nullptr);
+	GetAdapterDisplayModeCompat(m_pD3D9, m_pD3D9Ex, m_CurrentAdapter, &d3ddmEx);
 
 	if (m_ScreenSize.cx != d3ddmEx.Width || m_ScreenSize.cy != d3ddmEx.Height) {
 		m_ScreenSize.SetSize(d3ddmEx.Width, d3ddmEx.Height);
@@ -815,20 +855,20 @@ HRESULT CDX9AllocatorPresenter::ResetD3D9Device()
 		m_d3dpp.BackBufferWidth = m_ScreenSize.cx;
 		m_d3dpp.BackBufferHeight = m_ScreenSize.cy;
 
-		hr = m_pDevice9Ex->ResetEx(&m_d3dpp, &d3ddmEx);
+		hr = ResetDeviceCompat(m_pDevice9, m_pDevice9Ex, &m_d3dpp, &d3ddmEx);
 	} else {
 		m_refreshRate = d3ddmEx.RefreshRate;
 		m_d3dpp.BackBufferWidth = m_d3dpp.SwapEffect == D3DSWAPEFFECT_COPY ? backBufferSize.cx : m_windowRect.Width();
 		m_d3dpp.BackBufferHeight = m_d3dpp.SwapEffect == D3DSWAPEFFECT_COPY ? backBufferSize.cy : m_windowRect.Height();
 
-		hr = m_pDevice9Ex->ResetEx(&m_d3dpp, nullptr);
+		hr = ResetDeviceCompat(m_pDevice9, m_pDevice9Ex, &m_d3dpp, nullptr);
 	}
 
 	DLog(L"    => ResetEx() return : %s", S_OK == hr ? L"S_OK" : GetWindowsErrorMessage(hr, m_hD3D9).GetString());
 
 	while (hr == D3DERR_DEVICELOST) {
 		DLog(L"    => D3DERR_DEVICELOST. Trying to Reset.");
-		hr = m_pDevice9Ex->CheckDeviceState(m_hWndVR ? m_hWndVR : m_hWnd);
+		hr = CheckDeviceStateCompat(m_pDevice9, m_pDevice9Ex, m_hWndVR ? m_hWndVR : m_hWnd);
 	}
 
 	if (SUCCEEDED(hr) && m_bEnableSubPic) {
@@ -849,9 +889,9 @@ HRESULT CDX9AllocatorPresenter::InitializeISR(CString& _Error, const CSize& desk
 	InitMaxSubtitleTextureSize(m_SubpicSets.iMaxTexWidth, desktopSize);
 
 	if (m_pSubPicAllocator) {
-		m_pSubPicAllocator->ChangeDevice(m_pDevice9Ex);
+		m_pSubPicAllocator->ChangeDevice(m_pDevice9);
 	} else {
-		m_pSubPicAllocator = DNew CDX9SubPicAllocator(m_pDevice9Ex, m_maxSubtitleTextureSize, 0);
+		m_pSubPicAllocator = DNew CDX9SubPicAllocator(m_pDevice9, m_maxSubtitleTextureSize, 0);
 	}
 	if (!m_pSubPicAllocator) {
 		_Error += L"CDX9SubPicAllocator failed\n";
@@ -947,7 +987,7 @@ DWORD CDX9AllocatorPresenter::GetVertexProcessing()
 	HRESULT hr;
 	D3DCAPS9 caps;
 
-	hr = m_pD3D9Ex->GetDeviceCaps(m_CurrentAdapter, D3DDEVTYPE_HAL, &caps);
+	hr = m_pD3D9->GetDeviceCaps(m_CurrentAdapter, D3DDEVTYPE_HAL, &caps);
 	if (FAILED(hr)) {
 		return D3DCREATE_SOFTWARE_VERTEXPROCESSING;
 	}
@@ -1014,7 +1054,7 @@ bool CDX9AllocatorPresenter::GetVBlank(int &_ScanLine, int &_bInVBlank, bool _bM
 	_ScanLine = 0;
 	_bInVBlank = 0;
 	D3DRASTER_STATUS RasterStatus;
-	if (m_pDevice9Ex->GetRasterStatus(0, &RasterStatus) != S_OK) {
+	if (m_pDevice9->GetRasterStatus(0, &RasterStatus) != S_OK) {
 		return false;
 	}
 	ScanLine = RasterStatus.ScanLine;
@@ -1262,7 +1302,7 @@ bool CDX9AllocatorPresenter::WaitForVBlank(bool &_Waited, HANDLE& lockOwner)
 
 STDMETHODIMP CDX9AllocatorPresenter::DisableSubPicInitialization()
 {
-	if (m_pDevice9Ex) {
+	if (m_pDevice9) {
 		// must be called before calling CreateRenderer
 		return E_ILLEGAL_METHOD_CALL;
 	}
@@ -1274,7 +1314,7 @@ STDMETHODIMP CDX9AllocatorPresenter::DisableSubPicInitialization()
 
 STDMETHODIMP CDX9AllocatorPresenter::EnablePreviewModeInitialization()
 {
-	if (m_pDevice9Ex) {
+	if (m_pDevice9) {
 		// must be called before calling CreateRenderer
 		return E_ILLEGAL_METHOD_CALL;
 	}
@@ -1319,14 +1359,14 @@ STDMETHODIMP_(bool) CDX9AllocatorPresenter::Paint(bool fAll)
 	HRESULT hr = S_OK;
 	const bool bStereo3DTransform = (m_Stereo3DSets.iTransform != STEREO3D_AsIs && !m_bPreviewMode);
 
-	m_pDevice9Ex->BeginScene();
+	m_pDevice9->BeginScene();
 
 	CComPtr<IDirect3DSurface9> pBackBuffer;
-	m_pDevice9Ex->GetBackBuffer(0, 0, D3DBACKBUFFER_TYPE_MONO, &pBackBuffer);
+	m_pDevice9->GetBackBuffer(0, 0, D3DBACKBUFFER_TYPE_MONO, &pBackBuffer);
 
 	// Clear the backbuffer
-	m_pDevice9Ex->SetRenderTarget(0, pBackBuffer);
-	hr = m_pDevice9Ex->Clear(0, nullptr, D3DCLEAR_TARGET, 0, 1.0f, 0);
+	m_pDevice9->SetRenderTarget(0, pBackBuffer);
+	hr = m_pDevice9->Clear(0, nullptr, D3DCLEAR_TARGET, 0, 1.0f, 0);
 
 	CRect rSrcVid(CPoint(0, 0), m_nativeVideoSize);
 	CRect rDstVid(m_videoRect);
@@ -1381,7 +1421,7 @@ STDMETHODIMP_(bool) CDX9AllocatorPresenter::Paint(bool fAll)
 		DrawStats();
 	}
 
-	m_pDevice9Ex->EndScene();
+	m_pDevice9->EndScene();
 
 	bool bDoVSyncInPresent = !m_bCompositionEnabled || !m_ExtraSets.bVSyncInternal;
 
@@ -1389,7 +1429,7 @@ STDMETHODIMP_(bool) CDX9AllocatorPresenter::Paint(bool fAll)
 
 	CComPtr<IDirect3DQuery9> pEventQuery;
 
-	m_pDevice9Ex->CreateQuery(D3DQUERYTYPE_EVENT, &pEventQuery);
+	m_pDevice9->CreateQuery(D3DQUERYTYPE_EVENT, &pEventQuery);
 	if (pEventQuery) {
 		pEventQuery->Issue(D3DISSUE_END);
 	}
@@ -1442,13 +1482,15 @@ STDMETHODIMP_(bool) CDX9AllocatorPresenter::Paint(bool fAll)
 	// Create a query object
 	{
 		CComPtr<IDirect3DQuery9> pEventQuery;
-		m_pDevice9Ex->CreateQuery(D3DQUERYTYPE_EVENT, &pEventQuery);
+		m_pDevice9->CreateQuery(D3DQUERYTYPE_EVENT, &pEventQuery);
 
 		LONGLONG llPerf = GetPerfCounter();
 		if (m_d3dpp.SwapEffect == D3DSWAPEFFECT_COPY) {
-			hr = m_pDevice9Ex->PresentEx(rSrcPri, rDstPri, nullptr, nullptr, 0);
+			hr = m_pDevice9Ex ? m_pDevice9Ex->PresentEx(rSrcPri, rDstPri, nullptr, nullptr, 0)
+				: m_pDevice9->Present(rSrcPri, rDstPri, nullptr, nullptr);
 		} else {
-			hr = m_pDevice9Ex->PresentEx(nullptr, nullptr, nullptr, nullptr, 0);
+			hr = m_pDevice9Ex ? m_pDevice9Ex->PresentEx(nullptr, nullptr, nullptr, nullptr, 0)
+				: m_pDevice9->Present(nullptr, nullptr, nullptr, nullptr);
 		}
 
 		// Issue an End event
@@ -1529,7 +1571,7 @@ STDMETHODIMP_(bool) CDX9AllocatorPresenter::Paint(bool fAll)
 			bResetDevice = true;
 		}
 
-		if (hr == D3DERR_DEVICELOST && m_pDevice9Ex->CheckDeviceState(m_hWndVR ? m_hWndVR : m_hWnd) == D3DERR_DEVICENOTRESET) {
+		if (hr == D3DERR_DEVICELOST && CheckDeviceStateCompat(m_pDevice9, m_pDevice9Ex, m_hWndVR ? m_hWndVR : m_hWnd) == D3DERR_DEVICENOTRESET) {
 			DLog(L"CDX9AllocatorPresenter::Paint() : D3DERR_DEVICELOST - need Reset Device");
 			bResetDevice = true;
 		}
@@ -1566,17 +1608,17 @@ STDMETHODIMP_(bool) CDX9AllocatorPresenter::Paint(bool fAll)
 				m_LastAdapterCheck = time;
 #ifdef _DEBUG
 				D3DDEVICE_CREATION_PARAMETERS Parameters;
-				if (SUCCEEDED(m_pDevice9Ex->GetCreationParameters(&Parameters))) {
+				if (SUCCEEDED(m_pDevice9->GetCreationParameters(&Parameters))) {
 					ASSERT(Parameters.AdapterOrdinal == m_CurrentAdapter);
 				}
 #endif
-				if (m_CurrentAdapter != GetAdapter(m_pD3D9Ex)) {
+				if (m_CurrentAdapter != GetAdapter(m_pD3D9)) {
 					DLog(L"CDX9AllocatorPresenter::Paint() : D3D adapter changed - need Reset Device");
 					bResetDevice = true;
 				}
 #ifdef _DEBUG
 				else {
-					ASSERT(m_pD3D9Ex->GetAdapterMonitor(m_CurrentAdapter) == m_pD3D9Ex->GetAdapterMonitor(GetAdapter(m_pD3D9Ex)));
+					ASSERT(m_pD3D9->GetAdapterMonitor(m_CurrentAdapter) == m_pD3D9->GetAdapterMonitor(GetAdapter(m_pD3D9)));
 				}
 #endif
 			}
@@ -1685,6 +1727,7 @@ STDMETHODIMP_(bool) CDX9AllocatorPresenter::DisplayChange()
 		if (adapterCount != m_AdapterCount) {
 			m_AdapterCount = adapterCount;
 			m_pD3D9Ex = pD3DEx;
+			m_pD3D9 = m_pD3D9Ex;
 		}
 	}
 
@@ -1747,7 +1790,7 @@ STDMETHODIMP_(void) CDX9AllocatorPresenter::SetExtraSettings(ExtraRendererSettin
 	if (pExtraSets) {
 		CAutoLock cRenderLock(&m_RenderLock);
 
-		if (m_pDevice9Ex) {
+		if (m_pDevice9) {
 			if ((!m_bIsFullscreen && pExtraSets->bVSync != m_ExtraSets.bVSync)
 				|| (!m_bIsFullscreen && pExtraSets->iPresentMode != m_ExtraSets.iPresentMode)
 				|| pExtraSets->b10BitOutput != m_ExtraSets.b10BitOutput
@@ -1795,7 +1838,7 @@ void CDX9AllocatorPresenter::DrawStats()
 	}
 
 	if (!m_pLine && m_pfD3DXCreateLine) {
-		m_pfD3DXCreateLine(m_pDevice9Ex, &m_pLine);
+		m_pfD3DXCreateLine(m_pDevice9, &m_pLine);
 	}
 
 	{
@@ -2176,7 +2219,7 @@ STDMETHODIMP CDX9AllocatorPresenter::GetDIB(BYTE* lpDib, DWORD* size)
 
 	HRESULT hr;
 	CComPtr<IDirect3DSurface9> pRGB32Surface;
-	if (FAILED(hr = m_pDevice9Ex->CreateRenderTarget(framesize.cx, framesize.cy, D3DFMT_X8R8G8B8, D3DMULTISAMPLE_NONE, 0, TRUE, &pRGB32Surface, nullptr))) {
+	if (FAILED(hr = m_pDevice9->CreateRenderTarget(framesize.cx, framesize.cy, D3DFMT_X8R8G8B8, D3DMULTISAMPLE_NONE, 0, TRUE, &pRGB32Surface, nullptr))) {
 		return hr;
 	}
 
@@ -2186,18 +2229,18 @@ STDMETHODIMP CDX9AllocatorPresenter::GetDIB(BYTE* lpDib, DWORD* size)
 		m_pVideoTextures[m_iCurSurface]->GetLevelDesc(0, &videoDesc);
 
 		const float fConstData[4] = { 1.0f / videoDesc.Width, 1.0f / videoDesc.Height, 0, 0 };
-		hr = m_pDevice9Ex->SetPixelShaderConstantF(0, fConstData, 1);
+		hr = m_pDevice9->SetPixelShaderConstantF(0, fConstData, 1);
 
 		CComPtr<IDirect3DSurface9> pTemporarySurface;
 		hr = m_pFrameTextures[0]->GetSurfaceLevel(0, &pTemporarySurface);
-		hr = m_pDevice9Ex->SetRenderTarget(0, pTemporarySurface);
-		hr = m_pDevice9Ex->SetPixelShader(m_pPSCorrection);
+		hr = m_pDevice9->SetRenderTarget(0, pTemporarySurface);
+		hr = m_pDevice9->SetPixelShader(m_pPSCorrection);
 		TextureCopy(m_pVideoTextures[m_iCurSurface]);
 		pVideoTexture = m_pFrameTextures[0];
 	}
 
 	D3DLOCKED_RECT r = {};
-	if (FAILED(hr = m_pDevice9Ex->SetRenderTarget(0, pRGB32Surface))
+	if (FAILED(hr = m_pDevice9->SetRenderTarget(0, pRGB32Surface))
 			|| FAILED(hr = Resize(pVideoTexture, { CPoint(0, 0), m_nativeVideoSize }, { CPoint(0, 0), framesize }))
 			|| FAILED(hr = pRGB32Surface->LockRect(&r, nullptr, D3DLOCK_READONLY))) {
 		return hr;
@@ -2257,11 +2300,11 @@ STDMETHODIMP CDX9AllocatorPresenter::GetDIB(BYTE* lpDib, DWORD* size)
 
 STDMETHODIMP CDX9AllocatorPresenter::GetDisplayedImage(LPVOID* dibImage)
 {
-	CheckPointer(m_pDevice9Ex, E_ABORT);
+	CheckPointer(m_pDevice9, E_ABORT);
 
 	// use the back buffer, because the display profile is applied to the front buffer
 	CComPtr<IDirect3DSurface9> pBackBuffer;
-	HRESULT hr = m_pDevice9Ex->GetBackBuffer(0, 0, D3DBACKBUFFER_TYPE_MONO, &pBackBuffer);
+	HRESULT hr = m_pDevice9->GetBackBuffer(0, 0, D3DBACKBUFFER_TYPE_MONO, &pBackBuffer);
 	if (FAILED(hr)) {
 		return hr;
 	}
@@ -2269,12 +2312,12 @@ STDMETHODIMP CDX9AllocatorPresenter::GetDisplayedImage(LPVOID* dibImage)
 	const UINT width  = m_windowRect.Width();
 	const UINT height = m_windowRect.Height();
 	CComPtr<IDirect3DSurface9> pDestSurface;
-	hr = m_pDevice9Ex->CreateRenderTarget(width, height, D3DFMT_X8R8G8B8, D3DMULTISAMPLE_NONE, 0, TRUE, &pDestSurface, nullptr);
+	hr = m_pDevice9->CreateRenderTarget(width, height, D3DFMT_X8R8G8B8, D3DMULTISAMPLE_NONE, 0, TRUE, &pDestSurface, nullptr);
 	if (FAILED(hr)) {
 		return hr;
 	}
 
-	hr = m_pDevice9Ex->StretchRect(pBackBuffer, m_windowRect, pDestSurface, nullptr, D3DTEXF_NONE);
+	hr = m_pDevice9->StretchRect(pBackBuffer, m_windowRect, pDestSurface, nullptr, D3DTEXF_NONE);
 	if (FAILED(hr)) {
 		return hr;
 	}

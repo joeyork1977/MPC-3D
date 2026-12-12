@@ -73,9 +73,13 @@ namespace DSObjects
 		static const int MAX_VIDEO_SURFACES = RS_EVRBUFFERS_MAX;
 
 		// Variables initialized/managed by the allocator-presenter!
+		// Base interfaces are used for all ordinary calls. The Ex interfaces are optional (can be null) and
+		// are used only for Ex-only methods (ResetEx, PresentEx, CheckDeviceState, DXVA-HD ...).
+		CComPtr<IDirect3D9>			m_pD3D9;
 		CComPtr<IDirect3D9Ex>		m_pD3D9Ex;
+		CComPtr<IDirect3DDevice9>	m_pDevice9;
 		CComPtr<IDirect3DDevice9Ex>	m_pDevice9Ex;
-		CComPtr<IDirect3DDevice9Ex>	m_pDevice9ExRefresh;
+		CComPtr<IDirect3DDevice9>	m_pDevice9Refresh; // used only for GetRasterStatus()
 
 		ExtraRendererSettings m_ExtraSets;
 
