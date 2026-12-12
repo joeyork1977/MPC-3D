@@ -231,6 +231,7 @@ bool CBDNavigator::Open(HWND hNotify, const CString& discRoot, const Settings& s
 
 void CBDNavigator::Close()
 {
+	DLog(L"CBDNavigator::Close() start");
 	m_bStop = true;
 	if (m_thread.joinable()) {
 		m_thread.join();
@@ -251,6 +252,7 @@ void CBDNavigator::Close()
 
 void CBDNavigator::Post(WPARAM code, LPARAM value)
 {
+	DLog(L"CBDNavigator::Post(%u, %d) pending pl %d start %I64d", (unsigned)code, (int)value, m_nPendingPlaylist.load(), m_rtPendingStart.load());
 	if (m_hNotify) {
 		PostMessageW(m_hNotify, WM_BDNAV, code, value);
 	}
@@ -265,6 +267,7 @@ void CBDNavigator::SetPlayerPosition(REFERENCE_TIME rtPlaylistPos)
 
 void CBDNavigator::PlaylistOpened()
 {
+	DLog(L"CBDNavigator::PlaylistOpened() pl %d", m_nPendingPlaylist.load());
 	m_rtPlayer = m_rtPendingStart.load();
 	m_nCurrentPlaylist = m_nPendingPlaylist.load();
 	m_bPlayerAtEnd = false;
@@ -273,11 +276,13 @@ void CBDNavigator::PlaylistOpened()
 
 void CBDNavigator::PlayerReachedEnd()
 {
+	DLog(L"CBDNavigator::PlayerReachedEnd()");
 	m_bPlayerAtEnd = true;
 }
 
 void CBDNavigator::Key(unsigned key)
 {
+	DLog(L"CBDNavigator::Key(%u)", key);
 	if (m_bd) {
 		m_nLastInput = GetTickCount64();
 		s_lib.user_input(m_bd, -1, key);
@@ -324,7 +329,7 @@ void CBDNavigator::ThreadProc()
 	while (!m_bStop) {
 		const int64_t player90k = RtTo90k(m_rtPlayer);
 
-		if (!m_bPlayerBusy) {
+		if (!m_bPlayerBusy && m_pending == Pending::None) {
 			const int64_t scr = PlaylistTimeToPts(player90k);
 			if (scr >= 0) {
 				s_lib.set_scr(m_bd, scr);
@@ -338,9 +343,11 @@ void CBDNavigator::ThreadProc()
 			Post(BDNAV_OPEN_PLAYLIST);
 		}
 		if (m_bPosted && !m_bPlayerBusy) {
-			// the player took over
+			// the player took over: now the menu graphics of this playlist may show
 			m_bPosted = false;
 			m_pending = Pending::None;
+			m_bHandover = false;
+			Post(BDNAV_OVERLAY);
 		}
 
 		bool bRead;
@@ -383,7 +390,8 @@ void CBDNavigator::ThreadProc()
 				}
 			}
 		} else {
-			Sleep(bRead ? 5 : 15);
+			// an endless still (a menu waiting for a choice): libbluray has nothing to read until a key is pressed
+			Sleep(m_bStill ? 20 : bRead ? 5 : 15);
 		}
 	}
 }
@@ -416,6 +424,9 @@ int64_t CBDNavigator::PlaylistTimeToPts(int64_t t90k)
 
 void CBDNavigator::HandleEvent(const BD_EVENT& ev)
 {
+	if (ev.event != BD_EVENT_CHAPTER && ev.event != BD_EVENT_PLAYMARK && !(ev.event == BD_EVENT_STILL_TIME && m_bStill)) {
+		DLog(L"CBDNavigator event %u param %u (tell %I64u, player %I64d, atEnd %d)", ev.event, ev.param, m_nLastTell, m_rtPlayer.load(), (int)m_bPlayerAtEnd.load());
+	}
 	switch (ev.event) {
 		case BD_EVENT_ERROR:
 		case BD_EVENT_ENCRYPTED:
@@ -434,6 +445,8 @@ void CBDNavigator::HandleEvent(const BD_EVENT& ev)
 			const bool bAtEnd = m_nCurrentPlaylist >= 0 && bNearEnd && !bRecentInput;
 
 			m_pending = Pending::Open;
+			m_bHandover = true;
+			m_bStill = false;
 			m_bPosted = false;
 			m_bPendingNeedsData = true;
 			m_bPendingAtEnd = bAtEnd;
@@ -454,6 +467,7 @@ void CBDNavigator::HandleEvent(const BD_EVENT& ev)
 				break; // part of starting the new playlist (at a mark): the first data gives the start
 			}
 			m_pending = Pending::Seek;
+			m_bHandover = true;
 			m_bPosted = false;
 			m_bPendingNeedsData = true;
 			m_bPendingAtEnd = false;

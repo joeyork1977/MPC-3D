@@ -1323,7 +1323,7 @@ BOOL CMainFrame::PreTranslateMessage(MSG* pMsg)
 	if (m_bMenu3D && HandleMenu3DMessage(pMsg)) {
 		return TRUE;
 	}
-	if (!m_bMenu3D && m_pBDNav && m_pBDNav->IsMenuVisible() && HandleBDNavMessage(pMsg)) {
+	if (!m_bMenu3D && m_pBDNav && m_pBDNav->IsMenuVisible() && m_pBDNav->IsOverlayVisible() && HandleBDNavMessage(pMsg)) {
 		return TRUE;
 	}
 
@@ -13004,7 +13004,8 @@ CString CMainFrame::OpenFile(OpenFileData* pOFD, const CStringW& youtubeUrl)
 
 		if (!StartsWith(fn, L"pipe:")) {
 			const bool diskImage = m_DiskImage.GetDriveLetter() && m_SessionInfo.Path.GetLength();
-			if (!diskImage) {
+			// disc menus: the history entry stays the disc (.iso / index.bdmv), not the playlist the menu opened
+			if (!diskImage && !(m_pBDNav && m_SessionInfo.Path.GetLength())) {
 				m_SessionInfo.NewPath(fn);
 			}
 
@@ -13068,7 +13069,8 @@ CString CMainFrame::OpenFile(OpenFileData* pOFD, const CStringW& youtubeUrl)
 				auto& historyFile = AfxGetMyApp()->m_HistoryFile;
 				bool found = historyFile.OpenSessionInfo(m_SessionInfo, s.bRememberFilePos);
 
-				if (found && s.bRememberFilePos) {
+				// disc menus: the saved position belongs to no particular playlist - never resume inside one
+				if (found && s.bRememberFilePos && !m_pBDNav) {
 					// restore file position and track numbers
 					if (m_pMS && m_SessionInfo.Position > 0) {
 						REFERENCE_TIME rtDur;
@@ -21511,7 +21513,7 @@ void CMainFrame::SaveHistory()
 	auto& historyFile = AfxGetMyApp()->m_HistoryFile;
 
 	if (GetPlaybackMode() == PM_FILE) {
-		if (s.bRememberFilePos && !m_bGraphEventComplete) {
+		if (s.bRememberFilePos && !m_bGraphEventComplete && !m_pBDNav) {
 			REFERENCE_TIME rtDur;
 			m_pMS->GetDuration(&rtDur);
 			REFERENCE_TIME rtNow;
@@ -21897,6 +21899,7 @@ void CMainFrame::BDNavOpenPlaylist(int nPlaylist, REFERENCE_TIME rtStart)
 
 	CString path;
 	path.Format(L"%s\\PLAYLIST\\%05d.mpls", m_LastOpenBDPath.GetString(), nPlaylist);
+	DLog(L"CMainFrame::BDNavOpenPlaylist() : %s at %I64d", path.GetString(), rtStart);
 
 	m_bBDNavOpening = true;
 	m_bBDNavSwitch = true;
@@ -21936,7 +21939,8 @@ void CMainFrame::ApplyBDOverlay()
 
 	std::vector<DWORD> argb;
 	int w = 0, h = 0;
-	if (m_pBDNav->GetOverlay(argb, w, h)) {
+	// while the player still finishes the previous playlist, the next one's menu must not show over it
+	if (!m_pBDNav->IsHandoverPending() && m_pBDNav->GetOverlay(argb, w, h)) {
 		pOverlay->SetOverlayARGB(argb.data(), w, h);
 		m_szBDOverlay = { w, h };
 	} else {
@@ -21992,8 +21996,7 @@ bool CMainFrame::HandleBDNavMessage(const MSG* pMsg)
 			}
 			return false;
 		}
-		case WM_LBUTTONDOWN:
-		case WM_LBUTTONDBLCLK: {
+		case WM_LBUTTONDOWN: {
 			CPoint pt;
 			return GetBDNavMousePos(pt);
 		}
@@ -22011,6 +22014,7 @@ bool CMainFrame::HandleBDNavMessage(const MSG* pMsg)
 
 LRESULT CMainFrame::OnBDNav(WPARAM wParam, LPARAM lParam)
 {
+	DLog(L"CMainFrame::OnBDNav(%u, %d) state %d", (unsigned)wParam, (int)lParam, (int)m_eMediaLoadState);
 	if (!m_pBDNav) {
 		return 0;
 	}

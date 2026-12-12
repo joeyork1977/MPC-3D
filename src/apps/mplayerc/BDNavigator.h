@@ -87,6 +87,8 @@ public:
 	bool IsPopupAvailable() const { return m_bPopup; }
 	bool IsStill() const { return m_bStill; }
 	bool IsBDJ() const { return m_bBDJ; }
+	bool IsOverlayVisible() const { return m_bFrontVisible && !m_bHandover; }
+	bool IsHandoverPending() const { return m_bHandover; } // libbluray is already in the next playlist, the player not yet
 
 	// composited menu graphics, premultiplied ARGB; false = nothing to show
 	bool GetOverlay(std::vector<DWORD>& argb, int& width, int& height);
@@ -109,6 +111,7 @@ private:
 	std::atomic_int  m_nPendingPlaylist = -1;
 	std::atomic<REFERENCE_TIME> m_rtPendingStart = 0;
 	std::atomic_int  m_nCurrentPlaylist = -1;
+	std::atomic_bool m_bHandover = false;
 	enum class Pending { None, Open, Seek };
 	Pending  m_pending = Pending::None;
 	bool     m_bPendingNeedsData = false;     // the start time is known once data of the new position is read
@@ -138,7 +141,7 @@ private:
 	Plane m_argb[2];            // [0] PG, [1] IG (BD-J)
 	std::vector<DWORD> m_front; // composited, premultiplied
 	int m_frontW = 0, m_frontH = 0;
-	bool m_bFrontVisible = false;
+	std::atomic_bool m_bFrontVisible = false;
 
 	static void OverlayProc(void* handle, const struct bd_overlay_s* ov);
 	static void ArgbOverlayProc(void* handle, const struct bd_argb_overlay_s* ov);
