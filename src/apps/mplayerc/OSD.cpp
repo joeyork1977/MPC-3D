@@ -1186,10 +1186,11 @@ void COSD::EndTimer()
 
 // MPC-3D: menu inside the frame packed 3D picture (drawn into the OSD bitmap, so it appears in both eyes)
 
-void COSD::SetMenu3D(const CString& title, const std::vector<OSDMenu3DLine>& lines, int nSel)
+void COSD::SetMenu3D(const CString& title, const std::vector<OSDMenu3DLine>& lines, int nSel, CPoint pt)
 {
 	{
 		CAutoLock Lock(&m_Lock);
+		m_ptMenu3D = pt;
 		m_strMenu3DTitle = title;
 		m_OSDMenu3DLines = lines;
 		m_nMenu3DSel = nSel;
@@ -1208,6 +1209,7 @@ void COSD::ClearMenu3D()
 		}
 		m_bMenu3DVisible = false;
 		m_OSDMenu3DLines.clear();
+		m_Menu3DItemRects.clear();
 		bHasOther = m_bSeekBarVisible || m_bFlyBarVisible || m_nMessagePos != OSD_NOMESSAGE;
 	}
 	if (bHasOther) {
@@ -1254,8 +1256,14 @@ void COSD::DrawMenu3D()
 	const int boxW = std::min(textW + markW * 2 + 40, m_rectWnd.Width() - 40);
 	const int boxH = lineH * (nVisible + 1) + 20;
 	CRect rcBox((m_rectWnd.Width() - boxW) / 2, (m_rectWnd.Height() - boxH) / 2, 0, 0);
+	if (m_ptMenu3D.x >= 0 && m_ptMenu3D.y >= 0) {
+		// open at the click point like a normal popup menu, kept inside the picture
+		rcBox.left = std::clamp((int)m_ptMenu3D.x, 0, std::max(0, m_rectWnd.Width() - boxW));
+		rcBox.top = std::clamp((int)m_ptMenu3D.y, 0, std::max(0, m_rectWnd.Height() - boxH));
+	}
 	rcBox.right = rcBox.left + boxW;
 	rcBox.bottom = rcBox.top + boxH;
+	m_Menu3DItemRects.clear();
 	DrawRect(rcBox, &m_brushBack, &m_penBorder);
 
 	CRect rcLine(rcBox.left + 10, rcBox.top + 10, rcBox.right - 10, rcBox.top + 10 + lineH);
@@ -1265,6 +1273,7 @@ void COSD::DrawMenu3D()
 	for (int i = first; i < first + nVisible; i++) {
 		const auto& line = m_OSDMenu3DLines[i];
 		rcLine.OffsetRect(0, lineH);
+		m_Menu3DItemRects.emplace_back(i, rcLine);
 
 		if (i == m_nMenu3DSel) {
 			CRect rcSel(rcLine);
@@ -1286,4 +1295,30 @@ void COSD::DrawMenu3D()
 	}
 
 	m_MemDC.SetTextColor(OSD_COLOR_TEXT);
+}
+
+int COSD::HitTestMenu3D(CPoint pt)
+{
+	CAutoLock Lock(&m_Lock);
+	if (!m_bMenu3DVisible) {
+		return -1;
+	}
+	for (const auto& [idx, rc] : m_Menu3DItemRects) {
+		if (rc.PtInRect(pt)) {
+			return idx;
+		}
+	}
+	return -1;
+}
+
+void COSD::SetMenu3DSel(int nSel)
+{
+	{
+		CAutoLock Lock(&m_Lock);
+		if (!m_bMenu3DVisible || nSel < 0 || nSel >= (int)m_OSDMenu3DLines.size() || nSel == m_nMenu3DSel) {
+			return;
+		}
+		m_nMenu3DSel = nSel;
+	}
+	InvalidateBitmapOSD();
 }

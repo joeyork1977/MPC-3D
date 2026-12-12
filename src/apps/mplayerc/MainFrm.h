@@ -484,6 +484,9 @@ private:
 	std::vector<CString>     m_Menu3DTitleStack;
 	std::vector<Menu3DEntry> m_Menu3DEntries;   // items of the current level
 	int                      m_nMenu3DSel = 0;
+	CPoint                   m_ptMenu3D = { -1, -1 }; // where the menu was opened (video window client coords)
+	std::vector<CString>     m_Menu3DTexts;     // text of the items of the current level
+	CPoint GetMenu3DCursorPos();
 	void OpenMenu3D();
 	void ShowMenu3DLevel(int nSel);
 	void CloseMenu3D();

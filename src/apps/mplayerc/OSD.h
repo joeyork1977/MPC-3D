@@ -127,6 +127,8 @@ class COSD : public CWnd, public CDPI
 	CString                 m_strMenu3DTitle;
 	std::vector<OSDMenu3DLine> m_OSDMenu3DLines;
 	int                     m_nMenu3DSel = 0;
+	CPoint                  m_ptMenu3D = { -1, -1 };  // top-left wanted by the caller (the click point), -1: centered
+	std::vector<std::pair<int, CRect>> m_Menu3DItemRects; // drawn items: index, rect (OSD bitmap = video window client)
 	void DrawMenu3D();
 
 	CCritSec		m_CBLock;
@@ -177,7 +179,9 @@ public:
 	void DebugMessage(LPCWSTR format, ...);
 	void ClearMessage(bool hide = false);
 
-	void SetMenu3D(const CString& title, const std::vector<OSDMenu3DLine>& lines, int nSel);
+	void SetMenu3D(const CString& title, const std::vector<OSDMenu3DLine>& lines, int nSel, CPoint pt);
+	void SetMenu3DSel(int nSel); // moves the highlight only
+	int HitTestMenu3D(CPoint pt); // item index under pt (video window client coords) or -1
 	void ClearMenu3D();
 	bool IsMenu3DVisible() const { return m_bMenu3DVisible; }
 

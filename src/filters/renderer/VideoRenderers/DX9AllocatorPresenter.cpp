@@ -1526,7 +1526,8 @@ STDMETHODIMP_(bool) CDX9AllocatorPresenter::Paint(bool fAll)
 			hr = RenderVideo(pBackBuffer, rSrcEye[eye], rDstVid);
 
 			m_pDevice9->SetRenderTarget(0, pBackBuffer);
-			DrawOverlays(eye ? xSubOffset : -xSubOffset);
+			// left eye shifted right, right eye shifted left for a positive offset: the subtitle is in front of the screen
+			DrawOverlays(eye ? -xSubOffset : xSubOffset);
 			if (m_ExtraSets.iDisplayStats) {
 				DrawStats();
 			}

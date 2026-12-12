@@ -21515,6 +21515,7 @@ void CMainFrame::OpenMenu3D()
 	}
 
 	m_bMenu3D = true;
+	m_ptMenu3D = GetMenu3DCursorPos();
 	m_Menu3DStack.assign(1, pMenu->GetSafeHmenu());
 	m_Menu3DSelStack.clear();
 	m_Menu3DTitleStack.assign(1, L"MPC-3D");
@@ -21534,6 +21535,7 @@ void CMainFrame::ShowMenu3DLevel(int nSel)
 
 	std::vector<OSDMenu3DLine> lines;
 	m_Menu3DEntries.clear();
+	m_Menu3DTexts.clear();
 
 	const int count = ::GetMenuItemCount(hMenu);
 	for (int i = 0; i < count; i++) {
@@ -21566,6 +21568,7 @@ void CMainFrame::ShowMenu3DLevel(int nSel)
 		line.bSubMenu = mii.hSubMenu != nullptr;
 		lines.push_back(line);
 		m_Menu3DEntries.push_back({ mii.wID, mii.hSubMenu, line.bEnabled });
+		m_Menu3DTexts.push_back(text);
 	}
 
 	if (lines.empty()) {
@@ -21574,10 +21577,11 @@ void CMainFrame::ShowMenu3DLevel(int nSel)
 		line.bEnabled = false;
 		lines.push_back(line);
 		m_Menu3DEntries.push_back({ 0, nullptr, false });
+		m_Menu3DTexts.push_back(line.text);
 	}
 
 	m_nMenu3DSel = std::clamp(nSel, 0, (int)lines.size() - 1);
-	m_OSD.SetMenu3D(m_Menu3DTitleStack.back(), lines, m_nMenu3DSel);
+	m_OSD.SetMenu3D(m_Menu3DTitleStack.back(), lines, m_nMenu3DSel, m_ptMenu3D);
 }
 
 void CMainFrame::CloseMenu3D()
@@ -21629,9 +21633,25 @@ bool CMainFrame::HandleMenu3DMessage(const MSG* pMsg)
 	case WM_MOUSEWHEEL:
 		action = GET_WHEEL_DELTA_WPARAM(pMsg->wParam) > 0 ? Up : Down;
 		break;
-	case WM_LBUTTONUP:
+	case WM_MOUSEMOVE: {
+		// the highlighted item follows the mouse
+		const int idx = m_OSD.HitTestMenu3D(GetMenu3DCursorPos());
+		if (idx >= 0 && idx != m_nMenu3DSel) {
+			m_nMenu3DSel = idx;
+			m_OSD.SetMenu3DSel(idx);
+		}
+		return false; // the player still sees the move (cursor auto-hide)
+	}
+	case WM_LBUTTONUP: {
+		const int idx = m_OSD.HitTestMenu3D(GetMenu3DCursorPos());
+		if (idx < 0) {
+			CloseMenu3D(); // click outside the menu closes it, like a normal popup
+			return true;
+		}
+		m_nMenu3DSel = idx;
 		action = Enter;
 		break;
+	}
 	case WM_RBUTTONUP:
 		action = Back;
 		break;
@@ -21651,10 +21671,12 @@ bool CMainFrame::HandleMenu3DMessage(const MSG* pMsg)
 	const int count = (int)m_Menu3DEntries.size();
 	switch (action) {
 	case Up:
-		ShowMenu3DLevel(m_nMenu3DSel > 0 ? m_nMenu3DSel - 1 : count - 1);
+		m_nMenu3DSel = m_nMenu3DSel > 0 ? m_nMenu3DSel - 1 : count - 1;
+		m_OSD.SetMenu3DSel(m_nMenu3DSel);
 		break;
 	case Down:
-		ShowMenu3DLevel(m_nMenu3DSel < count - 1 ? m_nMenu3DSel + 1 : 0);
+		m_nMenu3DSel = m_nMenu3DSel < count - 1 ? m_nMenu3DSel + 1 : 0;
+		m_OSD.SetMenu3DSel(m_nMenu3DSel);
 		break;
 	case Enter:
 		if (m_nMenu3DSel >= 0 && m_nMenu3DSel < count) {
@@ -21663,14 +21685,7 @@ bool CMainFrame::HandleMenu3DMessage(const MSG* pMsg)
 				break;
 			}
 			if (entry.hSubMenu) {
-				wchar_t buf[256] = {};
-				::GetMenuStringW(m_Menu3DStack.back(), m_nMenu3DSel, buf, (int)std::size(buf) - 1, MF_BYPOSITION);
-				CString title(buf);
-				const int tab = title.Find(L'\t');
-				if (tab >= 0) {
-					title.Truncate(tab);
-				}
-				title.Remove(L'&');
+				const CString title = m_Menu3DTexts[m_nMenu3DSel];
 				m_Menu3DSelStack.push_back(m_nMenu3DSel);
 				m_Menu3DStack.push_back(entry.hSubMenu);
 				m_Menu3DTitleStack.push_back(title);
@@ -21698,4 +21713,14 @@ bool CMainFrame::HandleMenu3DMessage(const MSG* pMsg)
 	}
 
 	return true;
+}
+
+CPoint CMainFrame::GetMenu3DCursorPos()
+{
+	CPoint pt;
+	GetCursorPos(&pt);
+	if (m_pVideoWnd && ::IsWindow(m_pVideoWnd->m_hWnd)) {
+		m_pVideoWnd->ScreenToClient(&pt);
+	}
+	return pt;
 }
