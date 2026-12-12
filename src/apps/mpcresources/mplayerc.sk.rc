@@ -3327,7 +3327,7 @@ END
 
 STRINGTABLE
 BEGIN
-    IDS_CMD_USAGE           "Použitie: mpc-be.exe ""cesta"" [parametre príkazového riadka]"
+    IDS_CMD_USAGE           "Použitie: mpc-3d64.exe ""cesta"" [parametre príkazového riadka]"
     IDS_CMD_PATHNAME        """cesta""\t- Hlavný súbor alebo priečinok, ktorého obsah sa načíta\n(zástupné znaky sú povolené)"
     IDS_CMD_HELP            "/help /h /?\tZobraziť nápovedu k prepínačom na príkazovom riadku"
     IDS_CMD_DUB             "/dub ""zvuková stopa""\t- Načítať prídavný zvukový súbor"

@@ -3325,7 +3325,7 @@ END
 
 STRINGTABLE
 BEGIN
-    IDS_CMD_USAGE           "Korištenje: mpc-be.exe ""imeputanje"" [argumenti]"
+    IDS_CMD_USAGE           "Korištenje: mpc-3d64.exe ""imeputanje"" [argumenti]"
     IDS_CMD_PATHNAME        """imeputanje""\tIme glavne mape ili datoteke za učitavanje (wildcardovi\nomogućeni)"
     IDS_CMD_HELP            "/help /h /?\tPrikaži pomoć pri korištenju argumenata naredbenog retka"
     IDS_CMD_DUB             "/dub ""dubname""\tUčitaj dodatnu datoteku zvuka"

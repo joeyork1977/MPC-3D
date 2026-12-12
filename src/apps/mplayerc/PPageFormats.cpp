@@ -193,9 +193,9 @@ CComPtr<IApplicationAssociationRegistration> CPPageFormats::m_pAAR;
 // TODO: change this along with the root key for settings and the mutex name to
 //       avoid possible risks of conflict with the old MPC (non BE version).
 #ifdef _WIN64
-	#define PROGID L"mpc-be64"
+	#define PROGID L"mpc-3d64"
 #else
-	#define PROGID L"mpc-be"
+	#define PROGID L"mpc-3d"
 #endif // _WIN64
 
 IMPLEMENT_DYNAMIC(CPPageFormats, CPPageBase)
@@ -703,7 +703,7 @@ void CPPageFormats::AddAutoPlayToRegistry(autoplay_t ap, bool fRegister)
 			return;
 		}
 		key.SetStringValue(L"Action", ResStr(handlers[i].action));
-		key.SetStringValue(L"Provider", L"MPC-BE");
+		key.SetStringValue(L"Provider", L"MPC-3D");
 		key.SetStringValue(L"InvokeProgID", L"MPCBE.Autorun");
 		key.SetStringValue(L"InvokeVerb", CString(CStringA("Play") + handlers[i].verb));
 		key.SetStringValue(L"DefaultIcon", exe + L",0");

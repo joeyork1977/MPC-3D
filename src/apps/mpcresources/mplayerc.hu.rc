@@ -3327,7 +3327,7 @@ END
 
 STRINGTABLE
 BEGIN
-    IDS_CMD_USAGE           "Használat: mpc-be.exe ""pathname"" [kapcsolók]"
+    IDS_CMD_USAGE           "Használat: mpc-3d64.exe ""pathname"" [kapcsolók]"
     IDS_CMD_PATHNAME        """pathname""\tA fő betöltendő fájl vagy könyvtár helye (spec. helyettesítő karakterek \nengedélyezve)"
     IDS_CMD_HELP            "/help /h /?\tMegmutatja a parancssori kapcsolókról szóló súgót"
     IDS_CMD_DUB             "/dub ""dubname""\tBetölt egy külön audió fájlt"

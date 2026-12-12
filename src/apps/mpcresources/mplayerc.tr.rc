@@ -3327,7 +3327,7 @@ END
 
 STRINGTABLE
 BEGIN
-    IDS_CMD_USAGE           "Kullanım: mpc-be.exe ""yol_adı"" [anahtarlar]"
+    IDS_CMD_USAGE           "Kullanım: mpc-3d64.exe ""yol_adı"" [anahtarlar]"
     IDS_CMD_PATHNAME        """yol_adı""\tYüklenecek dosya ya da klasör (özel\nkarakterler desteklenmektedir)"
     IDS_CMD_HELP            "/help /h /?\tKomut satırı anahtarları hakkında yardım görüntülenir"
     IDS_CMD_DUB             "/dub ""dublaj_adı""\tHarici bir ses dosyası yüklemek için"

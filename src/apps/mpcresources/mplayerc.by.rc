@@ -3327,7 +3327,7 @@ END
 
 STRINGTABLE
 BEGIN
-    IDS_CMD_USAGE           "Выкарыстанне: mpc-be.exe ""шлях"" [перамыкачы]"
+    IDS_CMD_USAGE           "Выкарыстанне: mpc-3d64.exe ""шлях"" [перамыкачы]"
     IDS_CMD_PATHNAME        """шлях""\tФайл або каталог для загрузкі (дазволеныя маскі)"
     IDS_CMD_HELP            "/help /h /?\tПаказвае гэтую даведку\n"
     IDS_CMD_DUB             "/dub ""dubname""\tЗагрузiць дадатковы гукавы файл"

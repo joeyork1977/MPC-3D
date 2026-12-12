@@ -3327,7 +3327,7 @@ END
 
 STRINGTABLE
 BEGIN
-    IDS_CMD_USAGE           "Uso: mpc-be.exe ""pathname"" [opções]"
+    IDS_CMD_USAGE           "Uso: mpc-3d64.exe ""pathname"" [opções]"
     IDS_CMD_PATHNAME        """pathname""\tO arquivo principal ou diretório a ser carregado\n(curingas permitidos)"
     IDS_CMD_HELP            "/help /h /?\tMostrar ajuda sobre opção linha de comando"
     IDS_CMD_DUB             "/dub ""dubname""\tCarregar um arquivo de áudio adicional"

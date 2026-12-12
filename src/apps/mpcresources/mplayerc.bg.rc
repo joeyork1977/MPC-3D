@@ -3327,7 +3327,7 @@ END
 
 STRINGTABLE
 BEGIN
-    IDS_CMD_USAGE           "Използване на: mpc-be.exe ""път"" [превключватели]"
+    IDS_CMD_USAGE           "Използване на: mpc-3d64.exe ""път"" [превключватели]"
     IDS_CMD_PATHNAME        """путь""\tФайл или директория за изтегляне (разрешени са \nmask)"
     IDS_CMD_HELP            "/help /h /?\tПоказва тази помощ"
     IDS_CMD_DUB             "/dub ""dubname""\tЗареди допълнителен звуков файл"

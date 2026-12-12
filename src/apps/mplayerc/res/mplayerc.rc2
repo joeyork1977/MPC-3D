@@ -182,13 +182,13 @@ BEGIN
             VALUE "LegalCopyright", MPC_COPYRIGHT_STR
 #ifdef _WIN64
             VALUE "FileDescription", "MPC-3D x64"
-            VALUE "InternalName", "mpc-be64"
-            VALUE "OriginalFilename", "mpc-be64.exe"
+            VALUE "InternalName", "mpc-3d64"
+            VALUE "OriginalFilename", "mpc-3d64.exe"
             VALUE "ProductName", "MPC-3D x64"
 #else
             VALUE "FileDescription", "MPC-3D"
-            VALUE "InternalName", "mpc-be"
-            VALUE "OriginalFilename", "mpc-be.exe"
+            VALUE "InternalName", "mpc-3d"
+            VALUE "OriginalFilename", "mpc-3d.exe"
             VALUE "ProductName", "MPC-3D"
 #endif
             VALUE "ProductVersion", MPC_VERSION_STR
