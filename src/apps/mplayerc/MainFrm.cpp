@@ -2137,7 +2137,11 @@ void CMainFrame::OnSize(UINT nType, int cx, int cy)
 void CMainFrame::OnDisplayChange() // untested, not sure if it's working...
 {
 	DLog(L"CMainFrame::OnDisplayChange() : start");
-	if (m_eMediaLoadState == MLS_LOADED) {
+	if (m_eMediaLoadState == MLS_LOADED && IsFramePackedNV()) {
+		// Frame packed 3D changes the display mode while the renderer re-creates its device on the graph thread.
+		// Waiting for the graph thread here (nested inside OnResetDevice's wait) deadlocked, so only queue a reset.
+		PostMessageW(WM_RESET_DEVICE);
+	} else if (m_eMediaLoadState == MLS_LOADED) {
 		if (m_pGraphThread) {
 			CAMMsgEvent e;
 			m_pGraphThread->PostThreadMessage(CGraphThread::TM_DISPLAY_CHANGE, 0, (LPARAM)&e);

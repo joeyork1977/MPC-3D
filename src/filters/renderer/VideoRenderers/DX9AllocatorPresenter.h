@@ -79,7 +79,9 @@ namespace DSObjects
 		HANDLE LockD3DDevice();
 		void UnlockD3DDevice(HANDLE& lockOwner);
 
-		bool IsPlainD3D9Mode() const { return m_Stereo3DSets.iTransform == STEREO3D_TopBottom_to_NV3D; }
+		// NVIDIA stereo works only in exclusive fullscreen, so only that needs the plain device. In a window the
+		// NV3D mode shows the left eye in 2D on the normal 9Ex device (plain windowed devices deadlocked on re-creation).
+		bool IsPlainD3D9Mode() const { return m_Stereo3DSets.iTransform == STEREO3D_TopBottom_to_NV3D && m_bIsFullscreen; }
 		HRESULT CreateD3D9Interfaces(bool bPlain, CComPtr<IDirect3D9>& pD3D, CComPtr<IDirect3D9Ex>& pD3DEx);
 
 		HRESULT CreateDevice(CString &_Error);

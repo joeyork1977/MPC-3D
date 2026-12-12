@@ -606,6 +606,12 @@ HRESULT CDX9AllocatorPresenter::CreateDevice(CString &_Error)
 	}
 
 	if (!bTryToReset) {
+		if (m_pDevice9) {
+			// diagnostic: other holders of the old device keep it alive (and a fullscreen device keeps exclusive mode)
+			m_pDevice9.p->AddRef();
+			const ULONG refs = m_pDevice9.p->Release();
+			DLog(L"    => releasing old device, refcount before our release: %u (plain: %d)", refs, !m_pDevice9Ex);
+		}
 		m_pDevice9.Release();
 		m_pDevice9Ex.Release();
 		m_pDevice9Refresh.Release();
@@ -1817,6 +1823,23 @@ STDMETHODIMP_(bool) CDX9AllocatorPresenter::ResetDevice()
 
 	ASSERT(m_MainThreadId == GetCurrentThreadId());
 
+	// NV3D mode: a working plain fullscreen device must not be re-created. Its old instance stays alive while
+	// resources still reference it and keeps exclusive mode, so the new CreateDevice fails with D3DERR_DEVICELOST.
+	if (IsPlainD3D9Mode() && m_pDevice9 && !m_pD3D9Ex && m_pDevice9->TestCooperativeLevel() == D3D_OK) {
+		bool bDeviceIsFullscreen = false;
+		CComPtr<IDirect3DSwapChain9> pSwapChain;
+		D3DPRESENT_PARAMETERS pp = {};
+		if (SUCCEEDED(m_pDevice9->GetSwapChain(0, &pSwapChain)) && SUCCEEDED(pSwapChain->GetPresentParameters(&pp))) {
+			bDeviceIsFullscreen = !pp.Windowed;
+		}
+		if (bDeviceIsFullscreen) {
+			DLog(L"CDX9AllocatorPresenter::ResetDevice() - plain fullscreen device is fine, keep it");
+			m_bDeviceResetRequested = false;
+			m_bPendingResetDevice = false;
+			return true;
+		}
+	}
+
 	DeleteSurfaces();
 
 	HRESULT hr;
@@ -1827,6 +1850,8 @@ STDMETHODIMP_(bool) CDX9AllocatorPresenter::ResetDevice()
 		DLog(L"CDX9AllocatorPresenter::ResetDevice() - Error:\n%s", Error);
 #endif
 		m_bDeviceResetRequested = false;
+		// keep Paint() away from the missing device; it sends a new reset request
+		m_bPendingResetDevice = IsPlainD3D9Mode();
 		return false;
 	}
 	m_bDeviceResetRequested = false;
@@ -2587,7 +2612,14 @@ void CDX9AllocatorPresenter::OnChangeInput(CComPtr<IPin> pPin)
 // ID3DFullscreenControl
 STDMETHODIMP CDX9AllocatorPresenter::SetD3DFullscreen(bool fEnabled)
 {
+	const bool bWasPlain = IsPlainD3D9Mode();
 	m_bIsFullscreen = fEnabled;
+	// NV3D mode: plain D3D9 in exclusive fullscreen, 9Ex in a window - the device must be re-created
+	if (bWasPlain != IsPlainD3D9Mode() && m_pDevice9) {
+		DLog(L"CDX9AllocatorPresenter::SetD3DFullscreen() : plain/9Ex device change - need re-create the device");
+		m_bPendingResetDevice = true;
+		SendResetRequest();
+	}
 	return S_OK;
 }
 
