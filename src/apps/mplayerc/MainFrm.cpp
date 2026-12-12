@@ -8202,8 +8202,7 @@ void CMainFrame::OnViewStereo3DMode(UINT nID)
 				ToggleFullscreen(true, true);
 			}
 			const REFERENCE_TIME rtPos = GetPos();
-			// TODO: translate (literal string, no resource yet)
-			m_OSD.DisplayMessage(OSD_TOPLEFT, L"Frame packed 3D: switched to the EVR (CP) renderer and the MVC decoder", 4000);
+			m_OSD.DisplayMessage(OSD_TOPLEFT, ResStr(IDS_FRAMEPACKED_SWITCHED_RENDERER), 4000);
 			OpenCurPlaylistItem(rtPos, FALSE);
 		}
 		return;
@@ -11576,8 +11575,7 @@ void CMainFrame::ShowFramePackedRendererWarning()
 {
 	const CAppSettings& s = AfxGetAppSettings();
 	if (s.iStereo3DMode == STEREO3D_FRAMEPACKED_NV && s.m_VRSettings.iVideoRenderer != VIDRNDT_EVR_CP) {
-		// TODO: translate (literal string, no resource yet)
-		m_OSD.DisplayMessage(OSD_TOPLEFT, L"Frame packed 3D needs the EVR (CP) video renderer", 4000);
+		m_OSD.DisplayMessage(OSD_TOPLEFT, ResStr(IDS_FRAMEPACKED_NEEDS_EVRCP), 4000);
 	}
 }
 
@@ -11641,11 +11639,11 @@ bool CMainFrame::ApplyFramePackedDispMode(CString& strOSD, bool* pbChanged/* = n
 	}
 
 	if (!best.bValid) {
-		strOSD = L"Frame packed 3D: no 1920x1080 @ 23/24 Hz display mode available";
+		strOSD = ResStr(IDS_FRAMEPACKED_NO_DISPLAY_MODE);
 		return false;
 	}
 
-	strOSD.Format(L"Frame packed 3D: 1920x1080 @ %s Hz", best.freq == 23 ? L"23.976" : L"24");
+	strOSD.Format(ResStr(IDS_FRAMEPACKED_DISPLAY_MODE_FORMAT), best.freq == 23 ? L"23.976" : L"24");
 
 	if (cur.size == best.size && cur.bpp == best.bpp && cur.freq == best.freq) {
 		return true; // already set
@@ -11668,7 +11666,7 @@ bool CMainFrame::ApplyFramePackedDispMode(CString& strOSD, bool* pbChanged/* = n
 		return true;
 	}
 
-	strOSD = L"Frame packed 3D: failed to set the 1920x1080 display mode";
+	strOSD = ResStr(IDS_FRAMEPACKED_DISPLAY_MODE_FAILED);
 	return false;
 }
 
@@ -21549,7 +21547,7 @@ void CMainFrame::ShowMenu3DLevel(int nSel)
 
 	if (lines.empty()) {
 		OSDMenu3DLine line;
-		line.text = L"(empty)";
+		line.text = ResStr(IDS_MENU3D_EMPTY);
 		line.bEnabled = false;
 		lines.push_back(line);
 		m_Menu3DEntries.push_back({ 0, nullptr, false });

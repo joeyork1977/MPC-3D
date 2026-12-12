@@ -2985,6 +2985,12 @@ BEGIN
     IDS_AG_WINDOW_TO_PRIMARYSCREEN "Move Window to PrimaryScreen"
     IDS_EXTERNAL            "external"
     IDS_SUB_SAVE_EXTERNAL_STYLE_FILE "Save custom style"
+    IDS_FRAMEPACKED_SWITCHED_RENDERER "Frame packed 3D: switched to the EVR (CP) renderer and the MVC decoder"
+    IDS_FRAMEPACKED_NEEDS_EVRCP "Frame packed 3D needs the EVR (CP) video renderer"
+    IDS_FRAMEPACKED_NO_DISPLAY_MODE "Frame packed 3D: no 1920x1080 @ 23/24 Hz display mode available"
+    IDS_FRAMEPACKED_DISPLAY_MODE_FORMAT "Frame packed 3D: 1920x1080 @ %s Hz"
+    IDS_FRAMEPACKED_DISPLAY_MODE_FAILED "Frame packed 3D: failed to set the 1920x1080 display mode"
+    IDS_MENU3D_EMPTY "(empty)"
 END
 
 STRINGTABLE

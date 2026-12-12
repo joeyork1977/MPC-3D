@@ -212,13 +212,13 @@ BEGIN
     CONTROL         "Lipește adresa URL din clipboard",IDC_CHECK2,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,10,96,134,9
 END
 
-IDD_ABOUTBOX DIALOGEX 0, 0, 241, 202
+IDD_ABOUTBOX DIALOGEX 0, 0, 241, 240
 STYLE DS_SETFONT | DS_MODALFRAME | WS_POPUP | WS_CAPTION | WS_SYSMENU
 CAPTION "Despre"
 FONT 8, "MS Shell Dlg", 400, 0, 0x1
 BEGIN
     ICON            IDR_MAINFRAME,IDC_MAINFRAME_ICON,5,5,21,20
-    LTEXT           "MPC-BE",IDC_STATIC1,30,5,195,8,SS_NOPREFIX
+    LTEXT           "MPC-3D",IDC_STATIC1,30,5,195,8,SS_NOPREFIX
     CONTROL         "Drepturi de autor © 2002-2026 - vezi fișierul Authors.txt",IDC_AUTHORS_LINK,
                     "SysLink",WS_TABSTOP,30,17,195,8
     LTEXT           "Versiunea :",IDC_VERSION,30,34,90,8
@@ -236,7 +236,8 @@ BEGIN
                     "SysLink",WS_TABSTOP,30,126,200,8
     LTEXT           "Acest program este gratuit și lansat sub licența GNU General Public License.",IDC_STATIC,30,138,200,18
     LTEXT           "Între anii 2023 și 2026 traducătorul este Andrei-Valentin Miloiu. În trecut, traducerea a fost făcută de Daniel Alămiță şi lordkag.",IDC_STATIC,30,161,200,18
-    DEFPUSHBUTTON   "OK",IDOK,185,183,50,14,WS_GROUP
+    LTEXT           "MPC-3D se bazează pe MPC-BE (https://github.com/Aleksoid1978/MPC-BE) și folosește idei din MPC-HC (https://github.com/clsid2/mpc-hc). Licențiat sub GNU GPL v3.",IDC_STATIC,30,181,200,36
+    DEFPUSHBUTTON   "OK",IDOK,185,221,50,14,WS_GROUP
 END
 
 IDD_PLAYERSTATUSBAR DIALOGEX 0, 0, 183, 15
@@ -1728,6 +1729,7 @@ BEGIN
             MENUITEM "Rând intercalat (2x / de două ori)",        ID_STEREO3D_ROW_INTERLEAVED_2X
             MENUITEM "Jumătate peste partea de deasupra / de dedesubt",              ID_STEREO3D_HALFOVERUNDER
             MENUITEM "Peste partea de de deasupra / de dedesubt",                   ID_STEREO3D_OVERUNDER
+            MENUITEM "Cadre împachetate (NVIDIA 3D Vision)", ID_STEREO3D_FRAMEPACKED_NV
             MENUITEM SEPARATOR
             MENUITEM "Schimbă la stânga / la dreapta",             ID_STEREO3D_SWAP_LEFTRIGHT
         END
@@ -1907,6 +1909,7 @@ BEGIN
             MENUITEM "Rând intercalat (2x / de două ori)",        ID_STEREO3D_ROW_INTERLEAVED_2X
             MENUITEM "Jumătate peste partea de deasupra / de dedesubt",              ID_STEREO3D_HALFOVERUNDER
             MENUITEM "Peste partea de de deasupra / de dedesubt",                   ID_STEREO3D_OVERUNDER
+            MENUITEM "Cadre împachetate (NVIDIA 3D Vision)", ID_STEREO3D_FRAMEPACKED_NV
             MENUITEM SEPARATOR
             MENUITEM "Schimbă stânga / dreapta",             ID_STEREO3D_SWAP_LEFTRIGHT
         END
@@ -1996,6 +1999,7 @@ BEGIN
                 MENUITEM "Rând intercalat (2x / de două ori)",        ID_STEREO3D_ROW_INTERLEAVED_2X
                 MENUITEM "Jumătate peste partea de deasupra / de dedesubt",              ID_STEREO3D_HALFOVERUNDER
                 MENUITEM "Peste partea de de deasupra / de dedesubt",                   ID_STEREO3D_OVERUNDER
+                MENUITEM "Cadre împachetate (NVIDIA 3D Vision)", ID_STEREO3D_FRAMEPACKED_NV
                 MENUITEM SEPARATOR
                 MENUITEM "Schimbă stânga / dreapta",             ID_STEREO3D_SWAP_LEFTRIGHT
             END
@@ -2074,6 +2078,7 @@ BEGIN
             MENUITEM "Rând intercalat (2x / de două ori)",        ID_STEREO3D_ROW_INTERLEAVED_2X
             MENUITEM "Jumătate peste partea de deasupra / de dedesubt",              ID_STEREO3D_HALFOVERUNDER
             MENUITEM "Peste partea de de deasupra / de dedesubt",                   ID_STEREO3D_OVERUNDER
+            MENUITEM "Cadre împachetate (NVIDIA 3D Vision)", ID_STEREO3D_FRAMEPACKED_NV
             MENUITEM SEPARATOR
             MENUITEM "Schimbă stânga / dreapta",             ID_STEREO3D_SWAP_LEFTRIGHT
         END
@@ -2342,7 +2347,7 @@ END
 
 STRINGTABLE
 BEGIN
-    IDR_MAINFRAME           "MPC-BE"
+    IDR_MAINFRAME           "MPC-3D"
 END
 
 STRINGTABLE
@@ -2536,7 +2541,7 @@ END
 
 STRINGTABLE
 BEGIN
-    AFX_IDS_APP_TITLE       "MPC-BE"
+    AFX_IDS_APP_TITLE       "MPC-3D"
 END
 
 STRINGTABLE
@@ -2966,6 +2971,12 @@ BEGIN
     IDS_AG_WINDOW_TO_PRIMARYSCREEN "Mută fereastra în ecranul principal (PrimaryScreen)"
     IDS_EXTERNAL            "extern"
     IDS_SUB_SAVE_EXTERNAL_STYLE_FILE "Salvează stilul personalizat"
+    IDS_FRAMEPACKED_SWITCHED_RENDERER "3D cu cadre împachetate: s-a comutat la randatorul EVR (CP) și la decodorul MVC"
+    IDS_FRAMEPACKED_NEEDS_EVRCP "3D cu cadre împachetate necesită randatorul video EVR (CP)"
+    IDS_FRAMEPACKED_NO_DISPLAY_MODE "3D cu cadre împachetate: nu este disponibil niciun mod de afișare 1920x1080 @ 23/24 Hz"
+    IDS_FRAMEPACKED_DISPLAY_MODE_FORMAT "3D cu cadre împachetate: 1920x1080 @ %s Hz"
+    IDS_FRAMEPACKED_DISPLAY_MODE_FAILED "3D cu cadre împachetate: nu s-a putut seta modul de afișare 1920x1080"
+    IDS_MENU3D_EMPTY "(gol)"
 END
 
 STRINGTABLE
@@ -3968,14 +3979,14 @@ BEGIN
     BEGIN
         BLOCK "041804b0"
         BEGIN
-            VALUE "Comments", "Romanian language resource for MPC-BE"
+            VALUE "Comments", "Romanian language resource for MPC-3D"
             VALUE "CompanyName", MPC_COMP_NAME_STR
-            VALUE "FileDescription", "Romanian language resource for MPC-BE"
+            VALUE "FileDescription", "Romanian language resource for MPC-3D"
             VALUE "FileVersion", MPC_VERSION_FULL_STR
             VALUE "InternalName", "mpc-be"
             VALUE "LegalCopyright", MPC_COPYRIGHT_STR
             VALUE "OriginalFilename", "mpcresources.ro.dll"
-            VALUE "ProductName", "MPC-BE"
+            VALUE "ProductName", "MPC-3D"
             VALUE "ProductVersion", MPC_VERSION_STR
         END
     END

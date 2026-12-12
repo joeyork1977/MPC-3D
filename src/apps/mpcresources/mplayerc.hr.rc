@@ -212,13 +212,13 @@ BEGIN
     CONTROL         "Zalijepi URL iz clipboarda",IDC_CHECK2,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,10,96,134,9
 END
 
-IDD_ABOUTBOX DIALOGEX 0, 0, 241, 202
+IDD_ABOUTBOX DIALOGEX 0, 0, 241, 240
 STYLE DS_SETFONT | DS_MODALFRAME | WS_POPUP | WS_CAPTION | WS_SYSMENU
 CAPTION "O programu"
 FONT 8, "MS Shell Dlg", 400, 0, 0x1
 BEGIN
     ICON            IDR_MAINFRAME,IDC_MAINFRAME_ICON,5,5,21,20
-    LTEXT           "MPC-BE",IDC_STATIC1,30,5,195,8,SS_NOPREFIX
+    LTEXT           "MPC-3D",IDC_STATIC1,30,5,195,8,SS_NOPREFIX
     CONTROL         "Copyright © 2002-2026, vidi Authors.txt",IDC_AUTHORS_LINK,
                     "SysLink",WS_TABSTOP,30,17,195,8
     LTEXT           "Verzija :",IDC_VERSION,30,34,90,8
@@ -236,7 +236,8 @@ BEGIN
                     "SysLink",WS_TABSTOP,30,126,200,8
     LTEXT           "Ovaj program je freeware objavljen pod\nGNU General Public License.",IDC_STATIC,30,138,200,18
     LTEXT           "Hrvatski prijevod: D@nte Ripper",IDC_STATIC,30,161,200,18
-    DEFPUSHBUTTON   "OK",IDOK,185,183,50,14,WS_GROUP
+    LTEXT           "MPC-3D temelji se na MPC-BE (https://github.com/Aleksoid1978/MPC-BE) i koristi ideje iz MPC-HC (https://github.com/clsid2/mpc-hc). Licenciran pod GNU GPL v3.",IDC_STATIC,30,181,200,36
+    DEFPUSHBUTTON   "OK",IDOK,185,221,50,14,WS_GROUP
 END
 
 IDD_PLAYERSTATUSBAR DIALOGEX 0, 0, 183, 15
@@ -1726,6 +1727,7 @@ BEGIN
             MENUITEM "Red Isprepleten (2x)",        ID_STEREO3D_ROW_INTERLEAVED_2X
             MENUITEM "Pola PrekoIspod",              ID_STEREO3D_HALFOVERUNDER
             MENUITEM "PrekoIspod",                   ID_STEREO3D_OVERUNDER
+            MENUITEM "Pakirani okviri (NVIDIA 3D Vision)", ID_STEREO3D_FRAMEPACKED_NV
             MENUITEM SEPARATOR
             MENUITEM "Zamjena Lijevo/Desno",             ID_STEREO3D_SWAP_LEFTRIGHT
         END
@@ -1906,6 +1908,7 @@ BEGIN
             MENUITEM "Red Isprepleten (2x)",        ID_STEREO3D_ROW_INTERLEAVED_2X
             MENUITEM "Pola PrekoIspod",              ID_STEREO3D_HALFOVERUNDER
             MENUITEM "PrekoIspod",                   ID_STEREO3D_OVERUNDER
+            MENUITEM "Pakirani okviri (NVIDIA 3D Vision)", ID_STEREO3D_FRAMEPACKED_NV
             MENUITEM SEPARATOR
             MENUITEM "Zamjena Lijevo/Desno",             ID_STEREO3D_SWAP_LEFTRIGHT
         END
@@ -1995,6 +1998,7 @@ BEGIN
                 MENUITEM "Red Isprepleten (2x)",        ID_STEREO3D_ROW_INTERLEAVED_2X
                 MENUITEM "Pola PrekoIspod",              ID_STEREO3D_HALFOVERUNDER
                 MENUITEM "PrekoIspod",                   ID_STEREO3D_OVERUNDER
+                MENUITEM "Pakirani okviri (NVIDIA 3D Vision)", ID_STEREO3D_FRAMEPACKED_NV
                 MENUITEM SEPARATOR
                 MENUITEM "Zamjena Lijevo/Desno",             ID_STEREO3D_SWAP_LEFTRIGHT
             END
@@ -2073,6 +2077,7 @@ BEGIN
             MENUITEM "Red Isprepleten (2x)",        ID_STEREO3D_ROW_INTERLEAVED_2X
             MENUITEM "Pola PrekoIspod",              ID_STEREO3D_HALFOVERUNDER
             MENUITEM "PrekoIspod",                   ID_STEREO3D_OVERUNDER
+            MENUITEM "Pakirani okviri (NVIDIA 3D Vision)", ID_STEREO3D_FRAMEPACKED_NV
             MENUITEM SEPARATOR
             MENUITEM "Zamjena Lijevo/Desno",             ID_STEREO3D_SWAP_LEFTRIGHT
         END
@@ -2341,7 +2346,7 @@ END
 
 STRINGTABLE
 BEGIN
-    IDR_MAINFRAME           "MPC-BE"
+    IDR_MAINFRAME           "MPC-3D"
 END
 
 STRINGTABLE
@@ -2535,7 +2540,7 @@ END
 
 STRINGTABLE
 BEGIN
-    AFX_IDS_APP_TITLE       "MPC-BE"
+    AFX_IDS_APP_TITLE       "MPC-3D"
 END
 
 STRINGTABLE
@@ -2965,6 +2970,12 @@ BEGIN
     IDS_AG_WINDOW_TO_PRIMARYSCREEN "Pomakni Prozor na Primaran Zaslon"
     IDS_EXTERNAL            "vanjski"
     IDS_SUB_SAVE_EXTERNAL_STYLE_FILE "Spremi prilagođeni stil"
+    IDS_FRAMEPACKED_SWITCHED_RENDERER "3D s pakiranim okvirima: prebačeno na EVR (CP) renderer i MVC dekoder"
+    IDS_FRAMEPACKED_NEEDS_EVRCP "3D s pakiranim okvirima zahtijeva video renderer EVR (CP)"
+    IDS_FRAMEPACKED_NO_DISPLAY_MODE "3D s pakiranim okvirima: nije dostupan način prikaza 1920x1080 @ 23/24 Hz"
+    IDS_FRAMEPACKED_DISPLAY_MODE_FORMAT "3D s pakiranim okvirima: 1920x1080 @ %s Hz"
+    IDS_FRAMEPACKED_DISPLAY_MODE_FAILED "3D s pakiranim okvirima: postavljanje načina prikaza 1920x1080 nije uspjelo"
+    IDS_MENU3D_EMPTY "(prazno)"
 END
 
 STRINGTABLE
@@ -3980,14 +3991,14 @@ BEGIN
     BEGIN
         BLOCK "041a04b0"
         BEGIN
-            VALUE "Comments", "Croatian language resource for MPC-BE"
+            VALUE "Comments", "Croatian language resource for MPC-3D"
             VALUE "CompanyName", MPC_COMP_NAME_STR
-            VALUE "FileDescription", "Croatian language resource for MPC-BE"
+            VALUE "FileDescription", "Croatian language resource for MPC-3D"
             VALUE "FileVersion", MPC_VERSION_FULL_STR
             VALUE "InternalName", "mpc-be"
             VALUE "LegalCopyright", MPC_COPYRIGHT_STR
             VALUE "OriginalFilename", "mpcresources.hr.dll"
-            VALUE "ProductName", "MPC-BE"
+            VALUE "ProductName", "MPC-3D"
             VALUE "ProductVersion", MPC_VERSION_STR
         END
     END
