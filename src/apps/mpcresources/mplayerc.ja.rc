@@ -3325,7 +3325,7 @@ END
 
 STRINGTABLE
 BEGIN
-    IDS_CMD_USAGE           "使用方法: mpc-3d64.exe ""pathname"" [switches]"
+    IDS_CMD_USAGE           "使用方法: mpc-3d.exe ""pathname"" [switches]"
     IDS_CMD_PATHNAME        """pathname""\t読み込むメイン ファイルまたはディレクトリ (ワイルドカード使用可)"
     IDS_CMD_HELP            "/help /h /?\tコマンド ライン スイッチのヘルプを表示する"
     IDS_CMD_DUB             "/dub ""dubname""\t追加の音声ファイルを読み込む"

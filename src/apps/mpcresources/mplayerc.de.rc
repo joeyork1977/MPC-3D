@@ -3327,7 +3327,7 @@ END
 
 STRINGTABLE
 BEGIN
-    IDS_CMD_USAGE           "Aufruf: mpc-3d64.exe ""Pfadname"" [Parameter]"
+    IDS_CMD_USAGE           "Aufruf: mpc-3d.exe ""Pfadname"" [Parameter]"
     IDS_CMD_PATHNAME        """Pfadname""\tGibt Mediendatei oder Verzeichnis an\n(Wildcards sind möglich, Standardeingabe kann\nals ""-"" angegeben werden)."
     IDS_CMD_HELP            "/help /h /?\tZeigt diese Hilfe an."
     IDS_CMD_DUB             "/dub ""dubname""\tÖffnet zusätzliche Audiodatei."

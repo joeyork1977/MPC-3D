@@ -8190,7 +8190,30 @@ void CMainFrame::OnViewStereo3DMode(UINT nID)
 
 	// Frame packed 3D needs the EVR (CP) renderer and the MVC 3D decoder. Turn them on and reopen the file
 	// at the same position, because both are only picked when the graph is built.
+	// Leaving Frame packed: put back the renderer and MVC decoder setting it replaced (also a graph rebuild).
+	if (iNewMode != STEREO3D_FRAMEPACKED_NV && s.iStereo3DMode == STEREO3D_FRAMEPACKED_NV && s.iFramePackedPrevRenderer >= 0) {
+		const bool bRendererChanges = rs.iVideoRenderer != s.iFramePackedPrevRenderer;
+		const bool bMvcChanges = s.VideoFilters[VDEC_H264_MVC] != s.bFramePackedPrevMvc;
+		rs.iVideoRenderer = s.iFramePackedPrevRenderer;
+		s.VideoFilters[VDEC_H264_MVC] = s.bFramePackedPrevMvc;
+		s.iFramePackedPrevRenderer = -1;
+
+		if ((bRendererChanges || bMvcChanges) && m_eMediaLoadState == MLS_LOADED) {
+			if (m_pD3DFS && IsD3DFullScreenMode()) {
+				ToggleD3DFullscreen(true);
+			}
+			s.iStereo3DMode = iNewMode;
+			const REFERENCE_TIME rtPos = GetPos();
+			OpenCurPlaylistItem(rtPos, FALSE);
+			return;
+		}
+	}
+
 	if (iNewMode == STEREO3D_FRAMEPACKED_NV && (rs.iVideoRenderer != VIDRNDT_EVR_CP || !s.VideoFilters[VDEC_H264_MVC])) {
+		if (s.iFramePackedPrevRenderer < 0) {
+			s.iFramePackedPrevRenderer = rs.iVideoRenderer;
+			s.bFramePackedPrevMvc = s.VideoFilters[VDEC_H264_MVC];
+		}
 		rs.iVideoRenderer = VIDRNDT_EVR_CP;
 		s.VideoFilters[VDEC_H264_MVC] = true;
 		s.iStereo3DMode = iNewMode;

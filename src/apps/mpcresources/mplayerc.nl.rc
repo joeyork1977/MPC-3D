@@ -3327,7 +3327,7 @@ END
 
 STRINGTABLE
 BEGIN
-    IDS_CMD_USAGE           "Gebruik: mpc-3d64.exe ""padnaam"" [parameters]"
+    IDS_CMD_USAGE           "Gebruik: mpc-3d.exe ""padnaam"" [parameters]"
     IDS_CMD_PATHNAME        """padnaam""\tHet te laden bestand of map (wildcards\ntoegestaan)"
     IDS_CMD_HELP            "/help /h /?\tToon help over opdrachtregel-parameters"
     IDS_CMD_DUB             "/dub ""dubnaam""\tLaad nog een geluidsbestand"

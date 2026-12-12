@@ -26,7 +26,7 @@ MPC-3D does not decrypt copy protection (AACS). The `.iso` must already be decry
 
 1. Install the NVIDIA 3D Vision stereo driver alongside the current GeForce driver using **3D Fix Manager**. Use the "Windows registry" install mode. The stereo driver from 425.31 works.
 2. Run the **GeForce 3D Vision setup** wizard and finish it completely, all pages. If the wizard is closed early, stereo stays off and the TV will not switch to 3D.
-3. Keep `libmfxsw64.dll` (Intel Media SDK, used by the MVC 3D decoder) in the same folder as `mpc-be64.exe`.
+3. Keep `libmfxsw64.dll` (Intel Media SDK, used by the MVC 3D decoder) in the same folder as `mpc-3d.exe`.
 
 ## Playing a 3D disc
 

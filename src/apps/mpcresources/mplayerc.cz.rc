@@ -3327,7 +3327,7 @@ END
 
 STRINGTABLE
 BEGIN
-    IDS_CMD_USAGE           "Použití: mpc-3d64.exe ""cesta"" [parametry]"
+    IDS_CMD_USAGE           "Použití: mpc-3d.exe ""cesta"" [parametry]"
     IDS_CMD_PATHNAME        """cesta""\tSoubor nebo adresář, který má být otevřen\n(povoleny masky)"
     IDS_CMD_HELP            "/help /h /?\tZobrazí tento dialog"
     IDS_CMD_DUB             "/dub ""soubor""\tNačte soubor se zvukovou stopou"

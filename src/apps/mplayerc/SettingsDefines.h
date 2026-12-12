@@ -258,6 +258,8 @@
 #define IDS_RS_PLAYLISTTABSSETTINGS			L"TabsSettings"
 
 #define IDS_RS_STEREO3D_MODE				L"Stereo3DMode"
+#define IDS_RS_FRAMEPACKED_PREV_RENDERER	L"FramePackedPrevRenderer"
+#define IDS_RS_FRAMEPACKED_PREV_MVC		L"FramePackedPrevMvc"
 #define IDS_RS_STEREO3D_SWAPLEFTRIGHT		L"Stereo3DSwapLeftRight"
 #define IDS_RS_SHADERLIST					L"ShaderList"
 #define IDS_RS_SHADERLISTSCREENSPACE		L"ShaderListScreenSpace"

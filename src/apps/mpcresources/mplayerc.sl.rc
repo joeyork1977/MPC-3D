@@ -3325,7 +3325,7 @@ END
 
 STRINGTABLE
 BEGIN
-    IDS_CMD_USAGE           "Usage: mpc-3d64.exe ""pathname"" [switches]"
+    IDS_CMD_USAGE           "Usage: mpc-3d.exe ""pathname"" [switches]"
     IDS_CMD_PATHNAME        """pathname""\tThe main file or directory to be loaded (wildcards\nallowed)"
     IDS_CMD_HELP            "/help /h /?\tShow help about command line switches"
     IDS_CMD_DUB             "/dub ""dubname""\tNaloži dodatno audio datoteko"

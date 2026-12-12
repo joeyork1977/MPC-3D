@@ -3324,7 +3324,7 @@ END
 
 STRINGTABLE
 BEGIN
-    IDS_CMD_USAGE           "Cách dùng: mpc-3d64.exe ""pathname"" [tham số]"
+    IDS_CMD_USAGE           "Cách dùng: mpc-3d.exe ""pathname"" [tham số]"
     IDS_CMD_PATHNAME        """pathname""\tTệp chính hoặc thư mục cần tải (cho phép dùng\nký tự đại diện)"
     IDS_CMD_HELP            "/help /h /?\tHiển thị trợ giúp về các tham số dòng lệnh"
     IDS_CMD_DUB             "/dub ""dubname""\tTải thêm một tệp âm thanh"

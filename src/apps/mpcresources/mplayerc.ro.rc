@@ -3326,7 +3326,7 @@ END
 
 STRINGTABLE
 BEGIN
-    IDS_CMD_USAGE           "Utilizare: mpc-3d64.exe „numele căii” [comutatoare]"
+    IDS_CMD_USAGE           "Utilizare: mpc-3d.exe „numele căii” [comutatoare]"
     IDS_CMD_PATHNAME        "„numele căii”\tFișierul sau directorul principal ce trebuie încărcat (metacaractere\npermise)"
     IDS_CMD_HELP            "/help /h /?\tArată ajutorul pentru comutatoarele din linia de comandă"
     IDS_CMD_DUB             "/dub „numele dublajului”\tÎncarcă un fișier audio suplimentar"

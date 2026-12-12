@@ -3325,7 +3325,7 @@ END
 
 STRINGTABLE
 BEGIN
-    IDS_CMD_USAGE           "사용법 : mpc-3d64.exe ""경로명"" [스위치]"
+    IDS_CMD_USAGE           "사용법 : mpc-3d.exe ""경로명"" [스위치]"
     IDS_CMD_PATHNAME        """경로명""\t불러올 파일이나 디렉터리.(와일드 카드\n사용 가능)"
     IDS_CMD_HELP            "/help /h /?\t명령입력 스위치 옵션을 출력"
     IDS_CMD_DUB             "/dub ""더빙파일""\t추가적인 음향 파일"

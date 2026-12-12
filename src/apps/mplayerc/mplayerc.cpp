@@ -460,7 +460,7 @@ void CMPlayerCApp::ExportSettings()
 	CFileDialog fileSaveDialog(
 		FALSE, 0,
 #ifdef _WIN64
-		L"mpc-3d64-settings." + ext,
+		L"mpc-3d-settings." + ext,
 #else
 		L"mpc-3d-settings." + ext,
 #endif

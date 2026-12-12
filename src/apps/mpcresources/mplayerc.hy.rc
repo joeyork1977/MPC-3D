@@ -3327,7 +3327,7 @@ END
 
 STRINGTABLE
 BEGIN
-    IDS_CMD_USAGE           "Օգտագործվում է. mpc-3d64.exe ""ճանապարհը"" [փոխանցիչներ]"
+    IDS_CMD_USAGE           "Օգտագործվում է. mpc-3d.exe ""ճանապարհը"" [փոխանցիչներ]"
     IDS_CMD_PATHNAME        """ճանապարհը""\tբեռնման ֆայլը կամ թղթապանակը։"
     IDS_CMD_HELP            "/help /h /?\tՑույց տալ հուշում"
     IDS_CMD_DUB             "/dub ""dubname""\tԲացել լրացուցիչ ձայնային ֆայլ"

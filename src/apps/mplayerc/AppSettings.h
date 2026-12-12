@@ -618,6 +618,9 @@ public:
 	CString			strAudioRendererDisplayName2;
 
 	int				iStereo3DMode;
+	// renderer and MVC decoder setting from before Frame packed switched them (-1: nothing to restore)
+	int				iFramePackedPrevRenderer;
+	bool			bFramePackedPrevMvc;
 	bool			bStereo3DSwapLR;
 
 	// Fullscreen

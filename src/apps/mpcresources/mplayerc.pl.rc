@@ -3327,7 +3327,7 @@ END
 
 STRINGTABLE
 BEGIN
-    IDS_CMD_USAGE           "Użycie: mpc-3d64.exe „ścieżka” [parametry]"
+    IDS_CMD_USAGE           "Użycie: mpc-3d.exe „ścieżka” [parametry]"
     IDS_CMD_PATHNAME        "„ścieżka”\tOkreśla plik lub folder do otwarcia (symbole\nwieloznaczne dozwolone)"
     IDS_CMD_HELP            "/help /h /?\tWyświetla listę parametrów wiersza poleceń"
     IDS_CMD_DUB             "/dub „plik”\tOtwiera dodatkową ścieżkę dźwiękową"
