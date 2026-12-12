@@ -102,6 +102,26 @@ BOOL CPPageMisc::OnInitDialog()
 	m_nUpdaterDelay = s.nUpdaterDelay;
 	m_updaterDelaySpin.SetRange32(1, 365);
 
+	// MPC-3D: the update check looks for MPC-BE releases, hide its group
+	{
+		CRect rcCheck;
+		m_updaterAutoCheckCtrl.GetWindowRect(&rcCheck);
+		for (CWnd* pChild = GetWindow(GW_CHILD); pChild; pChild = pChild->GetWindow(GW_HWNDNEXT)) {
+			wchar_t cls[32] = {};
+			::GetClassNameW(pChild->m_hWnd, cls, (int)std::size(cls));
+			CRect rc;
+			pChild->GetWindowRect(&rc);
+			if (_wcsicmp(cls, L"Button") == 0 && (pChild->GetStyle() & BS_TYPEMASK) == BS_GROUPBOX && rc.PtInRect(rcCheck.CenterPoint())) {
+				pChild->ShowWindow(SW_HIDE);
+			}
+		}
+		for (const UINT id : { IDC_CHECK3, IDC_STATIC5, IDC_EDIT4, IDC_SPIN1, IDC_STATIC6 }) {
+			if (CWnd* pWnd = GetDlgItem(id)) {
+				pWnd->ShowWindow(SW_HIDE);
+			}
+		}
+	}
+
 	UpdateData(FALSE);
 
 	return TRUE;

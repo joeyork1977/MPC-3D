@@ -4264,6 +4264,9 @@ void CMainFrame::OnInitMenu(CMenu* pMenu)
 
 void CMainFrame::OnInitMenuPopup(CMenu* pPopupMenu, UINT nIndex, BOOL bSysMenu)
 {
+	// MPC-3D: the update check looks for MPC-BE releases
+	pPopupMenu->DeleteMenu(ID_HELP_CHECKFORUPDATE, MF_BYCOMMAND);
+
 	UINT uiMenuCount = pPopupMenu->GetMenuItemCount();
 	if (uiMenuCount == UINT(-1)) {
 		return;
@@ -10786,8 +10789,7 @@ void CMainFrame::OnHelpHomepage()
 
 void CMainFrame::OnHelpCheckForUpdate()
 {
-	UpdateChecker updatechecker;
-	updatechecker.CheckForUpdate();
+	// MPC-3D: no update check, it looks for MPC-BE releases (the command is still reachable through a key binding)
 }
 
 /*
