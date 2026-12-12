@@ -3634,6 +3634,11 @@ LRESULT CMainFrame::OnResetDevice(WPARAM wParam, LPARAM lParam)
 {
 	DLog(L"CMainFrame::OnResetDevice() : start");
 
+	if (!m_pMC || m_eMediaLoadState != MLS_LOADED) {
+		// posted before a close (e.g. a Blu-ray menu switching playlists): the next open creates a new device anyway
+		return S_OK;
+	}
+
 	OAFilterState fs = State_Stopped;
 	m_pMC->GetState(0, &fs);
 	if (fs == State_Running) {
@@ -21811,10 +21816,28 @@ bool CMainFrame::StartBDNavigator(const CString& bdmvFolder)
 	CAppSettings& s = AfxGetAppSettings();
 	CBDNavigator::Settings st;
 
-	// Java for BD-J menus: the one installed beside the player, else libbluray looks for one
-	const CString jre = GetProgramDir() + L"jre";
-	if (::PathIsDirectoryW(jre + L"\\bin")) {
-		st.strJavaHome = jre;
+	// Java for BD-J menus: the runtime installed beside the player, else the one JAVA_HOME names
+	CString javaHome = GetProgramDir() + L"jre";
+	if (!::PathFileExistsW(javaHome + L"\\bin\\server\\jvm.dll")) {
+		javaHome.Empty();
+		WCHAR env[MAX_PATH] = {};
+		if (GetEnvironmentVariableW(L"JAVA_HOME", env, MAX_PATH) && ::PathFileExistsW(CString(env) + L"\\bin\\server\\jvm.dll")) {
+			javaHome = env;
+		}
+	}
+	if (!javaHome.IsEmpty()) {
+		st.strJavaHome = javaHome;
+		// the JVM's own DLLs (awt.dll needs jvm.dll, java.dll ...) are found through PATH
+		const CString javaBin = javaHome + L"\\bin";
+		CString path;
+		const DWORD len = GetEnvironmentVariableW(L"PATH", nullptr, 0);
+		if (len) {
+			GetEnvironmentVariableW(L"PATH", path.GetBuffer(len), len);
+			path.ReleaseBuffer();
+		}
+		if (path.Find(javaBin) < 0) {
+			SetEnvironmentVariableW(L"PATH", javaBin + L";" + path);
+		}
 	}
 	PWSTR appData = nullptr;
 	if (SUCCEEDED(SHGetKnownFolderPath(FOLDERID_RoamingAppData, 0, nullptr, &appData))) {

@@ -118,6 +118,12 @@ private:
 	uint64_t m_nLastTell = 0;                 // 90 kHz
 	std::atomic<ULONGLONG> m_nLastInput = 0;  // GetTickCount64() of the last key or click
 
+	// playlist time -> stream timestamp, for bd_set_scr() (clips of the playlist the player has open)
+	struct ClipTime { uint64_t start, in, out; };
+	std::vector<ClipTime> m_clips;
+	int m_nClipsPlaylist = -1;
+	int64_t PlaylistTimeToPts(int64_t t90k);
+
 	std::atomic_bool m_bMenu = false;
 	std::atomic_bool m_bPopup = false;
 	std::atomic_bool m_bStill = false;

@@ -280,14 +280,14 @@ void CBDNavigator::Key(unsigned key)
 {
 	if (m_bd) {
 		m_nLastInput = GetTickCount64();
-		s_lib.user_input(m_bd, RtTo90k(m_rtPlayer), key);
+		s_lib.user_input(m_bd, -1, key);
 	}
 }
 
 void CBDNavigator::MouseMove(int x, int y)
 {
 	if (m_bd && x >= 0 && y >= 0) {
-		s_lib.mouse_select(m_bd, RtTo90k(m_rtPlayer), (uint16_t)x, (uint16_t)y);
+		s_lib.mouse_select(m_bd, -1, (uint16_t)x, (uint16_t)y);
 	}
 }
 
@@ -295,8 +295,8 @@ void CBDNavigator::MouseClick(int x, int y)
 {
 	if (m_bd && x >= 0 && y >= 0) {
 		m_nLastInput = GetTickCount64();
-		s_lib.mouse_select(m_bd, RtTo90k(m_rtPlayer), (uint16_t)x, (uint16_t)y);
-		s_lib.user_input(m_bd, RtTo90k(m_rtPlayer), BD_VK_MOUSE_ACTIVATE);
+		s_lib.mouse_select(m_bd, -1, (uint16_t)x, (uint16_t)y);
+		s_lib.user_input(m_bd, -1, BD_VK_MOUSE_ACTIVATE);
 	}
 }
 
@@ -304,7 +304,7 @@ void CBDNavigator::MenuCall()
 {
 	if (m_bd) {
 		m_nLastInput = GetTickCount64();
-		s_lib.menu_call(m_bd, RtTo90k(m_rtPlayer));
+		s_lib.menu_call(m_bd, -1);
 	}
 }
 
@@ -325,7 +325,10 @@ void CBDNavigator::ThreadProc()
 		const int64_t player90k = RtTo90k(m_rtPlayer);
 
 		if (!m_bPlayerBusy) {
-			s_lib.set_scr(m_bd, player90k);
+			const int64_t scr = PlaylistTimeToPts(player90k);
+			if (scr >= 0) {
+				s_lib.set_scr(m_bd, scr);
+			}
 		}
 
 		// a playlist change that waits for the player to reach the end of the current one
@@ -383,6 +386,32 @@ void CBDNavigator::ThreadProc()
 			Sleep(bRead ? 5 : 15);
 		}
 	}
+}
+
+int64_t CBDNavigator::PlaylistTimeToPts(int64_t t90k)
+{
+	const int nPlaylist = m_nCurrentPlaylist;
+	if (nPlaylist != m_nClipsPlaylist) {
+		m_nClipsPlaylist = nPlaylist;
+		m_clips.clear();
+		if (nPlaylist >= 0) {
+			if (BLURAY_TITLE_INFO* ti = s_lib.get_playlist_info(m_bd, nPlaylist, 0)) {
+				for (uint32_t i = 0; i < ti->clip_count; i++) {
+					m_clips.push_back({ ti->clips[i].start_time, ti->clips[i].in_time, ti->clips[i].out_time });
+				}
+				s_lib.free_title_info(ti);
+			}
+		}
+	}
+	for (size_t i = 0; i < m_clips.size(); i++) {
+		const ClipTime& c = m_clips[i];
+		const uint64_t len = c.out > c.in ? c.out - c.in : 0;
+		if ((uint64_t)t90k < c.start + len || i + 1 == m_clips.size()) {
+			const int64_t off = std::max<int64_t>(0, t90k - (int64_t)c.start);
+			return (int64_t)c.in + std::min<int64_t>(off, (int64_t)len);
+		}
+	}
+	return -1;
 }
 
 void CBDNavigator::HandleEvent(const BD_EVENT& ev)

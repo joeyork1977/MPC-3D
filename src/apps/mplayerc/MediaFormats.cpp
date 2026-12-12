@@ -283,6 +283,9 @@ void CMediaFormats::GetFilter(CString& filter, std::vector<CString>& mask)
 		mask[0] += strTemp;
 		filter += strTemp;
 	}
+	// MPC-3D: Blu-ray disc images
+	mask[0] += L"*.iso";
+	filter += L"*.iso";
 	mask[0].TrimRight(';');
 	filter.TrimRight(';');
 	filter += L'|';
@@ -302,6 +305,8 @@ void CMediaFormats::GetFilter(CString& filter, std::vector<CString>& mask)
 			filter += strTemp;
 		}
 	}
+	mask[1] += L"*.iso";
+	filter += L"*.iso";
 	filter.TrimRight(';');
 	filter += L'|';
 
@@ -327,6 +332,9 @@ void CMediaFormats::GetFilter(CString& filter, std::vector<CString>& mask)
 		filter += mfc.GetDescription() + L'|' + mfc.GetFilter() + L'|';
 		mask.emplace_back(mfc.GetFilter());
 	}
+
+	filter += L"Disc image (*.iso)|*.iso|";
+	mask.emplace_back(L"*.iso");
 
 	filter += ResStr(IDS_AG_ALLFILES) + L" (*.*)|*.*|";
 	mask.emplace_back(L"*.*");
