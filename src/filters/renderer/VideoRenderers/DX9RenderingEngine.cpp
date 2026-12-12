@@ -1482,7 +1482,7 @@ HRESULT CDX9RenderingEngine::Resize(IDirect3DTexture9* pTexture, const CRect& sr
 
 		// check intermediate texture
 		UINT texWidth = std::min<UINT>(w2, m_Caps.MaxTextureWidth);
-		UINT texHeight = std::min<UINT>(IsNV3DMode() ? m_nativeVideoSize.cy / 2 : m_nativeVideoSize.cy, m_Caps.MaxTextureHeight); // NV3D: one eye (top or bottom half) is resized
+		UINT texHeight = std::min<UINT>(IsNV3DStacked() ? m_nativeVideoSize.cy / 2 : m_nativeVideoSize.cy, m_Caps.MaxTextureHeight); // NV3D: one eye (top or bottom half) is resized
 		D3DSURFACE_DESC desc;
 
 		if (m_pResizeTexture && m_pResizeTexture->GetLevelDesc(0, &desc) == D3D_OK) {
@@ -2321,7 +2321,7 @@ STDMETHODIMP_(SIZE) CDX9RenderingEngine::GetVideoSize()
 {
 	SIZE size = __super::GetVideoSize();
 
-	if (IsNV3DMode()) {
+	if (IsNV3DStacked()) {
 		// the native frame is W x 2H (both eyes), report the size of one eye
 		size.cy /= 2;
 	}
@@ -2337,7 +2337,7 @@ STDMETHODIMP_(SIZE) CDX9RenderingEngine::GetVideoSizeAR()
 {
 	SIZE size = __super::GetVideoSizeAR();
 
-	if (IsNV3DMode()) {
+	if (IsNV3DStacked()) {
 		// size.cx is already the display width of one eye (the frame is stacked vertically), the height is of both eyes
 		size.cy /= 2;
 	}

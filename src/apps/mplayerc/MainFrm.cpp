@@ -3067,6 +3067,12 @@ void CMainFrame::OnTimer(UINT_PTR nIDEvent)
 			OnPlayPlay();
 		}
 		break;
+		case TIMER_BDNAV_RESUME:
+			KillTimer(TIMER_BDNAV_RESUME);
+			if (m_eMediaLoadState == MLS_LOADED && GetMediaState() != State_Running) {
+				SendMessageW(WM_COMMAND, ID_PLAY_PLAY);
+			}
+			break;
 		case TIMER_PAUSE: {
 			KillTimer(TIMER_PAUSE);
 			SaveHistory();
@@ -3671,6 +3677,12 @@ LRESULT CMainFrame::OnResetDevice(WPARAM wParam, LPARAM lParam)
 
 	if (fs == State_Running) {
 		Run();
+	}
+
+	if (m_pBDNav && IsFramePackedNV()) {
+		// disc menus in frame packed 3D: resets come in bursts while the TV changes mode, and one of them can leave
+		// the graph paused. Play again once they have stopped.
+		SetTimer(TIMER_BDNAV_RESUME, 2500, nullptr);
 	}
 
 	DLog(L"CMainFrame::OnResetDevice() : end");
@@ -4610,6 +4622,7 @@ void CMainFrame::OnFilePostOpenMedia(std::unique_ptr<OpenMediaData>& pOMD)
 			m_pBDNav->PlaylistOpened();
 		}
 		ApplyBDOverlay();
+
 	}
 
 	// destroy invisible top-level d3dfs window if there is no video renderer
@@ -4880,6 +4893,13 @@ void CMainFrame::OnFilePostOpenMedia(std::unique_ptr<OpenMediaData>& pOMD)
 	m_CMediaControls.Update();
 
 	m_bOpening = false;
+
+	// disc menus, frame packed 3D in fullscreen: every section of the disc gets a new device, and the TV needs a
+	// moment to lock on to the 3D signal again. Hold the first frame meanwhile, so intros are not cut off.
+	if (m_pBDNav && IsFramePackedNV() && IsD3DFullScreenMode()) {
+		SendMessageW(WM_COMMAND, ID_PLAY_PAUSE);
+		SetTimer(TIMER_BDNAV_RESUME, 2500, nullptr);
+	}
 }
 
 void CMainFrame::OnFilePostCloseMedia()
@@ -11690,8 +11710,10 @@ bool CMainFrame::ApplyFramePackedDispMode(CString& strOSD, bool* pbChanged/* = n
 	if (dFPS <= 0.9 || dFPS > 1000.0) {
 		dFPS = 24000.0 / 1001.0; // unknown: assume 3D Blu-ray 23.976
 	}
-	// 23.976 is reported as 23 Hz by D3D9/GDI, 24.000 as 24 Hz
-	const int wantHz = dFPS < 23.99 ? 23 : 24;
+	// 23.976 is reported as 23 Hz by D3D9/GDI, 24.000 as 24 Hz. Only real 24.000 fps uses 24 Hz: anything else
+	// (25, 29.97, 59.94 menus and trailers) stays at 23.976 like 3D Blu-ray video, so the TV does not resync
+	// between the sections of a disc.
+	const int wantHz = std::abs(dFPS - 24.0) < 0.005 ? 24 : 23;
 
 	dispmode cur;
 	if (!GetCurDispMode(cur, strMonitor)) {

@@ -1474,7 +1474,7 @@ STDMETHODIMP_(bool) CDX9AllocatorPresenter::Paint(bool fAll)
 	CRect rSrcPri(CPoint(0, 0), m_windowRect.Size());
 	CRect rDstPri(m_windowRect);
 
-	if (bNV3D) {
+	if (bNV3D && IsNV3DStacked()) {
 		// per eye: W x H (the left eye is the top half of the native frame). m_videoRect/m_windowRect are per eye as well
 		// (the player uses GetVideoSize/GetVideoSizeAR, which report one eye), so the same rects are used for both eyes.
 		rSrcVid.bottom = m_nativeVideoSize.cy / 2;
@@ -1521,8 +1521,8 @@ STDMETHODIMP_(bool) CDX9AllocatorPresenter::Paint(bool fAll)
 	if (bNV3DStereo) {
 		const int xSubOffset = GetStereoSubtitlesOffset(m_rtNow);
 		const CRect rSrcEye[2] = {
-			rSrcVid, // left eye: top half
-			CRect(0, rSrcVid.bottom, m_nativeVideoSize.cx, rSrcVid.bottom * 2) // right eye: bottom half
+			rSrcVid, // left eye: top half (2D frame: all of it)
+			IsNV3DStacked() ? CRect(0, rSrcVid.bottom, m_nativeVideoSize.cx, rSrcVid.bottom * 2) : rSrcVid // right eye: bottom half
 		};
 
 		for (int eye = 0; eye < 2; eye++) {

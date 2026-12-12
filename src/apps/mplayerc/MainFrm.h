@@ -396,7 +396,8 @@ public:
 		TIMER_FLYBARWINDOWHIDER,
 		TIMER_DM_AUTOCHANGING,
 		TIMER_PAUSE,
-		TIMER_MOUSE_LEFT_LONGPRESS_SPEED
+		TIMER_MOUSE_LEFT_LONGPRESS_SPEED,
+		TIMER_BDNAV_RESUME           // disc menus in frame packed 3D: start playing once the TV has locked on to 3D
 	};
 
 	void SetColorMenu();
