@@ -653,7 +653,7 @@ HRESULT CDX9AllocatorPresenter::CreateDevice(CString &_Error)
 		D3DHook::Hook(m_D3D9Device, d3ddmEx.RefreshRate);
 	}
 
-	bool b10BitOutput = m_ExtraSets.b10BitOutput;
+	bool b10BitOutput = m_ExtraSets.b10BitOutput && !bPlainD3D9; // the NVIDIA stereo signature needs an X8R8G8B8 back buffer
 
 	// set the display settings from D3DDISPLAYMODEEX
 	m_MonitorName.Empty();
@@ -1440,7 +1440,12 @@ STDMETHODIMP_(bool) CDX9AllocatorPresenter::Paint(bool fAll)
 	}
 
 	HRESULT hr = S_OK;
-	const bool bStereo3DTransform = (m_Stereo3DSets.iTransform != STEREO3D_AsIs && !m_bPreviewMode);
+	// STEREO3D_TopBottom_to_NV3D: the frame is W x 2H, left eye = top half, right eye = bottom half.
+	// Exclusive fullscreen: both eyes are rendered one after another into the back buffer and copied to the halves of
+	// the NV3D surface. Windowed: NVIDIA can't do stereo, only the left eye is shown as normal 2D.
+	const bool bNV3D = (IsNV3DMode() && !m_bPreviewMode && m_nativeVideoSize.cy >= 2);
+	const bool bNV3DStereo = bNV3D && m_bIsFullscreen;
+	const bool bStereo3DTransform = (m_Stereo3DSets.iTransform != STEREO3D_AsIs && !m_bPreviewMode && !bNV3D);
 
 	m_pDevice9->BeginScene();
 
@@ -1457,51 +1462,91 @@ STDMETHODIMP_(bool) CDX9AllocatorPresenter::Paint(bool fAll)
 	CRect rSrcPri(CPoint(0, 0), m_windowRect.Size());
 	CRect rDstPri(m_windowRect);
 
-	// Render the current video frame
-	if (bStereo3DTransform) {
-		hr = RenderVideo(nullptr, rSrcVid, rDstVid);
-	} else {
-		hr = RenderVideo(pBackBuffer, rSrcVid, rDstVid);
+	if (bNV3D) {
+		// per eye: W x H (the left eye is the top half of the native frame). m_videoRect/m_windowRect are per eye as well
+		// (the player uses GetVideoSize/GetVideoSizeAR, which report one eye), so the same rects are used for both eyes.
+		rSrcVid.bottom = m_nativeVideoSize.cy / 2;
 	}
 
-	// paint subtitles on the backbuffer
-	if (m_bEnableSubPic) {
-		AlphaBltSubPic(rSrcPri, rDstVid, GetStereoSubtitlesOffset(m_rtNow));
-	}
-
-	if (m_bAlphaBitmapEnable && m_pAlphaBitmapTexture) {
-		const int xOffsetInPixels = 4;
-
-		CRect rcDst(rSrcPri);
-		if (m_Stereo3DSets.iMode == SUBPIC_STEREO_SIDEBYSIDE) {
-			CRect rcTemp(rcDst);
-			rcTemp.right -= rcTemp.Width() / 2;
-			rcTemp.OffsetRect(-xOffsetInPixels, 0);
-
-			AlphaBlt(rSrcPri, rcTemp, m_pAlphaBitmapTexture);
-
-			rcDst.left += rcDst.Width() / 2;
-			rcTemp.OffsetRect(xOffsetInPixels * 2, 0);
-		} else if (m_Stereo3DSets.iMode == SUBPIC_STEREO_TOPANDBOTTOM || m_Stereo3DSets.iTransform == STEREO3D_HalfOverUnder_to_Interlace) {
-			CRect rcTemp(rcDst);
-			rcTemp.bottom -= rcTemp.Height() / 2;
-			rcTemp.OffsetRect(-xOffsetInPixels, 0);
-
-			AlphaBlt(rSrcPri, rcTemp, m_pAlphaBitmapTexture);
-
-			rcDst.top += rcDst.Height() / 2;
-			rcTemp.OffsetRect(xOffsetInPixels * 2, 0);
+	// subtitles, OSD bitmap and statistics. The render target must be set (the back buffer) and the rects are in its pixels.
+	auto DrawOverlays = [&](const int xSubtitlesOffset) {
+		// paint subtitles on the backbuffer
+		if (m_bEnableSubPic) {
+			AlphaBltSubPic(rSrcPri, rDstVid, xSubtitlesOffset);
 		}
 
-		AlphaBlt(rSrcPri, rcDst, m_pAlphaBitmapTexture);
-	}
+		if (m_bAlphaBitmapEnable && m_pAlphaBitmapTexture) {
+			const int xOffsetInPixels = 4;
 
-	if (bStereo3DTransform) {
-		Stereo3DTransform(pBackBuffer, rDstVid);
-	}
+			CRect rcDst(rSrcPri);
+			if (m_Stereo3DSets.iMode == SUBPIC_STEREO_SIDEBYSIDE) {
+				CRect rcTemp(rcDst);
+				rcTemp.right -= rcTemp.Width() / 2;
+				rcTemp.OffsetRect(-xOffsetInPixels, 0);
 
-	if (m_ExtraSets.iDisplayStats) {
-		DrawStats();
+				AlphaBlt(rSrcPri, rcTemp, m_pAlphaBitmapTexture);
+
+				rcDst.left += rcDst.Width() / 2;
+				rcTemp.OffsetRect(xOffsetInPixels * 2, 0);
+			} else if (m_Stereo3DSets.iMode == SUBPIC_STEREO_TOPANDBOTTOM || m_Stereo3DSets.iTransform == STEREO3D_HalfOverUnder_to_Interlace) {
+				CRect rcTemp(rcDst);
+				rcTemp.bottom -= rcTemp.Height() / 2;
+				rcTemp.OffsetRect(-xOffsetInPixels, 0);
+
+				AlphaBlt(rSrcPri, rcTemp, m_pAlphaBitmapTexture);
+
+				rcDst.top += rcDst.Height() / 2;
+				rcTemp.OffsetRect(xOffsetInPixels * 2, 0);
+			}
+
+			AlphaBlt(rSrcPri, rcDst, m_pAlphaBitmapTexture);
+		}
+	};
+
+	if (bNV3DStereo) {
+		const int xSubOffset = GetStereoSubtitlesOffset(m_rtNow);
+		const CRect rSrcEye[2] = {
+			rSrcVid, // left eye: top half
+			CRect(0, rSrcVid.bottom, m_nativeVideoSize.cx, rSrcVid.bottom * 2) // right eye: bottom half
+		};
+
+		for (int eye = 0; eye < 2; eye++) {
+			// each eye is drawn into the back buffer (eye sized, so the video rect needs no offset) and then copied
+			// to its half of m_pNV3DSurface. The eye offset of the subtitles is the same as for SUBPIC_STEREO_SIDEBYSIDE.
+			if (eye) {
+				m_pDevice9->SetRenderTarget(0, pBackBuffer);
+				m_pDevice9->Clear(0, nullptr, D3DCLEAR_TARGET, 0, 1.0f, 0);
+			}
+			hr = RenderVideo(pBackBuffer, rSrcEye[eye], rDstVid);
+
+			m_pDevice9->SetRenderTarget(0, pBackBuffer);
+			DrawOverlays(eye ? xSubOffset : -xSubOffset);
+			if (m_ExtraSets.iDisplayStats) {
+				DrawStats();
+			}
+
+			m_pDevice9->SetRenderTarget(0, pBackBuffer);
+			NV3DCopyEye(pBackBuffer, eye);
+		}
+
+		NV3DPresent(pBackBuffer);
+	} else {
+		// Render the current video frame
+		if (bStereo3DTransform) {
+			hr = RenderVideo(nullptr, rSrcVid, rDstVid);
+		} else {
+			hr = RenderVideo(pBackBuffer, rSrcVid, rDstVid);
+		}
+
+		DrawOverlays(GetStereoSubtitlesOffset(m_rtNow));
+
+		if (bStereo3DTransform) {
+			Stereo3DTransform(pBackBuffer, rDstVid);
+		}
+
+		if (m_ExtraSets.iDisplayStats) {
+			DrawStats();
+		}
 	}
 
 	m_pDevice9->EndScene();

@@ -169,6 +169,7 @@ void CDX9RenderingEngine::CleanupRenderingEngine()
 	RELEASE_PTR_ARRAY(m_pFrameTextures);
 	RELEASE_PTR_ARRAY(m_pScreenSpaceTextures);
 	m_pResizeTexture.Release();
+	m_pNV3DSurface.Release();
 
 	m_pPSCorrection.Release();
 	m_pConvertToInterlacePixelShader.Release();
@@ -531,8 +532,77 @@ HRESULT CDX9RenderingEngine::Stereo3DTransform(IDirect3DSurface9* pRenderTarget,
 			m_pDevice9->SetPixelShader(nullptr);
 		}
 	}
-	// TODO: STEREO3D_TopBottom_to_NV3D - copy the eyes (screen-space texture, top/bottom) into a side-by-side
-	// surface carrying the NV3D stereo signature (plain D3D9 device only) and StretchRect it to the backbuffer.
+	// STEREO3D_TopBottom_to_NV3D is not handled here: CDX9AllocatorPresenter::Paint renders each eye separately
+	// (see NV3DCopyEye/NV3DPresent).
+
+	return hr;
+}
+
+HRESULT CDX9RenderingEngine::NV3DCopyEye(IDirect3DSurface9* pBackBuffer, int eye)
+{
+	D3DSURFACE_DESC bb;
+	HRESULT hr = pBackBuffer->GetDesc(&bb);
+	if (FAILED(hr)) {
+		return hr;
+	}
+
+	if (m_pNV3DSurface) {
+		D3DSURFACE_DESC desc;
+		if (FAILED(m_pNV3DSurface->GetDesc(&desc)) || desc.Width != 2 * bb.Width || desc.Height != bb.Height + 1) {
+			m_pNV3DSurface.Release(); // the back buffer size has been changed
+		}
+	}
+
+	if (!m_pNV3DSurface) {
+		hr = m_pDevice9->CreateRenderTarget(2 * bb.Width, bb.Height + 1, D3DFMT_X8R8G8B8, D3DMULTISAMPLE_NONE, 0, TRUE/*Lockable*/, &m_pNV3DSurface, nullptr);
+		if (FAILED(hr)) {
+			DLog(L"CDX9RenderingEngine::NV3DCopyEye() : CreateRenderTarget(%u x %u) failed: %s", 2 * bb.Width, bb.Height + 1, HR2Str(hr));
+			m_pNV3DSurface.Release();
+			return hr;
+		}
+		// the eye halves are always fully overwritten, so only the extra last row needs a defined content
+		const RECT rcAll = { 0, 0, (LONG)(2 * bb.Width), (LONG)(bb.Height + 1) };
+		m_pDevice9->ColorFill(m_pNV3DSurface, &rcAll, D3DCOLOR_XRGB(0, 0, 0));
+	}
+
+	const RECT rcSrc = { 0, 0, (LONG)bb.Width, (LONG)bb.Height };
+	const RECT rcDst = { (LONG)(eye * bb.Width), 0, (LONG)((eye + 1) * bb.Width), (LONG)bb.Height };
+
+	return m_pDevice9->StretchRect(pBackBuffer, &rcSrc, m_pNV3DSurface, &rcDst, D3DTEXF_NONE);
+}
+
+HRESULT CDX9RenderingEngine::NV3DPresent(IDirect3DSurface9* pBackBuffer)
+{
+	if (!m_pNV3DSurface) {
+		return E_FAIL;
+	}
+
+	D3DSURFACE_DESC desc;
+	HRESULT hr = m_pNV3DSurface->GetDesc(&desc);
+	if (FAILED(hr)) {
+		return hr;
+	}
+
+	// signature in the extra last row
+	D3DLOCKED_RECT lr;
+	const RECT row = { 0, (LONG)(desc.Height - 1), (LONG)desc.Width, (LONG)desc.Height };
+	hr = m_pNV3DSurface->LockRect(&lr, &row, 0);
+	if (FAILED(hr)) {
+		DLog(L"CDX9RenderingEngine::NV3DPresent() : LockRect failed: %s", HR2Str(hr));
+		return hr;
+	}
+	auto hdr = reinterpret_cast<NVSTEREOIMAGEHEADER*>(lr.pBits);
+	hdr->dwSignature = NVSTEREO_IMAGE_SIGNATURE;
+	hdr->dwWidth     = desc.Width;      // 2 * BW
+	hdr->dwHeight    = desc.Height - 1; // BH
+	hdr->dwBPP       = 32;
+	hdr->dwFlags     = 0;               // the eye order is handled by the decoder
+	m_pNV3DSurface->UnlockRect();
+
+	// the NVIDIA driver recognizes this StretchRect (source with the signature -> back buffer) and outputs frame packed 3D
+	const RECT rcSrc = { 0, 0, (LONG)desc.Width, (LONG)desc.Height };
+	hr = m_pDevice9->StretchRect(m_pNV3DSurface, &rcSrc, pBackBuffer, nullptr, D3DTEXF_NONE);
+	DLogIf(FAILED(hr), L"CDX9RenderingEngine::NV3DPresent() : StretchRect failed: %s", HR2Str(hr));
 
 	return hr;
 }
@@ -1412,7 +1482,7 @@ HRESULT CDX9RenderingEngine::Resize(IDirect3DTexture9* pTexture, const CRect& sr
 
 		// check intermediate texture
 		UINT texWidth = std::min<UINT>(w2, m_Caps.MaxTextureWidth);
-		UINT texHeight = std::min<UINT>(m_nativeVideoSize.cy, m_Caps.MaxTextureHeight);
+		UINT texHeight = std::min<UINT>(IsNV3DMode() ? m_nativeVideoSize.cy / 2 : m_nativeVideoSize.cy, m_Caps.MaxTextureHeight); // NV3D: one eye (top or bottom half) is resized
 		D3DSURFACE_DESC desc;
 
 		if (m_pResizeTexture && m_pResizeTexture->GetLevelDesc(0, &desc) == D3D_OK) {
@@ -2251,6 +2321,11 @@ STDMETHODIMP_(SIZE) CDX9RenderingEngine::GetVideoSize()
 {
 	SIZE size = __super::GetVideoSize();
 
+	if (IsNV3DMode()) {
+		// the native frame is W x 2H (both eyes), report the size of one eye
+		size.cy /= 2;
+	}
+
 	if (m_iRotation == 90 || m_iRotation == 270) {
 		std::swap(size.cx, size.cy);
 	}
@@ -2261,6 +2336,11 @@ STDMETHODIMP_(SIZE) CDX9RenderingEngine::GetVideoSize()
 STDMETHODIMP_(SIZE) CDX9RenderingEngine::GetVideoSizeAR()
 {
 	SIZE size = __super::GetVideoSizeAR();
+
+	if (IsNV3DMode()) {
+		// size.cx is already the display width of one eye (the frame is stacked vertically), the height is of both eyes
+		size.cy /= 2;
+	}
 
 	if (m_iRotation == 90 || m_iRotation == 270) {
 		std::swap(size.cx, size.cy);

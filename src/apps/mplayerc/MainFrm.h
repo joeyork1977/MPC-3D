@@ -467,7 +467,17 @@ public:
 	void UpdateWindowTitle();
 
 private:
-	void SetDispMode(const dispmode& dm, const CString& DisplayName, const BOOL bForceRegistryMode = FALSE);
+	void SetDispMode(const dispmode& dm, const CString& DisplayName, const BOOL bForceRegistryMode = FALSE, const BOOL bIgnoreEnabled = FALSE);
+
+	// Stereo 3D "Frame packed (NVIDIA 3D Vision)": forced 1920x1080 @ 23/24 Hz display mode
+	bool IsFramePackedNV() const;
+	bool IsStereo3DMvcActive();
+	bool ApplyFramePackedDispMode(CString& strOSD, bool* pbChanged = nullptr);
+	void RestoreFramePackedDispMode();
+	void ShowFramePackedRendererWarning();
+	bool		m_bFPDispModeChanged = false;
+	dispmode	m_dmFPPrev;
+	CString		m_strFPMonitor;
 
 	MPC_LOADSTATE	m_eMediaLoadState;
 	bool			m_bClosingState;

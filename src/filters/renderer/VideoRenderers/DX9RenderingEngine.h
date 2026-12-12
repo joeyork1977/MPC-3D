@@ -66,6 +66,17 @@ namespace DSObjects
 		shader_count
 	};
 
+	// NVIDIA 3D Vision stereo image signature (see STEREO3D_TopBottom_to_NV3D). It is written into the extra last row
+	// of a (2 * eye width) x (eye height + 1) surface that is StretchRect'ed to the back buffer of a plain D3D9 device.
+	constexpr DWORD NVSTEREO_IMAGE_SIGNATURE = 0x4433564e; // 'NV3D'
+	struct NVSTEREOIMAGEHEADER {
+		DWORD dwSignature;
+		DWORD dwWidth;  // width of the whole side-by-side image (2 x eye width)
+		DWORD dwHeight; // height of one eye
+		DWORD dwBPP;
+		DWORD dwFlags;
+	};
+
 	class CDX9RenderingEngine
 		: public CAllocatorPresenterImpl
 	{
@@ -126,6 +137,13 @@ namespace DSObjects
 		HRESULT RenderVideo(IDirect3DSurface9* pRenderTarget, const CRect& srcRect, const CRect& destRect);
 		HRESULT Stereo3DTransform(IDirect3DSurface9* pRenderTarget, const CRect& destRect);
 
+		// STEREO3D_TopBottom_to_NV3D: the native frame is W x 2H, left eye = top half, right eye = bottom half.
+		bool IsNV3DMode() const { return m_Stereo3DSets.iTransform == STEREO3D_TopBottom_to_NV3D; }
+		// copies the finished eye image (the whole pBackBuffer) into the left (eye 0) or right (eye 1) half of m_pNV3DSurface
+		HRESULT NV3DCopyEye(IDirect3DSurface9* pBackBuffer, int eye);
+		// writes the NV3D signature into the last row of m_pNV3DSurface and StretchRect's it to pBackBuffer
+		HRESULT NV3DPresent(IDirect3DSurface9* pBackBuffer);
+
 		HRESULT DrawRect(const D3DCOLOR _Color, const CRect &_Rect);
 		HRESULT AlphaBlt(RECT* pSrc, RECT* pDst, IDirect3DTexture9* pTexture);
 
@@ -156,6 +174,7 @@ namespace DSObjects
 		CComPtr<IDirect3DTexture9>	m_pRotateTexture;
 		CComPtr<IDirect3DTexture9>	m_pResizeTexture;
 		CComPtr<IDirect3DTexture9>	m_pScreenSpaceTextures[2];
+		CComPtr<IDirect3DSurface9>	m_pNV3DSurface; // lockable render target (2 * BW) x (BH + 1), D3DPOOL_DEFAULT. Released in CleanupRenderingEngine().
 		unsigned					m_iScreenTex = 0;
 
 		int							m_ScreenSpaceTexWidth  = 0;

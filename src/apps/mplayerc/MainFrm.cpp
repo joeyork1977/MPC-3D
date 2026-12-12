@@ -1042,6 +1042,7 @@ void CMainFrame::OnClose()
 	}
 
 	CloseMedia();
+	RestoreFramePackedDispMode();
 
 	ShowWindow(SW_HIDE);
 
@@ -4714,6 +4715,27 @@ void CMainFrame::OnFilePostOpenMedia(std::unique_ptr<OpenMediaData>& pOMD)
 		m_bFirstFSAfterLaunchOnFullScreen = true;
 	}
 
+	if (!m_bAudioOnly && s.iStereo3DMode == STEREO3D_FRAMEPACKED_NV) {
+		ShowFramePackedRendererWarning();
+
+		bool bD3DFullscreen = false;
+		if (IsFramePackedNV() && m_pD3DFS && IsD3DFullScreenMode() && SUCCEEDED(m_pD3DFS->GetD3DFullscreen(&bD3DFullscreen)) && bD3DFullscreen) {
+			// opened while already in D3D fullscreen (launch in fullscreen / playlist advance):
+			// the display mode follows this file's fps, the device must be reset to pick it up
+			CString strOSD;
+			bool bChanged = false;
+			ApplyFramePackedDispMode(strOSD, &bChanged);
+			if (bChanged) {
+				m_pD3DFS->SetD3DFullscreen(false);
+				m_pD3DFS->SetD3DFullscreen(true);
+				MoveVideoWindow();
+			}
+			if (!strOSD.IsEmpty()) {
+				m_OSD.DisplayMessage(OSD_TOPLEFT, strOSD, 3000);
+			}
+		}
+	}
+
 	if (!m_bAudioOnly &&
 			((m_bFullScreen && !s.fLaunchfullscreen && !s.ExclusiveFSAllowed() && s.fullScreenModes.bEnabled == 1) || m_bNeedAutoChangeMonitorMode)) {
 		AutoChangeMonitorMode();
@@ -4902,6 +4924,11 @@ void CMainFrame::OnFilePostCloseMedia()
 	if (IsD3DFullScreenMode()) {
 		DestroyD3DWindow();
 		m_bStartInD3DFullscreen = true;
+	}
+
+	if (!m_bNextIsOpened) {
+		// frame packed 3D: give the desktop mode back when the file is closed (not on a playlist advance)
+		RestoreFramePackedDispMode();
 	}
 
 	m_bAudioOnly = true;
@@ -8145,8 +8172,24 @@ void CMainFrame::OnViewStereo3DMode(UINT nID)
 	CAppSettings& s = AfxGetAppSettings();
 	CRenderersSettings& rs = s.m_VRSettings;
 
-	s.iStereo3DMode = nID - ID_STEREO3D_AUTO;
-	ASSERT(s.iStereo3DMode >= STEREO3D_AUTO && s.iStereo3DMode <= STEREO3D_FRAMEPACKED_NV);
+	const int iNewMode = nID - ID_STEREO3D_AUTO;
+	ASSERT(iNewMode >= STEREO3D_AUTO && iNewMode <= STEREO3D_FRAMEPACKED_NV);
+
+	// Entering/leaving the frame packed mode while in D3D fullscreen: leave D3D fullscreen first
+	// (restores the desktop mode), change the mode, then re-enter (forced display mode + device re-creation).
+	const bool bWasFramePacked = IsFramePackedNV();
+	const bool bWillBeFramePacked = iNewMode == STEREO3D_FRAMEPACKED_NV && rs.iVideoRenderer == VIDRNDT_EVR_CP;
+	bool bReenterD3DFS = false;
+	if (bWasFramePacked != bWillBeFramePacked && m_pD3DFS && IsD3DFullScreenMode()) {
+		bool bIsD3DFullscreen = false;
+		m_pD3DFS->GetD3DFullscreen(&bIsD3DFullscreen);
+		if (bIsD3DFullscreen) {
+			ToggleD3DFullscreen(true);
+			bReenterD3DFS = true;
+		}
+	}
+
+	s.iStereo3DMode = iNewMode;
 
 	BOOL bMvcActive = FALSE;
 	if (CComQIPtr<IExFilterConfig> pEFC = FindFilter(__uuidof(CMPCVideoDecFilter), m_pGB)) {
@@ -8162,6 +8205,19 @@ void CMainFrame::OnViewStereo3DMode(UINT nID)
 	if (m_pCAP) {
 		m_pCAP->SetStereo3DSettings(&rs.Stereo3DSets);
 	}
+
+	if (bReenterD3DFS) {
+		if (s.ExclusiveFSAllowed()) {
+			ToggleD3DFullscreen(true);
+		} else {
+			ToggleFullscreen(true, true);
+		}
+	} else if (bWasFramePacked != bWillBeFramePacked && m_eMediaLoadState == MLS_LOADED) {
+		// the layout (per-eye size) depends on the mode
+		MoveVideoWindow();
+	}
+
+	ShowFramePackedRendererWarning();
 
 	RepaintVideo();
 }
@@ -11011,6 +11067,18 @@ CSize CMainFrame::GetVideoSize()
 		return ret;
 	}
 
+	// Frame packed 3D: the MVC decoder outputs one W x 2H frame (left eye on top), but the picture
+	// the user sees is one eye, W x H. Only halve if the size is still a stacked frame (taller than
+	// ~0.9 x width, e.g. 1920x2160); if the renderer already reports the per-eye size (1920x1080),
+	// it is not halved a second time.
+	if (IsFramePackedNV() && wh.cy >= wh.cx * 0.9 && IsStereo3DMvcActive()) {
+		wh.cy /= 2;
+		if (arxy.cx > 0 && arxy.cy > 0) {
+			// the AR of the stacked frame is W:2H, per eye it is twice as wide
+			arxy.cx *= 2;
+		}
+	}
+
 	if (GetPlaybackMode() == PM_DVD) {
 		// with the overlay mixer IBasicVideo2 won't tell the new AR when changed dynamically
 		DVD_VideoAttributes VATR;
@@ -11297,7 +11365,10 @@ void CMainFrame::ToggleD3DFullscreen(bool fSwitchScreenResWhenHasTo)
 				m_pVW->put_Owner((OAHWND)m_pVideoWnd->m_hWnd);
 			}
 
-			if (s.fullScreenModes.bEnabled == 1 && s.fullScreenModes.bApplyDefault) {
+			if (m_bFPDispModeChanged) {
+				// frame packed 3D: back to the desktop mode we replaced
+				RestoreFramePackedDispMode();
+			} else if (s.fullScreenModes.bEnabled == 1 && s.fullScreenModes.bApplyDefault) {
 				CString strFullScreenMonitor = s.strFullScreenMonitor;
 				CString strFullScreenMonitorID = s.strFullScreenMonitorID;
 				if (strFullScreenMonitor == L"Current") {
@@ -11330,7 +11401,12 @@ void CMainFrame::ToggleD3DFullscreen(bool fSwitchScreenResWhenHasTo)
 			StartAutoHideCursor();
 		} else {
 			// Set the fullscreen display mode
-			if (s.fullScreenModes.bEnabled == 1 && fSwitchScreenResWhenHasTo) {
+			CString strFramePackedOSD;
+			const bool bFramePacked = IsFramePackedNV();
+			if (bFramePacked) {
+				// forced 1920x1080 @ 23/24 Hz, before the renderer's device goes fullscreen
+				ApplyFramePackedDispMode(strFramePackedOSD);
+			} else if (s.fullScreenModes.bEnabled == 1 && fSwitchScreenResWhenHasTo) {
 				AutoChangeMonitorMode();
 			}
 
@@ -11357,6 +11433,10 @@ void CMainFrame::ToggleD3DFullscreen(bool fSwitchScreenResWhenHasTo)
 			}
 
 			MoveVideoWindow();
+
+			if (bFramePacked && !strFramePackedOSD.IsEmpty()) {
+				m_OSD.DisplayMessage(OSD_TOPLEFT, strFramePackedOSD, 3000);
+			}
 		}
 
 		SetFocus();
@@ -11441,6 +11521,136 @@ void CMainFrame::AutoChangeMonitorMode()
 	}
 }
 
+bool CMainFrame::IsFramePackedNV() const
+{
+	const CAppSettings& s = AfxGetAppSettings();
+	return s.iStereo3DMode == STEREO3D_FRAMEPACKED_NV && s.m_VRSettings.iVideoRenderer == VIDRNDT_EVR_CP;
+}
+
+bool CMainFrame::IsStereo3DMvcActive()
+{
+	BOOL bMvcActive = FALSE;
+	if (m_pGB) {
+		if (CComQIPtr<IExFilterConfig> pEFC = FindFilter(__uuidof(CMPCVideoDecFilter), m_pGB)) {
+			pEFC->Flt_GetInt("decode_mode_mvc", &bMvcActive);
+		}
+	}
+	return bMvcActive != 0;
+}
+
+void CMainFrame::ShowFramePackedRendererWarning()
+{
+	const CAppSettings& s = AfxGetAppSettings();
+	if (s.iStereo3DMode == STEREO3D_FRAMEPACKED_NV && s.m_VRSettings.iVideoRenderer != VIDRNDT_EVR_CP) {
+		// TODO: translate (literal string, no resource yet)
+		m_OSD.DisplayMessage(OSD_TOPLEFT, L"Frame packed 3D needs the EVR (CP) video renderer", 4000);
+	}
+}
+
+// Forces 1920x1080 @ 23.976 Hz (reported as 23) or 24 Hz for the frame packed 3D mode.
+// Independent of fullScreenModes (list and bEnabled). Must run BEFORE the renderer enters D3D fullscreen.
+// Returns true if the wanted mode is active afterwards; strOSD gets a message for the user either way.
+bool CMainFrame::ApplyFramePackedDispMode(CString& strOSD, bool* pbChanged/* = nullptr*/)
+{
+	if (pbChanged) {
+		*pbChanged = false;
+	}
+	if (!IsFramePackedNV()) {
+		return false;
+	}
+
+	const CAppSettings& s = AfxGetAppSettings();
+
+	// same monitor selection as CreateFullScreenWindow()
+	CString strMonitor = L"Current";
+	if (s.iMonitor == 0 && !s.strFullScreenMonitor.IsEmpty() && s.strFullScreenMonitor != L"Current") {
+		strMonitor = s.strFullScreenMonitor;
+	}
+	if (strMonitor == L"Current") {
+		CMonitor monitor = CMonitors::GetNearestMonitor(this);
+		monitor.GetName(strMonitor);
+	}
+
+	double dFPS = m_dMediaInfoFPS;
+	if (dFPS <= 0.9) {
+		const REFTIME avg = GetAvgTimePerFrame();
+		dFPS = avg > 0.0 ? 1.0 / avg : 0.0;
+	}
+	if (dFPS <= 0.9 || dFPS > 1000.0) {
+		dFPS = 24000.0 / 1001.0; // unknown: assume 3D Blu-ray 23.976
+	}
+	// 23.976 is reported as 23 Hz by D3D9/GDI, 24.000 as 24 Hz
+	const int wantHz = dFPS < 23.99 ? 23 : 24;
+
+	dispmode cur;
+	if (!GetCurDispMode(cur, strMonitor)) {
+		return false;
+	}
+
+	dispmode best;
+	for (const int hz : { wantHz, 24 }) { // fall back to 24 Hz if 23 is not offered
+		for (DWORD i = 0; ; i++) {
+			dispmode dm;
+			if (!GetDispMode(i, dm, strMonitor)) {
+				break;
+			}
+			if (dm.size.cx != 1920 || dm.size.cy != 1080 || dm.freq != hz || (dm.dmDisplayFlags & DM_INTERLACED)) {
+				continue;
+			}
+			if (!best.bValid || (dm.bpp == cur.bpp && best.bpp != cur.bpp)) {
+				best = dm;
+			}
+		}
+		if (best.bValid) {
+			break;
+		}
+	}
+
+	if (!best.bValid) {
+		strOSD = L"Frame packed 3D: no 1920x1080 @ 23/24 Hz display mode available";
+		return false;
+	}
+
+	strOSD.Format(L"Frame packed 3D: 1920x1080 @ %s Hz", best.freq == 23 ? L"23.976" : L"24");
+
+	if (cur.size == best.size && cur.bpp == best.bpp && cur.freq == best.freq) {
+		return true; // already set
+	}
+
+	if (!m_bFPDispModeChanged) {
+		// remember the original desktop mode only once, later fps-driven changes keep it
+		m_dmFPPrev = cur;
+		m_strFPMonitor = strMonitor;
+	}
+
+	SetDispMode(best, strMonitor, FALSE, TRUE);
+
+	dispmode now;
+	if (GetCurDispMode(now, strMonitor) && now.size == best.size && now.freq == best.freq) {
+		m_bFPDispModeChanged = true;
+		if (pbChanged) {
+			*pbChanged = true;
+		}
+		return true;
+	}
+
+	strOSD = L"Frame packed 3D: failed to set the 1920x1080 display mode";
+	return false;
+}
+
+// restores the desktop mode saved by ApplyFramePackedDispMode (only if it changed it)
+void CMainFrame::RestoreFramePackedDispMode()
+{
+	if (!m_bFPDispModeChanged) {
+		return;
+	}
+	m_bFPDispModeChanged = false;
+
+	if (m_dmFPPrev.bValid) {
+		SetDispMode(m_dmFPPrev, m_strFPMonitor, TRUE, TRUE);
+	}
+}
+
 bool CMainFrame::GetCurDispMode(dispmode& dm, const CString& DisplayName)
 {
 	return GetDispMode(ENUM_CURRENT_SETTINGS, dm, DisplayName);
@@ -11468,12 +11678,12 @@ bool CMainFrame::GetDispMode(const DWORD iModeNum, dispmode& dm, const CString& 
 	return dm.bValid;
 }
 
-void CMainFrame::SetDispMode(const dispmode& dm, const CString& DisplayName, const BOOL bForceRegistryMode/* = FALSE*/)
+void CMainFrame::SetDispMode(const dispmode& dm, const CString& DisplayName, const BOOL bForceRegistryMode/* = FALSE*/, const BOOL bIgnoreEnabled/* = FALSE*/)
 {
 	const CAppSettings& s = AfxGetAppSettings();
 
 	dispmode currentdm;
-	if (!s.fullScreenModes.bEnabled
+	if ((!s.fullScreenModes.bEnabled && !bIgnoreEnabled)
 			|| !GetCurDispMode(currentdm, DisplayName)
 			|| ((dm.size == currentdm.size) && (dm.bpp == currentdm.bpp) && (dm.freq == currentdm.freq))) {
 		return;
