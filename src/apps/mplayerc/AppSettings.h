@@ -470,6 +470,7 @@ public:
 	DVD_HMSF_TIMECODE	DVDPosition;
 	bool				bStartMainTitle;
 	bool				bBDShowMenu;
+	bool				bBDPlayerSubtitles; // disc menus: the player chooses the subtitles (otherwise they follow the disc)
 	bool				bNormalStartDVD;
 
 	bool				bPasteClipboardURL;

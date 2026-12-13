@@ -169,6 +169,7 @@ void CPPageDVD::DoDataExchange(CDataExchange* pDX)
 	DDX_Check(pDX, IDC_CHECK2, m_bClosedCaptions);
 	DDX_Check(pDX, IDC_CHECK3, m_bStartMainTitle);
 	DDX_Check(pDX, IDC_CHECK_BD_MENU, m_bBDShowMenu);
+	DDX_Check(pDX, IDC_CHECK_BD_PLAYER_SUBS, m_bBDPlayerSubtitles);
 }
 
 void CPPageDVD::UpdateLCIDList()
@@ -214,6 +215,7 @@ BOOL CPPageDVD::OnInitDialog()
 	m_bClosedCaptions	= s.bClosedCaptions;
 	m_bStartMainTitle	= s.bStartMainTitle;
 	m_bBDShowMenu		= s.bBDShowMenu;
+	m_bBDPlayerSubtitles = s.bBDPlayerSubtitles;
 
 	UpdateData(FALSE);
 
@@ -258,6 +260,7 @@ BOOL CPPageDVD::OnApply()
 	s.bClosedCaptions	= !!m_bClosedCaptions;
 	s.bStartMainTitle	= !!m_bStartMainTitle;
 	s.bBDShowMenu		= !!m_bBDShowMenu;
+	s.bBDPlayerSubtitles = !!m_bBDPlayerSubtitles;
 
 	AfxGetMainFrame()->SetClosedCaptions(s.bClosedCaptions);
 

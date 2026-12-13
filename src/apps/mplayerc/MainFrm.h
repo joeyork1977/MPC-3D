@@ -1357,6 +1357,12 @@ public:
 	CString m_strMountedImage;       // the disc image that is mounted (history entry of disc menus)
 	CRect  m_rcBDVideo;             // video rectangle in the video window (for the menu mouse)
 	CSize  m_szBDOverlay = { 1920, 1080 };
+	// subtitles follow the disc's PG settings (unless "Let MPC-3D choose disc subtitles" is on)
+	int    m_nBDPgEnable = -1;      // last value from the disc: 0 = off, 1 = on, -1 = none yet
+	int    m_nBDPgStream = -1;      // last PG stream number from the disc: 1..255, 0xfff = none, -1 = none yet
+	bool   m_bBDPgPending = false;  // a disc value came while the next playlist was still being taken over
+	int    m_nBDSavedEnableSubs = -1; // the user's "Enabled" setting before the disc changed it, -1 = untouched
+	void ApplyBDSubtitles();
 	bool StartBDNavigator(const CString& bdmvFolder);
 	void StopBDNavigator();
 	void BDNavOpenPlaylist(int nPlaylist, REFERENCE_TIME rtStart);

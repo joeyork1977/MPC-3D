@@ -24,6 +24,7 @@
 #include <mutex>
 #include <atomic>
 #include <vector>
+#include <map>
 #include "libbluray/bluray.h"
 #include "libbluray/overlay.h"
 
@@ -90,6 +91,10 @@ public:
 	bool IsOverlayVisible() const { return m_bFrontVisible && !m_bHandover; }
 	bool IsHandoverPending() const { return m_bHandover; } // libbluray is already in the next playlist, the player not yet
 
+	// PID of the PG (subtitle) stream with the disc's stream number n (1-based, STN table order) in a playlist.
+	// Known for the playlists libbluray has entered; false otherwise.
+	bool GetPgStreamPid(int nPlaylist, int n, WORD& pid);
+
 	// composited menu graphics, premultiplied ARGB; false = nothing to show
 	bool GetOverlay(std::vector<DWORD>& argb, int& width, int& height);
 
@@ -130,6 +135,10 @@ private:
 	std::atomic_bool m_bMenu = false;
 	std::atomic_bool m_bPopup = false;
 	std::atomic_bool m_bStill = false;
+
+	// PG stream PIDs in STN table order, per playlist (filled on the navigation thread, read on the main thread)
+	std::mutex m_pgLock;
+	std::map<int, std::vector<WORD>> m_pgPids;
 
 	// menu graphics
 	struct Plane {

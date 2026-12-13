@@ -218,6 +218,10 @@ bool CBDNavigator::Open(HWND hNotify, const CString& discRoot, const Settings& s
 	m_bPosted = false;
 	m_nCurDuration = m_nLastTell = 0;
 	m_bMenu = m_bPopup = m_bStill = false;
+	{
+		std::lock_guard<std::mutex> lock(m_pgLock);
+		m_pgPids.clear();
+	}
 
 	if (!s_lib.play(m_bd)) {
 		error = L"libbluray could not start the disc's navigation.";
@@ -256,6 +260,17 @@ void CBDNavigator::Post(WPARAM code, LPARAM value)
 	if (m_hNotify) {
 		PostMessageW(m_hNotify, WM_BDNAV, code, value);
 	}
+}
+
+bool CBDNavigator::GetPgStreamPid(int nPlaylist, int n, WORD& pid)
+{
+	std::lock_guard<std::mutex> lock(m_pgLock);
+	const auto it = m_pgPids.find(nPlaylist);
+	if (it == m_pgPids.cend() || n < 1 || (size_t)n > it->second.size()) {
+		return false;
+	}
+	pid = it->second[n - 1];
+	return true;
 }
 
 // player -> navigator
@@ -461,6 +476,15 @@ void CBDNavigator::HandleEvent(const BD_EVENT& ev)
 			m_nCurDuration = 0;
 			if (BLURAY_TITLE_INFO* ti = s_lib.get_playlist_info(m_bd, ev.param, 0)) {
 				m_nCurDuration = ti->duration;
+				if (ti->clip_count > 0 && ti->clips) {
+					const BLURAY_CLIP_INFO& clip = ti->clips[0];
+					std::vector<WORD> pids;
+					for (uint32_t i = 0; i < clip.pg_stream_count && clip.pg_streams; i++) {
+						pids.push_back(clip.pg_streams[i].pid);
+					}
+					std::lock_guard<std::mutex> lock(m_pgLock);
+					m_pgPids[(int)ev.param] = std::move(pids);
+				}
 				s_lib.free_title_info(ti);
 			}
 			break;

@@ -197,6 +197,7 @@
 #define IDS_RS_DVD_CLOSEDCAPTIONS			L"ClosedCaptions"
 #define IDS_RS_DVD_STARTMAINTITLE			L"StartMainTitle"
 #define IDS_RS_BD_SHOW_MENU					L"BDShowMenu"
+#define IDS_RS_BD_PLAYER_SUBTITLES			L"BDPlayerSubtitles"
 
 // Updater
 #define IDS_R_UPDATER						L"Settings\\Updater"

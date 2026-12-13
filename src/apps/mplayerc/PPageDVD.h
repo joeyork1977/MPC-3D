@@ -51,6 +51,7 @@ public:
 	BOOL m_bClosedCaptions = FALSE;
 	BOOL m_bStartMainTitle = FALSE;
 	BOOL m_bBDShowMenu = TRUE;
+	BOOL m_bBDPlayerSubtitles = FALSE;
 
 	enum { IDD = IDD_PPAGEDVD};
 

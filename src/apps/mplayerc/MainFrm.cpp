@@ -4622,6 +4622,9 @@ void CMainFrame::OnFilePostOpenMedia(std::unique_ptr<OpenMediaData>& pOMD)
 			m_bBDNavOpening = false;
 			m_pBDNav->PlaylistOpened();
 		}
+		// after the player's own automatic subtitle choice (made while opening), so the disc wins
+		m_bBDPgPending = false;
+		ApplyBDSubtitles();
 		ApplyBDOverlay();
 
 	}
@@ -21927,6 +21930,87 @@ void CMainFrame::StopBDNavigator()
 		}
 	}
 	m_bBDNavOpening = false;
+	m_nBDPgEnable = m_nBDPgStream = -1;
+	m_bBDPgPending = false;
+	if (m_nBDSavedEnableSubs >= 0) {
+		// the disc switched subtitles on or off: give the user's own setting back
+		AfxGetAppSettings().fEnableSubtitles = m_nBDSavedEnableSubs != 0;
+		m_nBDSavedEnableSubs = -1;
+	}
+}
+
+// Subtitles follow the disc (PG enable and PG stream number from libbluray). The disc's stream number N is the Nth
+// PG entry of the playlist's STN table; the player's list is sorted by PID, so N is turned into a PID first
+// (CBDNavigator::GetPgStreamPid) and the PID is found in the splitter's stream name, which ends with "(pid in hex)".
+void CMainFrame::ApplyBDSubtitles()
+{
+	CAppSettings& s = AfxGetAppSettings();
+	if (!m_pBDNav || s.bBDPlayerSubtitles || m_nBDPgEnable < 0 || m_eMediaLoadState != MLS_LOADED) {
+		return;
+	}
+
+	bool bShow = m_nBDPgEnable != 0;
+	if (bShow && m_nBDPgStream < 0) {
+		DLog(L"CMainFrame::ApplyBDSubtitles() : disc says on, stream not known yet - left as is");
+		return;
+	}
+	if (bShow && (m_nBDPgStream == 0 || m_nBDPgStream == 0xfff)) {
+		bShow = false;
+	}
+
+	bool bEnabled = s.fEnableSubtitles;
+	if (m_pDVS) {
+		bool bHide = false;
+		m_pDVS->get_HideSubtitles(&bHide);
+		bEnabled = !bHide;
+	}
+
+	if (!bShow) {
+		DLog(L"CMainFrame::ApplyBDSubtitles() : disc enable %d, stream %d -> subtitles hidden (were %s)", m_nBDPgEnable, m_nBDPgStream, bEnabled ? L"shown" : L"hidden");
+		if (bEnabled) {
+			if (m_nBDSavedEnableSubs < 0) {
+				m_nBDSavedEnableSubs = s.fEnableSubtitles ? 1 : 0;
+			}
+			ToggleSubtitleOnOff();
+		}
+		return;
+	}
+
+	WORD pid = 0;
+	const int nPlaylist = m_pBDNav->GetCurrentPlaylist();
+	if (!m_pBDNav->GetPgStreamPid(nPlaylist, m_nBDPgStream, pid)) {
+		DLog(L"CMainFrame::ApplyBDSubtitles() : playlist %d has no PG stream %d - left as is", nPlaylist, m_nBDPgStream);
+		return;
+	}
+
+	CString key;
+	key.Format(L"(%04x)", pid);
+	int idx = -1;
+	for (size_t i = 0; i < m_SubtitlesStreams.size(); i++) {
+		const Stream& stream = m_SubtitlesStreams[i];
+		if (!stream.Ext && stream.Filter == 1) {
+			CString name(stream.Name);
+			name.MakeLower();
+			if (name.Find(key) >= 0) {
+				idx = (int)i;
+				break;
+			}
+		}
+	}
+	if (idx < 0) {
+		DLog(L"CMainFrame::ApplyBDSubtitles() : playlist %d, PG stream %d is PID %04x, not in the player's subtitle list (%u entries) - left as is",
+			 nPlaylist, m_nBDPgStream, pid, (unsigned)m_SubtitlesStreams.size());
+		return;
+	}
+
+	DLog(L"CMainFrame::ApplyBDSubtitles() : playlist %d, disc PG stream %d = PID %04x -> subtitle track %d (%s), shown", nPlaylist, m_nBDPgStream, pid, idx, m_SubtitlesStreams[idx].Name.GetString());
+	if (m_nBDSavedEnableSubs < 0) {
+		m_nBDSavedEnableSubs = s.fEnableSubtitles ? 1 : 0;
+	}
+	if (!bEnabled && m_pDVS) {
+		ToggleSubtitleOnOff();
+	}
+	SetSubtitleTrackIdx(idx); // also sets "Enabled"
 }
 
 void CMainFrame::BDNavOpenPlaylist(int nPlaylist, REFERENCE_TIME rtStart)
@@ -22095,7 +22179,30 @@ LRESULT CMainFrame::OnBDNav(WPARAM wParam, LPARAM lParam)
 			m_pBDNav->PlaylistOpened();
 			break;
 		case BDNAV_OVERLAY:
+			// posted once the player has taken over the new playlist: apply disc subtitle values that came meanwhile
+			if (m_bBDPgPending && m_eMediaLoadState == MLS_LOADED && !m_bBDNavOpening && !m_pBDNav->IsHandoverPending()) {
+				m_bBDPgPending = false;
+				ApplyBDSubtitles();
+			}
 			ApplyBDOverlay();
+			break;
+		case BDNAV_PG_STREAM:
+		case BDNAV_PG_ENABLE:
+			if (wParam == BDNAV_PG_STREAM) {
+				m_nBDPgStream = (int)lParam;
+			} else {
+				m_nBDPgEnable = lParam ? 1 : 0;
+			}
+			DLog(L"CMainFrame::OnBDNav() : disc %s %d (enable %d, stream %d)%s", wParam == BDNAV_PG_STREAM ? L"PG stream" : L"PG enable", (int)lParam,
+				 m_nBDPgEnable, m_nBDPgStream, AfxGetAppSettings().bBDPlayerSubtitles ? L" - ignored, the player chooses" : L"");
+			if (!AfxGetAppSettings().bBDPlayerSubtitles) {
+				if (m_eMediaLoadState == MLS_LOADED && !m_bBDNavOpening && !m_pBDNav->IsHandoverPending()) {
+					ApplyBDSubtitles();
+				} else {
+					// the next playlist is not open yet: it is applied when its graph is loaded
+					m_bBDPgPending = true;
+				}
+			}
 			break;
 		case BDNAV_ERROR:
 			DLog(L"CMainFrame::OnBDNav() : navigation error %d", (int)lParam);
