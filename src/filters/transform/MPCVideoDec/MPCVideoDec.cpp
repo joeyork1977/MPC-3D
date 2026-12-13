@@ -4303,9 +4303,22 @@ HRESULT CMPCVideoDecFilter::Transform(IMediaSample* pIn)
 		CheckPointer(m_pDXVA2Allocator, E_UNEXPECTED);
 	}
 
+	BOOL bPreroll = pIn->IsPreroll() == S_OK;
+	// MPC-3D: a frame that starts a hair before zero (Blu-ray menu clips: -6 = -0.6 us, a rounding
+	// error) is the first frame of the clip, not pre-roll. Dropping it left one-frame menu
+	// backgrounds black. Seek pre-roll is far more negative and is still dropped.
+	if (rtStart != INVALID_TIME && rtStart < 0 && rtStart > -10000) {
+		DLog(L"CMPCVideoDecFilter::Transform() : sample at %I64d moved to 0", rtStart);
+		if (rtStop != INVALID_TIME) {
+			rtStop -= rtStart;
+		}
+		rtStart = 0;
+		bPreroll = FALSE;
+	}
+
 	hr = m_pMSDKDecoder
 		? m_pMSDKDecoder->Decode(buffer, buflen, rtStart, rtStop)
-		: Decode(buffer, buflen, rtStart, rtStop, pIn->IsSyncPoint() == S_OK, pIn->IsPreroll() == S_OK);
+		: Decode(buffer, buflen, rtStart, rtStop, pIn->IsSyncPoint() == S_OK, bPreroll);
 
 	m_bDecodingStart = TRUE;
 

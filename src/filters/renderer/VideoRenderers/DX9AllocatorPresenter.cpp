@@ -2836,11 +2836,15 @@ void CDX9AllocatorPresenter::DrawMenuOverlay(const CRect& rDstVid)
 		}
 		D3DLOCKED_RECT lr;
 		if (SUCCEEDED(m_pOverlayTexture->LockRect(0, &lr, nullptr, D3DLOCK_DISCARD))) {
-			const BYTE* src = (const BYTE*)m_OverlayData.data();
 			BYTE* dst = (BYTE*)lr.pBits;
-			const size_t line = (size_t)m_OverlaySize.cx * 4;
-			for (int y = 0; y < m_OverlaySize.cy; y++, src += line, dst += lr.Pitch) {
-				memcpy(dst, src, line);
+			// AlphaBlt uses the subtitle convention: premultiplied colour, alpha inverted (0 = opaque, 255 = transparent).
+			// The menu data has normal alpha, so flip it; otherwise every transparent pixel blacked out the video.
+			for (int y = 0; y < m_OverlaySize.cy; y++, dst += lr.Pitch) {
+				const DWORD* s = &m_OverlayData[(size_t)y * m_OverlaySize.cx];
+				DWORD* d = (DWORD*)dst;
+				for (int x = 0; x < m_OverlaySize.cx; x++) {
+					d[x] = s[x] ^ 0xff000000;
+				}
 			}
 			m_pOverlayTexture->UnlockRect(0);
 			m_bOverlayDirty = false;
