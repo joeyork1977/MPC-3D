@@ -4896,6 +4896,12 @@ void CMainFrame::OnFilePostOpenMedia(std::unique_ptr<OpenMediaData>& pOMD)
 
 	// disc menus, frame packed 3D in fullscreen: every section of the disc gets a new device, and the TV needs a
 	// moment to lock on to the 3D signal again. Hold the first frame meanwhile, so intros are not cut off.
+	if (m_pBDNav && m_bBDNavReFullscreen) {
+		m_bBDNavReFullscreen = false;
+		if (CanSwitchD3DFS() && !IsD3DFullScreenMode()) {
+			ToggleD3DFullscreen(true);
+		}
+	}
 	if (m_pBDNav && IsFramePackedNV() && IsD3DFullScreenMode()) {
 		SendMessageW(WM_COMMAND, ID_PLAY_PAUSE);
 		SetTimer(TIMER_BDNAV_RESUME, 2500, nullptr);
@@ -11498,8 +11504,10 @@ void CMainFrame::ToggleD3DFullscreen(bool fSwitchScreenResWhenHasTo)
 			}
 
 			if (m_bFPDispModeChanged) {
-				// frame packed 3D: back to the desktop mode we replaced
-				RestoreFramePackedDispMode();
+				// frame packed 3D: back to the desktop mode we replaced (not when a disc menu switches playlists)
+				if (!m_bKeepFPDispMode) {
+					RestoreFramePackedDispMode();
+				}
 			} else if (s.fullScreenModes.bEnabled == 1 && s.fullScreenModes.bApplyDefault) {
 				CString strFullScreenMonitor = s.strFullScreenMonitor;
 				CString strFullScreenMonitorID = s.strFullScreenMonitorID;
@@ -21896,6 +21904,7 @@ void CMainFrame::StopBDNavigator()
 {
 	if (m_pBDNav) {
 		m_pBDNav.reset();
+		m_bBDNavReFullscreen = false;
 		if (CComQIPtr<IMPC3DOverlay> pOverlay = m_pCAP.p) {
 			pOverlay->SetOverlayARGB(nullptr, 0, 0);
 		}
@@ -21922,6 +21931,16 @@ void CMainFrame::BDNavOpenPlaylist(int nPlaylist, REFERENCE_TIME rtStart)
 	CString path;
 	path.Format(L"%s\\PLAYLIST\\%05d.mpls", m_LastOpenBDPath.GetString(), nPlaylist);
 	DLog(L"CMainFrame::BDNavOpenPlaylist() : %s at %I64d", path.GetString(), rtStart);
+
+	// frame packed 3D in fullscreen: the 3D Vision driver only switches on reliably when fullscreen is entered
+	// with a file already open (a new file opened straight into fullscreen stays 2D). So leave fullscreen, keeping
+	// the display mode, open the playlist and enter fullscreen again (see OnFilePostOpenMedia).
+	if (IsFramePackedNV() && IsD3DFullScreenMode() && m_pD3DFS) {
+		m_bKeepFPDispMode = true;
+		ToggleD3DFullscreen(true);
+		m_bKeepFPDispMode = false;
+		m_bBDNavReFullscreen = true;
+	}
 
 	m_bBDNavOpening = true;
 	m_bBDNavSwitch = true;
