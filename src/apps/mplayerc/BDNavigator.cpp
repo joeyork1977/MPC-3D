@@ -442,7 +442,11 @@ void CBDNavigator::HandleEvent(const BD_EVENT& ev)
 			// natural end: libbluray read the old playlist up to its end and no key was pressed just before
 			const bool bRecentInput = GetTickCount64() - m_nLastInput < 2000;
 			const bool bNearEnd = m_nCurDuration && m_nLastTell + 90000 >= m_nCurDuration;
-			const bool bAtEnd = m_nCurrentPlaylist >= 0 && bNearEnd && !bRecentInput;
+			// a change during a still is a jump by the disc's program (BD-J menus do this after a short still clip):
+			// the player holds the still picture and would never reach the end of it
+			const bool bAtEnd = m_nCurrentPlaylist >= 0 && bNearEnd && !bRecentInput && !m_bStill;
+			DLog(L"CBDNavigator : playlist %u, %s (near end %d, recent input %d, still %d)", ev.param, bAtEnd ? L"after the player reaches the end" : L"now",
+				 (int)bNearEnd, (int)bRecentInput, (int)m_bStill);
 
 			m_pending = Pending::Open;
 			m_bHandover = true;
