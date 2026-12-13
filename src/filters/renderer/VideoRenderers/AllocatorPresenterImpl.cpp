@@ -478,7 +478,7 @@ STDMETHODIMP CAllocatorPresenterImpl::GetString(LPCSTR field, LPWSTR* value, int
 	CString ret;
 
 	if (!strcmp(field, "name")) {
-		ret = L"MPC-BE";
+		ret = L"MPC-3D";
 	} else if (!strcmp(field, "version")) {
 		ret = MPC_VERSION_FULL_WSTR;
 	} else if (!strcmp(field, "yuvMatrix")) {

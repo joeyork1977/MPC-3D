@@ -2433,7 +2433,7 @@ STDMETHODIMP CDX9RenderingEngine::GetString(LPCSTR field, LPWSTR* value, int* ch
 	CheckPointer(chars, E_POINTER);
 
 	if (!strcmp(field, "name")) {
-		CStringW ret = L"MPC-BE: EVR (custom presenter)";
+		CStringW ret = L"MPC-3D: EVR (custom presenter)";
 		int len = ret.GetLength();
 		size_t sz = (len + 1) * sizeof(WCHAR);
 		LPWSTR buf = (LPWSTR)LocalAlloc(LPTR, sz);

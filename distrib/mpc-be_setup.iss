@@ -1,14 +1,14 @@
 ﻿;
 ; (C) 2009-2025 see Authors.txt
 ;
-; This file is part of MPC-BE.
+; This file is part of MPC-BE and MPC-3D (a fork of MPC-BE).
 ;
-; MPC-BE is free software; you can redistribute it and/or modify
+; MPC-3D is free software; you can redistribute it and/or modify
 ; it under the terms of the GNU General Public License as published by
 ; the Free Software Foundation; either version 3 of the License, or
 ; (at your option) any later version.
 ;
-; MPC-BE is distributed in the hope that it will be useful,
+; MPC-3D is distributed in the hope that it will be useful,
 ; but WITHOUT ANY WARRANTY; without even the implied warranty of
 ; MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 ; GNU General Public License for more details.
@@ -26,7 +26,10 @@
 ; Requirements:
 ; Inno Setup Unicode: http://www.jrsoftware.org/isdl.php
 
-; If you want to compile the 32-bit version define "Win32Build" (uncomment the define below or use build.bat)
+; MPC-3D is 64-bit only
+#ifdef Win32Build
+  #error MPC-3D is 64-bit only: the 32-bit build is not supported
+#endif
 #define localize
 ;#define Win32Build
 
@@ -37,7 +40,7 @@
 #define ISPP_INVOKED
 #include "..\include\Version.h"
 
-#define app_name         "MPC-BE"
+#define app_name         "MPC-3D"
 #define copyright_year   str(MPC_YEAR_COMMENTS)
 #define app_url          str(MPC_VERSION_COMMENTS)
 #if MPC_VERSION_STATUS == 1 && MPC_VERSION_REV == 0
@@ -48,71 +51,47 @@
 
 #define bin_dir        = "..\_bin"
 
-#define bindir_x64 = bin_dir + "\mpc-be_x64"
-#define bindir_x86 = bin_dir + "\mpc-be_x86"
-
-#ifdef Win32Build
-  #define bindir       = bin_dir + "\mpc-be_x86"
-  #define mpcbe_exe    = "mpc-be.exe"
-  #define mpcbe_ini    = "mpc-be.ini"
-  #define dxdir        = "MPC_components\DirectX\x86"
-  #define BeveledLabel = app_name + " " + app_version
-  #define Description  = app_name + " " + app_version
-  #define VisualElementsManifest = "VisualElements\mpc-be.VisualElementsManifest.xml"
-#else
-  #define bindir       = bin_dir + "\mpc-be_x64"
-  #define mpcbe_exe    = "mpc-be64.exe"
-  #define mpcbe_ini    = "mpc-be64.ini"
-  #define dxdir        = "MPC_components\DirectX\x64"
-  #define BeveledLabel = app_name + " x64 " + app_version
-  #define Description  = app_name + " x64 " + app_version
-  #define VisualElementsManifest = "VisualElements\mpc-be64.VisualElementsManifest.xml"
-#endif
-#define mpcvr_desc     = "MPC Video Renderer 0.11.1"
-#define mpcscriptsrc_desc = "MPC Script Source 0.2.17"
-#define mpcimagesrc_desc = "MPC Image Source 0.3.6"
+#define bindir       = bin_dir + "\mpc-be_x64"
+#define mpc_exe      = "mpc-3d.exe"
+#define mpc_ini      = "mpc-3d.ini"
+#define dxdir        = "MPC_components\DirectX\x64"
+#define BeveledLabel = app_name + " " + app_version
+#define Description  = app_name + " " + app_version
+#define VisualElementsManifest = "VisualElements\mpc-3d.VisualElementsManifest.xml"
+; Folder names the player really uses: %APPDATA%\MPC-3D, HKCU\Software\MPC-3D, HKLM\Software\MPC-3D
+; (the player restores its shaders from %ProgramData%\<shader_store>\)
+#define shader_store = "MPC-3D"
 
 [Setup]
-#ifdef Win32Build
-AppId={{903D098F-DD50-4342-AD23-DA868FCA3126}
+AppId={{2A27D37C-4416-4E41-8166-E5C39B6A00EF}
 DefaultGroupName={#app_name}
-OutputBaseFilename={#app_name}.{#app_version}.x86
+OutputBaseFilename={#app_name}.{#app_version}.x64
 UninstallDisplayName={#app_name} {#app_version}
+ArchitecturesAllowed=x64compatible
+ArchitecturesInstallIn64BitMode=x64compatible
 AppName={#app_name}
 AppVerName={#app_name} {#app_version}
 VersionInfoDescription={#app_name} Setup
 VersionInfoProductName={#app_name}
-#else
-AppId={{FE09AF6D-78B2-4093-B012-FCDAF78693CE}
-DefaultGroupName={#app_name} x64
-OutputBaseFilename={#app_name}.{#app_version}.x64
-UninstallDisplayName={#app_name} x64 {#app_version}
-ArchitecturesAllowed=x64 arm64
-ArchitecturesInstallIn64BitMode=x64 arm64
-AppName={#app_name} x64
-AppVerName={#app_name} x64 {#app_version}
-VersionInfoDescription={#app_name} x64 Setup
-VersionInfoProductName={#app_name} x64
-#endif
 AppVersion={#app_version}
-AppPublisher={#app_name} Team
+AppPublisher={#app_name} (based on MPC-BE)
 AppPublisherURL={#app_url}
 AppSupportURL={#app_url}
 AppUpdatesURL={#app_url}
 AppContact={#app_url}
 AppCopyright=Copyright © {#copyright_year} all contributors, see Authors.txt
-VersionInfoCompany={#app_name} Team
-VersionInfoCopyright=Copyright © {#copyright_year}, {#app_name} Team
+VersionInfoCompany={#app_name} (based on MPC-BE)
+VersionInfoCopyright=Copyright © {#copyright_year}, MPC-BE Team and {#app_name} contributors
 VersionInfoProductVersion={#app_version}
 VersionInfoProductTextVersion={#app_version}
 VersionInfoTextVersion={#app_version}
 VersionInfoVersion={#app_version}
-UninstallDisplayIcon={app}\{#mpcbe_exe}
+UninstallDisplayIcon={app}\{#mpc_exe}
 DefaultDirName={code:GetInstallFolder}
 LicenseFile=..\LICENSE.txt
-OutputDir=.
+OutputDir=Output
 SetupIconFile=..\src\apps\mplayerc\res\icon.ico
-AppReadmeFile={app}\Readme.md
+AppReadmeFile={app}\README-MPC3D.md
 WizardImageFile=WizardImageFile.png
 WizardSmallImageFile=WizardSmallImageFile.png
 WizardImageFileDynamicDark=WizardImageFile.png
@@ -210,15 +189,10 @@ Name: custom;  Description: {cm:types_CustomInstallation}; Flags: iscustom
 
 [Components]
 Name: "main";          Description: "{#Description}";           Types: default custom; Flags: fixed
-Name: "mpciconlib";    Description: "{cm:comp_mpciconlib}";     Types: default custom
 #ifdef localize
 Name: "mpcresources";  Description: "{cm:comp_mpcresources}";   Types: default custom; Flags: disablenouninstallwarning
 #endif
-Name: "mpcbeshellext"; Description: "{cm:comp_mpcbeshellext}";  Types: custom;         Flags: disablenouninstallwarning;
 Name: "intel_msdk";    Description: "{cm:comp_intel_msdk}";     Types: custom;         Flags: disablenouninstallwarning;
-Name: "mpcvr";         Description: "{#mpcvr_desc}";            Types: default custom; Flags: disablenouninstallwarning;
-Name: "mpcscriptsrc";  Description: "{#mpcscriptsrc_desc}";     Types: custom;         Flags: disablenouninstallwarning;
-Name: "mpcimagesrc";   Description: "{#mpcimagesrc_desc}";      Types: custom;         Flags: disablenouninstallwarning;
 
 [Tasks]
 Name: desktopicon;              Description: {cm:CreateDesktopIcon};     GroupDescription: {cm:AdditionalIcons}
@@ -231,58 +205,41 @@ Name: longpathsenable;          Description: {cm:tsk_LongPathsEnable};   GroupDe
 Name: reset_settings;           Description: {cm:tsk_ResetSettings};     GroupDescription: {cm:tsk_Other};       Flags: checkedonce unchecked; Check: SettingsExist()
 
 [Files]
-Source: "{#bindir}\{#mpcbe_exe}";            DestDir: "{app}"; Flags: ignoreversion;                                   Components: main
-Source: "{#bindir}\mpciconlib.dll";          DestDir: "{app}"; Flags: ignoreversion;                                   Components: mpciconlib
+Source: "{#bindir}\{#mpc_exe}";             DestDir: "{app}"; Flags: ignoreversion;                                   Components: main
+Source: "{#bindir}\libbluray-4.dll";        DestDir: "{app}"; Flags: ignoreversion;                                   Components: main
+Source: "{#bindir}\libbluray-j2se-1.5.2.jar";      DestDir: "{app}"; Flags: ignoreversion;                            Components: main
+Source: "{#bindir}\libbluray-awt-j2se-1.5.2.jar";  DestDir: "{app}"; Flags: ignoreversion;                            Components: main
 Source: "{#dxdir}\d3dcompiler_47.dll";       DestDir: "{app}"; Flags: ignoreversion;                                   Components: main;          Check: not D3DCompiler_47_DLLExists();
 Source: "{#dxdir}\d3dx9_43.dll";             DestDir: "{app}"; Flags: ignoreversion;                                   Components: main;          Check: not D3DX9_43_DLLExists();
-Source: "{#bindir_x64}\MPCBEShellExt64.dll"; DestDir: "{app}"; Flags: ignoreversion restartreplace uninsrestartdelete regserver noregerror; Components: mpcbeshellext; Check: IsWin64
-Source: "{#bindir_x86}\MPCBEShellExt.dll";   DestDir: "{app}"; Flags: ignoreversion restartreplace uninsrestartdelete regserver noregerror; Components: mpcbeshellext;
 #ifdef localize
 Source: "{#bindir}\Lang\mpcresources.??.dll";             DestDir: "{app}\Lang"; Flags: ignoreversion; Components: mpcresources
 #endif
 Source: "..\LICENSE.txt";                  DestDir: "{app}";                             Flags: ignoreversion; Components: main
+Source: "..\README-MPC3D.md";              DestDir: "{app}";                             Flags: ignoreversion; Components: main
 Source: "..\docs\Authors.txt";             DestDir: "{app}";                             Flags: ignoreversion; Components: main
 Source: "..\docs\Authors mpc-hc team.txt"; DestDir: "{app}";                             Flags: ignoreversion; Components: main
 Source: "..\docs\Changelog.txt";           DestDir: "{app}";                             Flags: ignoreversion; Components: main
 Source: "..\docs\Changelog.Rus.txt";       DestDir: "{app}";                             Flags: ignoreversion; Components: main
-Source: "..\docs\README.md";               DestDir: "{app}";                             Flags: ignoreversion; Components: main
-Source: "Shaders\*.hlsl";                  DestDir: "{commonappdata}\{#app_name}\Shaders"; Flags: ignoreversion; Components: main;
+Source: "Shaders\*.hlsl";                  DestDir: "{commonappdata}\{#shader_store}\Shaders"; Flags: ignoreversion; Components: main;
 Source: "Shaders\*.hlsl";                  DestDir: "{app}\Shaders";                     Flags: ignoreversion; Components: main; Check: IniUsed()
-Source: "Shaders11\*.hlsl";                DestDir: "{commonappdata}\{#app_name}\Shaders11"; Flags: ignoreversion; Components: main;
+Source: "Shaders11\*.hlsl";                DestDir: "{commonappdata}\{#shader_store}\Shaders11"; Flags: ignoreversion; Components: main;
 Source: "Shaders11\*.hlsl";                DestDir: "{app}\Shaders11";                   Flags: ignoreversion; Components: main; Check: IniUsed()
 Source: "VisualElements\*.png";            DestDir: "{app}";                             Flags: ignoreversion; Components: main
 Source: "{#VisualElementsManifest}";       DestDir: "{app}";                             Flags: ignoreversion; Components: main
-#ifdef Win32Build
-Source: "MPC_components\IntelMediaSDK\libmfxsw32.dll"; DestDir: "{app}"; Flags: ignoreversion; Components: intel_msdk;
-Source: "MPC_components\MpcVideoRenderer\MpcVideoRenderer.ax"; DestDir: "{app}\Filters"; Flags: regserver; Components: mpcvr;
-Source: "MPC_components\MpcScriptSource\MpcScriptSource.ax"; DestDir: "{app}\Filters"; Flags: regserver; Components: mpcscriptsrc;
-Source: "MPC_components\MpcImageSource\MpcImageSource.ax"; DestDir: "{app}\Filters"; Flags: regserver; Components: mpcimagesrc;
-
-#else
 Source: "MPC_components\IntelMediaSDK\libmfxsw64.dll"; DestDir: "{app}"; Flags: ignoreversion; Components: intel_msdk;
-Source: "MPC_components\MpcVideoRenderer\MpcVideoRenderer64.ax"; DestDir: "{app}\Filters"; Flags: regserver; Components: mpcvr;
-Source: "MPC_components\MpcScriptSource\MpcScriptSource64.ax"; DestDir: "{app}\Filters"; Flags: regserver; Components: mpcscriptsrc;
-Source: "MPC_components\MpcImageSource\MpcImageSource64.ax"; DestDir: "{app}\Filters"; Flags: regserver; Components: mpcimagesrc;
-#endif
 
 [Icons]
-#ifdef Win32Build
-Name: {group}\{#app_name};                           Filename: {app}\{#mpcbe_exe};      Comment: {#app_name} {#app_version};            WorkingDir: {app}; IconFilename: {app}\{#mpcbe_exe}; IconIndex: 0
-Name: {commondesktop}\{#app_name};                   Filename: {app}\{#mpcbe_exe};      Comment: {#app_name} {#app_version};            WorkingDir: {app}; IconFilename: {app}\{#mpcbe_exe}; IconIndex: 0; Tasks: desktopicon\common
-Name: {userdesktop}\{#app_name};                     Filename: {app}\{#mpcbe_exe};      Comment: {#app_name} {#app_version};            WorkingDir: {app}; IconFilename: {app}\{#mpcbe_exe}; IconIndex: 0; Tasks: desktopicon\user
-Name: {group}\{cm:UninstallProgram,{#app_name}};     Filename: {uninstallexe};          Comment: {cm:UninstallProgram,{#app_name}};     WorkingDir: {app}
-#else
-Name: {group}\{#app_name} x64;                       Filename: {app}\{#mpcbe_exe};      Comment: {#app_name} {#app_version} x64;        WorkingDir: {app}; IconFilename: {app}\{#mpcbe_exe}; IconIndex: 0
-Name: {commondesktop}\{#app_name} x64;               Filename: {app}\{#mpcbe_exe};      Comment: {#app_name} {#app_version} x64;        WorkingDir: {app}; IconFilename: {app}\{#mpcbe_exe}; IconIndex: 0; Tasks: desktopicon\common
-Name: {userdesktop}\{#app_name} x64;                 Filename: {app}\{#mpcbe_exe};      Comment: {#app_name} {#app_version} x64;        WorkingDir: {app}; IconFilename: {app}\{#mpcbe_exe}; IconIndex: 0; Tasks: desktopicon\user
-Name: {group}\{cm:UninstallProgram,{#app_name} x64}; Filename: {uninstallexe};          Comment: {cm:UninstallProgram,{#app_name} x64}; WorkingDir: {app}
-#endif
+Name: {group}\{#app_name};                          Filename: {app}\{#mpc_exe};       Comment: {#app_name} {#app_version};            WorkingDir: {app}; IconFilename: {app}\{#mpc_exe}; IconIndex: 0
+Name: {commondesktop}\{#app_name};                  Filename: {app}\{#mpc_exe};       Comment: {#app_name} {#app_version};            WorkingDir: {app}; IconFilename: {app}\{#mpc_exe}; IconIndex: 0; Tasks: desktopicon\common
+Name: {userdesktop}\{#app_name};                    Filename: {app}\{#mpc_exe};       Comment: {#app_name} {#app_version};            WorkingDir: {app}; IconFilename: {app}\{#mpc_exe}; IconIndex: 0; Tasks: desktopicon\user
+Name: {group}\{cm:UninstallProgram,{#app_name}};    Filename: {uninstallexe};          Comment: {cm:UninstallProgram,{#app_name}};     WorkingDir: {app}
+Name: {group}\README-MPC3D;                           Filename: {app}\README-MPC3D.md;  WorkingDir: {app}
 Name: {group}\Changelog;                             Filename: {app}\Changelog.txt;     Comment: {cm:ViewChangelog};                    WorkingDir: {app}
 Name: {group}\ChangelogRus;                          Filename: {app}\Changelog.Rus.txt; Comment: {cm:ViewChangelog};                    WorkingDir: {app}
 Name: {group}\{cm:ProgramOnTheWeb,{#app_name}};      Filename: {#app_url}
 
 [Run]
-Filename: "{app}\{#mpcbe_exe}";      WorkingDir: "{app}"; Flags: nowait postinstall skipifsilent unchecked;           Description: "{cm:LaunchProgram,{#app_name}}"
+Filename: "{app}\{#mpc_exe}";      WorkingDir: "{app}"; Flags: nowait postinstall skipifsilent unchecked;           Description: "{cm:LaunchProgram,{#app_name}}"
 Filename: "{app}\Changelog.txt";     WorkingDir: "{app}"; Flags: nowait postinstall skipifsilent unchecked shellexec; Description: "{cm:ViewChangelog}"; Check: IsInactiveLang('ru')
 Filename: "{app}\Changelog.Rus.txt"; WorkingDir: "{app}"; Flags: nowait postinstall skipifsilent unchecked shellexec; Description: "{cm:ViewChangelog}"; Languages: ru
 
@@ -303,21 +260,20 @@ Type: files; Name: "{app}\mpcresources.??.dll"
 [UninstallDelete]
 
 ;[UninstallRun]
-;Filename: "{app}\{#mpcbe_exe}"; Parameters: "/unregall"; WorkingDir: "{app}"; Flags: runhidden
+;Filename: "{app}\{#mpc_exe}"; Parameters: "/unregall"; WorkingDir: "{app}"; Flags: runhidden
 
 ;[Registry]
-;Root: "HKCU"; Subkey: "Software\{#app_name}\ShellExt"; ValueType: string; ValueName: "MpcPath"; ValueData: "{app}\{#mpcbe_exe}"; Flags: uninsdeletekey; Components: mpcbeshellext
 
 [Registry]
-Root: HKLM; Subkey: "SOFTWARE\Clients\Media\MPC-BE"; Flags: dontcreatekey uninsdeletekey
-Root: HKLM; Subkey: "SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\{#mpcbe_exe}"; ValueType: string; ValueName: ""; ValueData: "{app}\{#mpcbe_exe}"; Flags: deletekey uninsdeletekey
+Root: HKLM; Subkey: "SOFTWARE\Clients\Media\{#app_name}"; Flags: dontcreatekey uninsdeletekey
+Root: HKLM; Subkey: "SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\{#mpc_exe}"; ValueType: string; ValueName: ""; ValueData: "{app}\{#mpc_exe}"; Flags: deletekey uninsdeletekey
 
 [Code]
 function IsProcessorFeaturePresent(Feature: Integer): Boolean;
 external 'IsProcessorFeaturePresent@kernel32.dll stdcall';
 
 const
-  installer_mutex = 'mpcbe_setup_mutex';
+  installer_mutex = 'mpc3d_setup_mutex';
   LOAD_LIBRARY_AS_DATAFILE = $2;
 
   SHCONTCH_NOPROGRESSBOX = 4;
@@ -329,6 +285,8 @@ function SetFileAttributes(lpFileName: String; dwFileAttributes: Cardinal): Inte
 
 var
   TasksList: TNewCheckListBox;
+  ReqPage: TWizardPage;
+  JavaFound, Vision3DFound: Boolean;
 
 // thank for code to "El Sanchez" from forum.oszone.net
 procedure PinToTaskbar(Filename: String; IsPin: Boolean);
@@ -361,7 +319,7 @@ begin
 
       if IsWin64 and (Pos (ExpandConstant ('{pf64}\'), Filename) = 1) then
       begin
-        sVBSFile := GenerateUniqueName (GetTempDir, 'mpc_be.vbs');
+        sVBSFile := GenerateUniqueName (GetTempDir, 'mpc_3d.vbs');
         SaveStringToFile (sVBSFile, \
           'Set oShell=CreateObject("Shell.Application")'  + #13 + \
           'Set oVerbs=oShell.NameSpace("' + ExtractFileDir (Filename) + '").ParseName("' + ExtractFileName (Filename) + '").Verbs' + #13 + \
@@ -436,7 +394,7 @@ begin
 
   if (Result = '') or not DirExists(Result) then
   begin
-    Result := ExpandConstant('{pf}\{#app_name}');
+    Result := ExpandConstant('{autopf}\{#app_name}');
   end;
 end;
 
@@ -472,7 +430,7 @@ end;
 
 function IniUsed(): Boolean;
 begin
-  Result := FileExists(ExpandConstant('{app}\{#mpcbe_ini}'));
+  Result := FileExists(ExpandConstant('{app}\{#mpc_ini}'));
 end;
 
 function LongPathIsEnabled(): Boolean;
@@ -492,10 +450,177 @@ end;
 function SettingsExist(): Boolean;
 begin
   if RegKeyExists(HKEY_CURRENT_USER, 'Software\{#app_name}') or
-  FileExists(ExpandConstant('{app}\{#mpcbe_ini}')) then
+  FileExists(ExpandConstant('{app}\{#mpc_ini}')) then
     Result := True
   else
     Result := False;
+end;
+
+// ---- 3D requirements detection ----
+
+function IsJavaHome(Home: String): Boolean;
+begin
+  Result := False;
+  if Home = '' then Exit;
+  Home := AddBackslash(Home);
+  Result := FileExists(Home + 'bin\server\jvm.dll') or FileExists(Home + 'jre\bin\server\jvm.dll');
+end;
+
+// Java 8 or newer: "1.8", "1.8.0_x", "9", "11.0.2", "17" ...
+function JavaVersionOk(Ver: String): Boolean;
+var
+  N: Integer;
+begin
+  if Copy(Ver, 1, 2) = '1.' then
+    Delete(Ver, 1, 2);
+  N := 0;
+  while (Length(Ver) > 0) and (Ver[1] >= '0') and (Ver[1] <= '9') do
+  begin
+    N := N * 10 + (Ord(Ver[1]) - Ord('0'));
+    Delete(Ver, 1, 1);
+  end;
+  Result := (N >= 8);
+end;
+
+// Looks at value ValueName of <RootKey>\<any subkey><Suffix> for a Java home
+function AnySubkeyJava(const RootKey, Suffix, ValueName: String): Boolean;
+var
+  Subs: TArrayOfString;
+  I: Integer;
+  Home: String;
+begin
+  Result := False;
+  if RegGetSubkeyNames(HKLM64, RootKey, Subs) then
+    for I := 0 to GetArrayLength(Subs) - 1 do
+      if RegQueryStringValue(HKLM64, RootKey + '\' + Subs[I] + Suffix, ValueName, Home) and IsJavaHome(Home) then
+      begin
+        Result := True;
+        Exit;
+      end;
+end;
+
+function JavaSoftJava(const Key: String): Boolean;
+var
+  Ver, Home: String;
+begin
+  Result := False;
+  if RegQueryStringValue(HKLM64, 'SOFTWARE\JavaSoft\' + Key, 'CurrentVersion', Ver) and JavaVersionOk(Ver) then
+    if RegQueryStringValue(HKLM64, 'SOFTWARE\JavaSoft\' + Key + '\' + Ver, 'JavaHome', Home) then
+      Result := IsJavaHome(Home);
+end;
+
+function Java64Installed(): Boolean;
+begin
+  Result := IsJavaHome(GetEnv('JAVA_HOME'))
+    or JavaSoftJava('JRE') or JavaSoftJava('Java Runtime Environment')
+    or JavaSoftJava('JDK') or JavaSoftJava('Java Development Kit')
+    or AnySubkeyJava('SOFTWARE\Eclipse Adoptium\JRE', '\hotspot\MSI', 'Path')
+    or AnySubkeyJava('SOFTWARE\Eclipse Adoptium\JDK', '\hotspot\MSI', 'Path')
+    or AnySubkeyJava('SOFTWARE\Azul Systems\Zulu', '', 'InstallationPath')
+    or AnySubkeyJava('SOFTWARE\Microsoft\JDK', '\hotspot\MSI', 'Path');
+end;
+
+function Vision3DInstalled(): Boolean;
+begin
+  Result := FileExists(ExpandConstant('{commonpf32}') + '\NVIDIA Corporation\3D Vision\nvStereoApiI64.dll');
+end;
+
+procedure OpenUrl(const Url: String);
+var
+  ErrorCode: Integer;
+begin
+  ShellExec('open', Url, '', '', SW_SHOWNORMAL, ewNoWait, ErrorCode);
+end;
+
+procedure LinkJavaTemurinClick(Sender: TObject);
+begin
+  OpenUrl('https://adoptium.net/temurin/releases/?os=windows&arch=x64&package=jre');
+end;
+
+procedure LinkJavaOracleClick(Sender: TObject);
+begin
+  OpenUrl('https://www.java.com/en/download/manual.jsp');
+end;
+
+procedure Link3DFixClick(Sender: TObject);
+begin
+  OpenUrl('https://helixmod.blogspot.com/2017/05/3d-fix-manager.html');
+end;
+
+// Appends a wrapped text block at Y on the page; returns the Y below it
+function AddReqText(Page: TWizardPage; const Text: String; Y: Integer; Bold: Boolean): Integer;
+var
+  L: TNewStaticText;
+begin
+  L := TNewStaticText.Create(Page);
+  L.Parent := Page.Surface;
+  L.WordWrap := True;
+  L.AutoSize := True;
+  L.Left := 0;
+  L.Top := Y;
+  L.Width := Page.SurfaceWidth;
+  if Bold then
+    L.Font.Style := [fsBold];
+  L.Caption := Text;
+  Result := L.Top + L.Height + ScaleY(6);
+end;
+
+function AddReqLink(Page: TWizardPage; const Text: String; Y: Integer; Handler: TNotifyEvent): Integer;
+var
+  L: TNewStaticText;
+begin
+  // TNewLinkLabel has no OnClick in Inno 6.7, so a static text styled as a link is used
+  L := TNewStaticText.Create(Page);
+  L.Parent := Page.Surface;
+  L.Left := ScaleX(16);
+  L.Top := Y;
+  L.Cursor := crHand;
+  L.Font.Style := [fsUnderline];
+  L.Font.Color := $CC6600; // blue (BGR)
+  L.Caption := Text;
+  L.OnClick := Handler;
+  Result := L.Top + L.Height + ScaleY(6);
+end;
+
+// Informational page; only created when Java or 3D Vision is missing
+procedure CreateRequirementsPage(AfterID: Integer);
+var
+  Y: Integer;
+begin
+  JavaFound := Java64Installed();
+  Vision3DFound := Vision3DInstalled();
+  if JavaFound and Vision3DFound then Exit;
+
+  ReqPage := CreateCustomPage(AfterID, '3D requirements',
+    'Some optional components for full 3D and Blu-ray support were not found on this PC.');
+  Y := 0;
+
+  if JavaFound then
+    Y := AddReqText(ReqPage, 'Java (for Blu-ray discs with Java menus): found.', Y, True)
+  else
+  begin
+    Y := AddReqText(ReqPage, 'Java (for Blu-ray discs with Java menus): not found.', Y, True);
+    Y := AddReqText(ReqPage, 'These discs need a 64-bit Java runtime, version 8 or newer, from any vendor ' +
+      '(for example Eclipse Temurin, Oracle Java, Microsoft OpenJDK or Azul Zulu). ' +
+      'Without it such discs play the main movie without their menus.', Y, False);
+    Y := AddReqLink(ReqPage, 'Eclipse Temurin JRE (free, open source) - choose Windows x64', Y, @LinkJavaTemurinClick);
+    Y := AddReqLink(ReqPage, 'Oracle Java (free for personal use) - choose Windows Offline (64-bit)', Y, @LinkJavaOracleClick);
+  end;
+
+  Y := Y + ScaleY(8);
+
+  if Vision3DFound then
+    Y := AddReqText(ReqPage, 'NVIDIA 3D Vision (for Frame packed 3D): found.', Y, True)
+  else
+  begin
+    Y := AddReqText(ReqPage, 'NVIDIA 3D Vision (for Frame packed 3D): not found.', Y, True);
+    Y := AddReqText(ReqPage, 'Frame packed output needs NVIDIA''s 3D Vision stereo driver. ' +
+      'NVIDIA last included it in GeForce driver 425.31 (April 2019); newer drivers need the 3D Vision ' +
+      'components added back, which the free tool "3D Fix Manager" does. ' +
+      'Without it the TV will not switch to 3D in Frame packed mode; the side by side and top-bottom modes ' +
+      'work without it, using the TV''s own 3D mode.', Y, False);
+    Y := AddReqLink(ReqPage, '3D Fix Manager (helixmod blog)', Y, @Link3DFixClick);
+  end;
 end;
 
 function GetCustomTask(TaskIndex: Integer): Boolean;
@@ -516,9 +641,9 @@ Var
 begin
   Log('Start CleanUpSettingsAndFiles');
   // Unregister all extensions, include custom
-  Exec(ExpandConstant('{app}\{#mpcbe_exe}'), ' /unregall', ExpandConstant('{app}'), SW_HIDE, ewWaitUntilTerminated, resCode);
+  Exec(ExpandConstant('{app}\{#mpc_exe}'), ' /unregall', ExpandConstant('{app}'), SW_HIDE, ewWaitUntilTerminated, resCode);
 
-  DeleteFile(ExpandConstant('{app}\{#mpcbe_ini}'));
+  DeleteFile(ExpandConstant('{app}\{#mpc_ini}'));
   DeleteFile(ExpandConstant('{app}\default.mpcpl'));
   DeleteFile(ExpandConstant('{userappdata}\{#app_name}\default.mpcpl'));
   RemoveDir(ExpandConstant('{userappdata}\{#app_name}'));
@@ -550,7 +675,7 @@ begin
   if CurStep = ssPostInstall then
   begin
     if WizardIsTaskSelected('pintotaskbar') then
-      PinToTaskbar(ExpandConstant('{app}\{#mpcbe_exe}'), True);
+      PinToTaskbar(ExpandConstant('{app}\{#mpc_exe}'), True);
 
     if WizardIsTaskSelected('longpathsenable') then
       RegWriteDWordValue(HKLM, 'SYSTEM\CurrentControlSet\Control\FileSystem', 'LongPathsEnabled', 1);
@@ -559,10 +684,10 @@ begin
       CleanUpSettingsAndFiles();
 
     sLanguage := ExpandConstant('{cm:langcode}');
-    RegWriteStringValue(HKLM, 'SOFTWARE\{#app_name}', 'ExePath', ExpandConstant('{app}\{#mpcbe_exe}'));
+    RegWriteStringValue(HKLM, 'SOFTWARE\{#app_name}', 'ExePath', ExpandConstant('{app}\{#mpc_exe}'));
 
-    if WizardIsComponentSelected('mpcresources') and FileExists(ExpandConstant('{app}\{#mpcbe_ini}')) then
-      SetIniString('Settings', 'Language', sLanguage, ExpandConstant('{app}\{#mpcbe_ini}'))
+    if WizardIsComponentSelected('mpcresources') and FileExists(ExpandConstant('{app}\{#mpc_ini}')) then
+      SetIniString('Settings', 'Language', sLanguage, ExpandConstant('{app}\{#mpc_ini}'))
     else
       RegWriteStringValue(HKCU, 'Software\{#app_name}\Settings', 'Language', sLanguage);
 
@@ -574,7 +699,7 @@ begin
         sRegParams := sRegParams + ' /regaud';
       if GetCustomTask(2) then
         sRegParams := sRegParams + ' /regpl';
-      Exec(ExpandConstant('{app}\{#mpcbe_exe}'), sRegParams, ExpandConstant('{app}'), SW_HIDE, ewWaitUntilTerminated, resCode);
+      Exec(ExpandConstant('{app}\{#mpc_exe}'), sRegParams, ExpandConstant('{app}'), SW_HIDE, ewWaitUntilTerminated, resCode);
     end;
   end;
 end;
@@ -582,7 +707,7 @@ end;
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 begin
   if (CurUninstallStep = usUninstall) then
-    PinToTaskbar(ExpandConstant('{app}\{#mpcbe_exe}'), False);
+    PinToTaskbar(ExpandConstant('{app}\{#mpc_exe}'), False);
 
   // When uninstalling, ask the user to delete settings
   if ((CurUninstallStep = usUninstall) and SettingsExist()) then
@@ -681,4 +806,7 @@ begin
   TasksList.AddCheckBox(ExpandConstant('{cm:AssociationVideo}'),    '', 0, False, True, False, True, nil);
   TasksList.AddCheckBox(ExpandConstant('{cm:AssociationAudio}'),    '', 0, False, True, False, True, nil);
   TasksList.AddCheckBox(ExpandConstant('{cm:AssociationPlaylist}'), '', 0, False, True, False, True, nil);
+
+  // "3D requirements" page after the tasks pages (created only when something is missing)
+  CreateRequirementsPage(CustomSelectTasksPage.ID);
 end;

@@ -1016,7 +1016,7 @@ BOOL CMPlayerCApp::InitInstance()
 
 			PWSTR pathProgramData = nullptr;
 			SHGetKnownFolderPath(FOLDERID_ProgramData, 0, nullptr, &pathProgramData);
-			CString appStorage = CStringW(pathProgramData) + L"\\MPC-BE\\";
+			CString appStorage = CStringW(pathProgramData) + L"\\MPC-3D\\";
 			CoTaskMemFree(pathProgramData);
 
 			if (!bShaderDirExists) {
@@ -1541,8 +1541,8 @@ void CMPlayerCApp::SetLanguage(int nLanguage, bool bSave/* = true*/)
 				// hook is installed in CMainFrame::OnCreate, so the RAII guard installs a scoped one).
 				DarkTheme::CDarkMessageBoxHook mbHook;
 				// This message should stay in English!
-				MessageBoxW(nullptr, L"Your language pack will not work with this version. Please download a compatible one from the MPC-BE homepage.",
-					L"MPC-BE", MB_OK);
+				MessageBoxW(nullptr, L"Your language pack will not work with this version. Please reinstall MPC-3D.",
+					L"MPC-3D", MB_OK);
 			}
 		}
 	} else if (bSave && nLanguage == GetLanguageIndex(ID_LANGUAGE_ENGLISH)) {
