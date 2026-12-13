@@ -1353,9 +1353,8 @@ public:
 	std::unique_ptr<CBDNavigator> m_pBDNav;
 	bool   m_bBDNavSwitch  = false; // the navigator is replacing the playlist: keep the disc mounted and the navigator running
 	bool   m_bBDNavOpening = false; // a playlist asked for by the navigator is being opened
-	bool   m_bBDNavReFullscreen = false; // frame packed 3D: fullscreen was left for the playlist switch, go back after the open
-	bool   m_bKeepFPDispMode = false;
-	CString m_strMountedImage;       // the disc image that is mounted (history entry of disc menus)    // leaving D3D fullscreen only for a moment: keep the frame packed display mode
+	bool   m_bNV3DKeepFS = false;    // frame packed 3D: a disc section switch keeps the fullscreen window, display mode and device
+	CString m_strMountedImage;       // the disc image that is mounted (history entry of disc menus)
 	CRect  m_rcBDVideo;             // video rectangle in the video window (for the menu mouse)
 	CSize  m_szBDOverlay = { 1920, 1080 };
 	bool StartBDNavigator(const CString& bdmvFolder);

@@ -26,6 +26,14 @@
 
 HRESULT CreateAllocatorPresenter(const CLSID& clsid, HWND hWnd, bool bFullscreen, IAllocatorPresenter** ppAP);
 
+// Frame packed 3D (NVIDIA 3D Vision): one plain D3D9 fullscreen device for a whole Blu-ray with disc menus.
+// Every section of a disc is a new graph with a new renderer. A new device each time makes the display mode and the
+// stereo driver start over, which fails at random. NV3DKeepDeviceOnRelease(true) before closing the graph makes the
+// renderer that is released next hand its device (and focus window) over; the next renderer with the same window
+// takes it. NV3DReleaseKeptDevice() frees a device nobody took.
+void NV3DKeepDeviceOnRelease(bool bKeep);
+void NV3DReleaseKeptDevice();
+
 CString GetWindowsErrorMessage(HRESULT _Error, HMODULE _Module);
 const wchar_t* D3DFormatToString(D3DFORMAT format);
 const wchar_t* GetD3DFormatStr(D3DFORMAT Format);

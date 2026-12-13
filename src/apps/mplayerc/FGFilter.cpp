@@ -486,6 +486,12 @@ HRESULT CFGFilterVideoRenderer::Create(IBaseFilter** ppBF, std::list<CComQIPtr<I
 		else {
 			pCAP->SetSubpicSettings(&GetRenderersSettings().SubpicSets);
 			pCAP->SetExtraSettings(&GetRenderersSettings().ExtraSets);
+			// the 3D transform of the previous file, before the device exists: frame packed 3D then starts on the
+			// plain D3D9 device at once instead of a 9Ex device that is replaced after the open (fewer display
+			// mode changes for the 3D Vision driver and the TV). OnFilePostOpenMedia sets the real value.
+			if (CComQIPtr<IAllocatorPresenter> pAP = pCAP.p) {
+				pAP->SetStereo3DSettings(&GetRenderersSettings().Stereo3DSets);
+			}
 		}
 
 		CComPtr<IUnknown> pRenderer;

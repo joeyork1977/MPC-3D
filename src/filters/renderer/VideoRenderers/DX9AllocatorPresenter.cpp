@@ -48,6 +48,58 @@ static const LPCSTR s_transferfunction[32] = {nullptr, "Linear RGB", "1.8 gamma"
 
 static const wchar_t g_szClassName[] = L"MPCVRWindow";
 
+// see NV3DKeepDeviceOnRelease() in AllocatorCommon.h
+namespace {
+	struct KeptNV3DDevice {
+		CComPtr<IDirect3D9>       pD3D;
+		CComPtr<IDirect3DDevice9> pDevice;
+		CFocusThread*             pFocusThread = nullptr;
+		UINT                      adapter = UINT_MAX;
+		HWND                      hWnd = nullptr;
+		HMODULE                   hD3D9 = nullptr; // keeps d3d9.dll loaded while the device waits
+	};
+	CCritSec       g_KeptNV3DLock;
+	KeptNV3DDevice g_KeptNV3D;
+	bool           g_bKeepNV3DDevice = false;
+
+	void QuitFocusThread(CFocusThread* pFocusThread)
+	{
+		if (pFocusThread) {
+			pFocusThread->PostThreadMessageW(WM_QUIT, 0, 0);
+			if (WaitForSingleObject(pFocusThread->m_hThread, 10000) == WAIT_TIMEOUT) {
+				ASSERT(FALSE);
+				TerminateThread(pFocusThread->m_hThread, 0xDEAD);
+			}
+		}
+	}
+}
+
+void NV3DKeepDeviceOnRelease(bool bKeep)
+{
+	CAutoLock lock(&g_KeptNV3DLock);
+	g_bKeepNV3DDevice = bKeep;
+}
+
+void NV3DReleaseKeptDevice()
+{
+	KeptNV3DDevice kept;
+	{
+		CAutoLock lock(&g_KeptNV3DLock);
+		kept = std::move(g_KeptNV3D);
+		g_KeptNV3D = KeptNV3DDevice();
+	}
+	if (kept.pDevice) {
+		DLog(L"NV3DReleaseKeptDevice() : the kept 3D device was not taken over, releasing it");
+		kept.pDevice.Release();
+		kept.pD3D.Release();
+		QuitFocusThread(kept.pFocusThread);
+	}
+	if (kept.hD3D9) {
+		FreeLibrary(kept.hD3D9);
+	}
+}
+
+
 // CDX9AllocatorPresenter
 
 CDX9AllocatorPresenter::CDX9AllocatorPresenter(HWND hWnd, bool bFullscreen, HRESULT& hr, CString &_Error)
@@ -88,21 +140,12 @@ HRESULT CDX9AllocatorPresenter::CreateD3D9Interfaces(bool bPlain, CComPtr<IDirec
 	CComPtr<IDirect3D9Ex> pNewD3DEx;
 
 	if (bPlain) {
-		// One plain IDirect3D9 for the whole process, and d3d9.dll is never unloaded: the 3D Vision driver switched
-		// stereo on only for the first renderer of a run, so a disc whose menus open a new graph for every section
-		// stayed 2D (the raw side-by-side NV3D surface was shown) from the second section on.
-		static IDirect3D9* s_pPlainD3D9 = nullptr; // deliberately never released
-		if (!s_pPlainD3D9 && m_pfDirect3DCreate9) {
-			LoadLibraryW(L"d3d9.dll"); // pin the DLL
-			s_pPlainD3D9 = m_pfDirect3DCreate9(D3D_SDK_VERSION);
-			if (!s_pPlainD3D9) {
-				s_pPlainD3D9 = m_pfDirect3DCreate9(D3D9b_SDK_VERSION);
+		if (m_pfDirect3DCreate9) {
+			pNewD3D.Attach(m_pfDirect3DCreate9(D3D_SDK_VERSION));
+			if (!pNewD3D) {
+				pNewD3D.Attach(m_pfDirect3DCreate9(D3D9b_SDK_VERSION));
 			}
-			DLog(L"CDX9AllocatorPresenter::CreateD3D9Interfaces() : process-wide plain D3D9 %s", s_pPlainD3D9 ? L"created" : L"failed");
-		} else if (s_pPlainD3D9) {
-			DLog(L"CDX9AllocatorPresenter::CreateD3D9Interfaces() : reusing the process-wide plain D3D9");
 		}
-		pNewD3D = s_pPlainD3D9;
 	} else if (m_pfDirect3DCreate9Ex) {
 		m_pfDirect3DCreate9Ex(D3D_SDK_VERSION, &pNewD3DEx);
 		if (!pNewD3DEx) {
@@ -136,6 +179,50 @@ CDX9AllocatorPresenter::~CDX9AllocatorPresenter()
 	m_pAlphaBitmapTexture.Release();
 	m_pOverlayTexture.Release();
 	CleanupRenderingEngine();
+
+	{
+		CAutoLock lock(&g_KeptNV3DLock);
+		if (g_bKeepNV3DDevice && IsPlainD3D9Mode() && m_pDevice9 && !m_pD3D9Ex && m_FocusThread) {
+			g_bKeepNV3DDevice = false;
+			// unbind everything, so the resources of this renderer are really freed with it
+			CComPtr<IDirect3DSurface9> pBackBuffer;
+			if (SUCCEEDED(m_pDevice9->GetBackBuffer(0, 0, D3DBACKBUFFER_TYPE_MONO, &pBackBuffer))) {
+				m_pDevice9->SetRenderTarget(0, pBackBuffer);
+			}
+			for (DWORD i = 1; i < 4; i++) {
+				m_pDevice9->SetRenderTarget(i, nullptr);
+			}
+			for (DWORD i = 0; i < 8; i++) {
+				m_pDevice9->SetTexture(i, nullptr);
+			}
+			m_pDevice9->SetPixelShader(nullptr);
+			m_pDevice9->SetVertexShader(nullptr);
+			m_pDevice9->SetStreamSource(0, nullptr, 0, 0);
+			m_pDevice9->SetIndices(nullptr);
+			m_pDevice9->SetDepthStencilSurface(nullptr);
+
+			if (g_KeptNV3D.pDevice) { // should not happen: one is enough
+				g_KeptNV3D.pDevice.Release();
+				g_KeptNV3D.pD3D.Release();
+				QuitFocusThread(g_KeptNV3D.pFocusThread);
+				if (g_KeptNV3D.hD3D9) {
+					FreeLibrary(g_KeptNV3D.hD3D9);
+				}
+				g_KeptNV3D = KeptNV3DDevice();
+			}
+			g_KeptNV3D.pD3D         = m_pD3D9;
+			g_KeptNV3D.pDevice      = m_pDevice9;
+			g_KeptNV3D.pFocusThread = m_FocusThread;
+			g_KeptNV3D.adapter      = m_CurrentAdapter;
+			g_KeptNV3D.hWnd         = m_hWnd;
+			g_KeptNV3D.hD3D9        = LoadLibraryW(L"d3d9.dll");
+			m_FocusThread = nullptr; // it belongs to the kept device now
+
+			m_pDevice9.p->AddRef();
+			const ULONG refs = m_pDevice9.p->Release();
+			DLog(L"CDX9AllocatorPresenter::~CDX9AllocatorPresenter() : 3D device kept for the next renderer (refcount %u)", refs);
+		}
+	}
 
 	m_pDevice9Refresh.Release();
 	m_pDevice9.Release();
@@ -566,6 +653,30 @@ HRESULT CDX9AllocatorPresenter::CreateDevice(CString &_Error)
 	// STEREO3D_TopBottom_to_NV3D needs a plain Direct3DCreate9 + IDirect3D9::CreateDevice device (m_pD3D9Ex/m_pDevice9Ex stay null).
 	// Switching between the plain and the 9Ex mode needs a new D3D9 object and a new device (not a Reset).
 	const bool bPlainD3D9 = IsPlainD3D9Mode();
+
+	// disc menus: take over the device of the renderer of the previous section (see NV3DKeepDeviceOnRelease)
+	bool bKeptDevice = false;
+	if (bPlainD3D9 && !m_pDevice9) {
+		HMODULE hKeptD3D9 = nullptr;
+		{
+			CAutoLock lockKept(&g_KeptNV3DLock);
+			if (g_KeptNV3D.pDevice && g_KeptNV3D.hWnd == m_hWnd) {
+				m_pD3D9       = g_KeptNV3D.pD3D;
+				m_pD3D9Ex.Release();
+				m_pDevice9    = g_KeptNV3D.pDevice;
+				m_pDevice9Ex.Release();
+				m_FocusThread = g_KeptNV3D.pFocusThread;
+				m_CurrentAdapter = g_KeptNV3D.adapter;
+				hKeptD3D9     = g_KeptNV3D.hD3D9;
+				g_KeptNV3D    = KeptNV3DDevice();
+				bKeptDevice   = true;
+			}
+		}
+		if (hKeptD3D9) {
+			FreeLibrary(hKeptD3D9); // this renderer has its own reference (m_hD3D9)
+		}
+		DLogIf(bKeptDevice, L"    => taking over the 3D device of the previous renderer");
+	}
 	bool bD3D9ModeChanged = false;
 	if (bPlainD3D9 == !!m_pD3D9Ex) {
 		DLog(L"    => D3D9 mode changed: %s", bPlainD3D9 ? L"9Ex -> plain" : L"plain -> 9Ex");
@@ -586,8 +697,9 @@ HRESULT CDX9AllocatorPresenter::CreateDevice(CString &_Error)
 	m_AdapterCount = m_pD3D9->GetAdapterCount();
 
 	UINT currentAdapter = GetAdapter(m_pD3D9);
-	// a plain device is always re-created: Reset() would need every D3DPOOL_DEFAULT resource released first (not needed with 9Ex)
-	bool bTryToReset = (currentAdapter == m_CurrentAdapter) && !bD3D9ModeChanged && !bPlainD3D9;
+	// a plain device is always re-created: Reset() would need every D3DPOOL_DEFAULT resource released first (not needed with 9Ex).
+	// A device taken over from the previous renderer has none left (they went with that renderer).
+	bool bTryToReset = (currentAdapter == m_CurrentAdapter) && !bD3D9ModeChanged && (!bPlainD3D9 || bKeptDevice);
 
 	if (m_bNeedCreateWindow || !bTryToReset) {
 		m_bNeedCreateWindow = false;
@@ -632,6 +744,8 @@ HRESULT CDX9AllocatorPresenter::CreateDevice(CString &_Error)
 		m_pDevice9Refresh.Release();
 		m_CurrentAdapter = currentAdapter;
 
+		m_GPUUsage.Init(m_D3D9DeviceName, m_D3D9Device);
+	} else if (bKeptDevice) {
 		m_GPUUsage.Init(m_D3D9DeviceName, m_D3D9Device);
 	}
 
@@ -740,7 +854,25 @@ HRESULT CDX9AllocatorPresenter::CreateDevice(CString &_Error)
 		d3ddmEx.Format = m_d3dpp.BackBufferFormat;
 
 		bTryToReset = bTryToReset && m_pDevice9;
-		if (bTryToReset) {
+		if (bTryToReset && bKeptDevice) {
+			// same window, same display mode: keep the device exactly as it is, so neither the display nor the stereo
+			// driver notice the change of section. Otherwise a Reset (still no new device).
+			D3DPRESENT_PARAMETERS pp = {};
+			CComPtr<IDirect3DSwapChain9> pSwapChain;
+			const bool bSame = SUCCEEDED(m_pDevice9->GetSwapChain(0, &pSwapChain)) && SUCCEEDED(pSwapChain->GetPresentParameters(&pp))
+				&& !pp.Windowed && pp.hDeviceWindow == m_d3dpp.hDeviceWindow
+				&& pp.BackBufferWidth == m_d3dpp.BackBufferWidth && pp.BackBufferHeight == m_d3dpp.BackBufferHeight
+				&& pp.BackBufferFormat == m_d3dpp.BackBufferFormat && pp.BackBufferCount == m_d3dpp.BackBufferCount
+				&& pp.FullScreen_RefreshRateInHz == m_d3dpp.FullScreen_RefreshRateInHz
+				&& m_pDevice9->TestCooperativeLevel() == D3D_OK;
+			if (bSame) {
+				hr = S_OK;
+				DLog(L"    => kept 3D device: same parameters, no reset");
+			} else {
+				bTryToReset = SUCCEEDED(hr = ResetDeviceCompat(m_pDevice9, nullptr, &m_d3dpp, &d3ddmEx));
+				DLog(L"    => kept 3D device: Reset : %s", S_OK == hr ? L"S_OK" : GetWindowsErrorMessage(hr, m_hD3D9).GetString());
+			}
+		} else if (bTryToReset) {
 			bTryToReset = SUCCEEDED(hr = ResetDeviceCompat(m_pDevice9, m_pDevice9Ex, &m_d3dpp, &d3ddmEx));
 			DLog(L"    => ResetEx(fullscreen) : %s", S_OK == hr ? L"S_OK" : GetWindowsErrorMessage(hr, m_hD3D9).GetString());
 		}
@@ -1526,6 +1658,22 @@ STDMETHODIMP_(bool) CDX9AllocatorPresenter::Paint(bool fAll)
 			AlphaBlt(rSrcPri, rcDst, m_pAlphaBitmapTexture);
 		}
 	};
+
+	{
+		// diagnostics: one line whenever the NV3D state of the presenters changes
+		static int s_lastNV3DState = -1;
+		static const void* s_lastPresenter = nullptr; // also log the first frame of every renderer
+		const int state = (bNV3D ? 1 : 0) | (bNV3DStereo ? 2 : 0) | (m_pD3D9Ex ? 4 : 0) | (IsNV3DStacked() ? 8 : 0);
+		if (state != s_lastNV3DState || s_lastPresenter != this) {
+			s_lastNV3DState = state;
+			s_lastPresenter = this;
+			D3DSURFACE_DESC bbd = {};
+			pBackBuffer->GetDesc(&bbd);
+			DLog(L"CDX9AllocatorPresenter::Paint() NV3D=%d stereo=%d 9Ex=%d stacked=%d transform=%d fullscreen=%d video %dx%d backbuffer %ux%u",
+				 bNV3D, bNV3DStereo, !!m_pD3D9Ex, IsNV3DStacked(), m_Stereo3DSets.iTransform, m_bIsFullscreen,
+				 m_nativeVideoSize.cx, m_nativeVideoSize.cy, bbd.Width, bbd.Height);
+		}
+	}
 
 	if (bNV3DStereo) {
 		const int xSubOffset = GetStereoSubtitlesOffset(m_rtNow);

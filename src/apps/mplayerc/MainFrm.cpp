@@ -3144,6 +3144,7 @@ bool CMainFrame::GraphEventComplete()
 	if (m_pBDNav) {
 		// disc navigation decides what comes next (the last frame stays on screen meanwhile)
 		m_pBDNav->PlayerReachedEnd();
+		RepaintVideo(true);
 		return false;
 	}
 
@@ -4781,7 +4782,8 @@ void CMainFrame::OnFilePostOpenMedia(std::unique_ptr<OpenMediaData>& pOMD)
 		ShowFramePackedRendererWarning();
 
 		bool bD3DFullscreen = false;
-		if (IsFramePackedNV() && m_pD3DFS && IsD3DFullScreenMode() && SUCCEEDED(m_pD3DFS->GetD3DFullscreen(&bD3DFullscreen)) && bD3DFullscreen) {
+		// (not for a disc section that took over the 3D device of the previous one: same mode, nothing to do)
+		if (!m_bNV3DKeepFS && IsFramePackedNV() && m_pD3DFS && IsD3DFullScreenMode() && SUCCEEDED(m_pD3DFS->GetD3DFullscreen(&bD3DFullscreen)) && bD3DFullscreen) {
 			// opened while already in D3D fullscreen (launch in fullscreen / playlist advance):
 			// the display mode follows this file's fps, the device must be reset to pick it up
 			CString strOSD;
@@ -4894,17 +4896,10 @@ void CMainFrame::OnFilePostOpenMedia(std::unique_ptr<OpenMediaData>& pOMD)
 
 	m_bOpening = false;
 
-	// disc menus, frame packed 3D in fullscreen: every section of the disc gets a new device, and the TV needs a
-	// moment to lock on to the 3D signal again. Hold the first frame meanwhile, so intros are not cut off.
-	if (m_pBDNav && m_bBDNavReFullscreen) {
-		m_bBDNavReFullscreen = false;
-		if (CanSwitchD3DFS() && !IsD3DFullScreenMode()) {
-			ToggleD3DFullscreen(true);
-		}
-	}
-	if (m_pBDNav && IsFramePackedNV() && IsD3DFullScreenMode()) {
-		SendMessageW(WM_COMMAND, ID_PLAY_PAUSE);
-		SetTimer(TIMER_BDNAV_RESUME, 2500, nullptr);
+	if (m_bNV3DKeepFS) {
+		// the new renderer has taken the device over by now (or made its own one)
+		m_bNV3DKeepFS = false;
+		NV3DReleaseKeptDevice();
 	}
 }
 
@@ -5004,14 +4999,17 @@ void CMainFrame::OnFilePostCloseMedia()
 
 	SetThreadExecutionState(ES_CONTINUOUS);
 
-	if (IsD3DFullScreenMode()) {
-		DestroyD3DWindow();
-		m_bStartInD3DFullscreen = true;
-	}
+	if (!m_bNV3DKeepFS) {
+		NV3DReleaseKeptDevice(); // before its window goes
+		if (IsD3DFullScreenMode()) {
+			DestroyD3DWindow();
+			m_bStartInD3DFullscreen = true;
+		}
 
-	if (!m_bNextIsOpened) {
-		// frame packed 3D: give the desktop mode back when the file is closed (not on a playlist advance)
-		RestoreFramePackedDispMode();
+		if (!m_bNextIsOpened) {
+			// frame packed 3D: give the desktop mode back when the file is closed (not on a playlist advance)
+			RestoreFramePackedDispMode();
+		}
 	}
 
 	m_bAudioOnly = true;
@@ -11484,6 +11482,7 @@ void CMainFrame::ToggleFullscreen(bool fToNearest, bool fSwitchScreenResWhenHasT
 
 void CMainFrame::ToggleD3DFullscreen(bool fSwitchScreenResWhenHasTo)
 {
+	DLog(L"CMainFrame::ToggleD3DFullscreen()");
 	if (m_pD3DFS) {
 		CAppSettings& s = AfxGetAppSettings();
 
@@ -11505,10 +11504,8 @@ void CMainFrame::ToggleD3DFullscreen(bool fSwitchScreenResWhenHasTo)
 			}
 
 			if (m_bFPDispModeChanged) {
-				// frame packed 3D: back to the desktop mode we replaced (not when a disc menu switches playlists)
-				if (!m_bKeepFPDispMode) {
-					RestoreFramePackedDispMode();
-				}
+				// frame packed 3D: back to the desktop mode we replaced
+				RestoreFramePackedDispMode();
 			} else if (s.fullScreenModes.bEnabled == 1 && s.fullScreenModes.bApplyDefault) {
 				CString strFullScreenMonitor = s.strFullScreenMonitor;
 				CString strFullScreenMonitorID = s.strFullScreenMonitorID;
@@ -11716,8 +11713,10 @@ bool CMainFrame::ApplyFramePackedDispMode(CString& strOSD, bool* pbChanged/* = n
 		const REFTIME avg = GetAvgTimePerFrame();
 		dFPS = avg > 0.0 ? 1.0 / avg : 0.0;
 	}
-	if (dFPS <= 0.9 || dFPS > 1000.0) {
-		dFPS = 24000.0 / 1001.0; // unknown: assume 3D Blu-ray 23.976
+	if (dFPS <= 0.9 || dFPS > 1000.0 || m_pBDNav) {
+		// unknown, or a disc with menus (its intros and menus run at other rates, the movie at 23.976): one mode for
+		// the whole disc, the one of 3D Blu-ray video
+		dFPS = 24000.0 / 1001.0;
 	}
 	// 23.976 is reported as 23 Hz by D3D9/GDI, 24.000 as 24 Hz. Only real 24.000 fps uses 24 Hz: anything else
 	// (25, 29.97, 59.94 menus and trailers) stays at 23.976 like 3D Blu-ray video, so the TV does not resync
@@ -18252,8 +18251,18 @@ void CMainFrame::OpenMedia(std::unique_ptr<OpenMediaData> pOMD)
 	bool bDirectShow = pFileData && pFileData->fi.Valid() && s.GetFileEngine(pFileData->fi) == DirectShow;
 	bool bUseThread  = m_pGraphThread && s.fEnableWorkerThreadForOpening && (bDirectShow || !pFileData) && !pDeviceData;
 
+	// frame packed 3D does not depend on the video: tell the renderer before it creates its device (see FGFilter.cpp),
+	// so a start in fullscreen gets the plain 3D device at once instead of a 9Ex device that is replaced right after
+	if (s.iStereo3DMode == STEREO3D_FRAMEPACKED_NV) {
+		s.m_VRSettings.Stereo3DSets.iTransform = STEREO3D_TopBottom_to_NV3D;
+	}
+
 	// create d3dfs window if launching in fullscreen and d3dfs is enabled
-	if (s.ExclusiveFSAllowed() && (m_bStartInD3DFullscreen || s.fLaunchfullscreen)) {
+	if (m_bNV3DKeepFS && IsD3DFullScreenMode()) {
+		// disc menus in frame packed 3D: the next section of the disc uses the same fullscreen window and device
+		m_pVideoWnd = m_pFullscreenWnd;
+		m_bStartInD3DFullscreen = false;
+	} else if (s.ExclusiveFSAllowed() && (m_bStartInD3DFullscreen || s.fLaunchfullscreen)) {
 		CreateFullScreenWindow();
 		m_pVideoWnd = m_pFullscreenWnd;
 		m_bStartInD3DFullscreen = false;
@@ -21911,7 +21920,8 @@ void CMainFrame::StopBDNavigator()
 {
 	if (m_pBDNav) {
 		m_pBDNav.reset();
-		m_bBDNavReFullscreen = false;
+		m_bNV3DKeepFS = false;
+		NV3DReleaseKeptDevice();
 		if (CComQIPtr<IMPC3DOverlay> pOverlay = m_pCAP.p) {
 			pOverlay->SetOverlayARGB(nullptr, 0, 0);
 		}
@@ -21939,20 +21949,22 @@ void CMainFrame::BDNavOpenPlaylist(int nPlaylist, REFERENCE_TIME rtStart)
 	path.Format(L"%s\\PLAYLIST\\%05d.mpls", m_LastOpenBDPath.GetString(), nPlaylist);
 	DLog(L"CMainFrame::BDNavOpenPlaylist() : %s at %I64d", path.GetString(), rtStart);
 
-	// frame packed 3D in fullscreen: the 3D Vision driver only switches on reliably when fullscreen is entered
-	// with a file already open (a new file opened straight into fullscreen stays 2D). So leave fullscreen, keeping
-	// the display mode, open the playlist and enter fullscreen again (see OnFilePostOpenMedia).
-	if (IsFramePackedNV() && IsD3DFullScreenMode() && m_pD3DFS) {
-		m_bKeepFPDispMode = true;
-		ToggleD3DFullscreen(true);
-		m_bKeepFPDispMode = false;
-		m_bBDNavReFullscreen = true;
-	}
+	// frame packed 3D in fullscreen: the next section keeps this fullscreen window, the display mode and the 3D
+	// device (see NV3DKeepDeviceOnRelease). A new device for every section made the 3D Vision driver fail at random.
+	m_bNV3DKeepFS = IsFramePackedNV() && IsD3DFullScreenMode() && m_pD3DFS && m_eMediaLoadState == MLS_LOADED;
+	NV3DKeepDeviceOnRelease(m_bNV3DKeepFS);
+	DLogIf(m_bNV3DKeepFS, L"CMainFrame::BDNavOpenPlaylist() : keeping the 3D fullscreen window and device");
 
 	m_bBDNavOpening = true;
 	m_bBDNavSwitch = true;
 	const BOOL bOK = OpenFile(path, rtStart, FALSE);
 	m_bBDNavSwitch = false;
+	NV3DKeepDeviceOnRelease(false);
+
+	if (!bOK && m_bNV3DKeepFS) {
+		m_bNV3DKeepFS = false;
+		NV3DReleaseKeptDevice();
+	}
 
 	if (!bOK && m_pBDNav) {
 		m_bBDNavOpening = false;
@@ -21994,7 +22006,9 @@ void CMainFrame::ApplyBDOverlay()
 	} else {
 		pOverlay->SetOverlayARGB(nullptr, 0, 0);
 	}
-	RepaintVideo();
+	// at the end of a playlist (menus are often a still after a short clip) the graph still runs but no frames come,
+	// so a normal repaint would be skipped and the menu never drawn
+	RepaintVideo(m_bGraphEventComplete);
 }
 
 bool CMainFrame::GetBDNavMousePos(CPoint& pt)

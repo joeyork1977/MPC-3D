@@ -211,6 +211,21 @@ BOOL CFullscreenWnd::PreCreateWindow(CREATESTRUCT& cs)
 
 LRESULT CFullscreenWnd::WindowProc(UINT message, WPARAM wParam, LPARAM lParam)
 {
+#if defined(_DEBUG_LOGFILE)
+	// diagnostics: who takes the focus away from the exclusive fullscreen window
+	if (message == WM_ACTIVATE || message == WM_ACTIVATEAPP || message == WM_KILLFOCUS || message == WM_SETFOCUS
+			|| message == WM_SIZE || message == WM_SHOWWINDOW || message == WM_WINDOWPOSCHANGED) {
+		HWND hOther = (message == WM_ACTIVATE) ? (HWND)lParam : (message == WM_KILLFOCUS || message == WM_SETFOCUS) ? (HWND)wParam : nullptr;
+		HWND hFore = ::GetForegroundWindow();
+		WCHAR clsOther[64] = {}, clsFore[64] = {}, titleFore[64] = {};
+		DWORD pidOther = 0, pidFore = 0;
+		if (hOther) { ::GetClassNameW(hOther, clsOther, 64); ::GetWindowThreadProcessId(hOther, &pidOther); }
+		if (hFore) { ::GetClassNameW(hFore, clsFore, 64); ::GetWindowTextW(hFore, titleFore, 64); ::GetWindowThreadProcessId(hFore, &pidFore); }
+		DLog(L"CFullscreenWnd msg 0x%04x wParam 0x%llx lParam 0x%llx | other '%s' pid %u | foreground '%s' '%s' pid %u (own pid %u)",
+			 message, (unsigned long long)wParam, (unsigned long long)lParam, clsOther, pidOther, clsFore, titleFore, pidFore, GetCurrentProcessId());
+	}
+#endif
+
 	switch (message) {
 		case WM_COMMAND :
 			m_pMainFrame->PostMessageW(message, wParam, lParam);
