@@ -568,13 +568,13 @@ void CAppSettings::ResetSettings()
 	sizeAspectRatio.cy = 0;
 
 	// Window size
-	nStartupWindowMode = STARTUPWND_DEFAULT;
+	nStartupWindowMode = STARTUPWND_REMLAST; // MPC-3D: reopen at the last window size
 	szSpecifiedWndSize.SetSize(460, 390);
 	nPlaybackWindowMode = PLAYBACKWND_NONE;
 	nAutoScaleFactor = 100;
 	nAutoFitFactor = 50;
 	bResetWindowAfterClosingFile = false;
-	bRememberWindowPos = false;
+	bRememberWindowPos = true; // MPC-3D: and position
 	ptLastWindowPos.SetPoint(0, 0);
 	szLastWindowSize.SetSize(0, 0);
 	nLastWindowType = SIZE_RESTORED;
