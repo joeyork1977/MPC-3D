@@ -88,12 +88,21 @@ HRESULT CDX9AllocatorPresenter::CreateD3D9Interfaces(bool bPlain, CComPtr<IDirec
 	CComPtr<IDirect3D9Ex> pNewD3DEx;
 
 	if (bPlain) {
-		if (m_pfDirect3DCreate9) {
-			pNewD3D.Attach(m_pfDirect3DCreate9(D3D_SDK_VERSION));
-			if (!pNewD3D) {
-				pNewD3D.Attach(m_pfDirect3DCreate9(D3D9b_SDK_VERSION));
+		// One plain IDirect3D9 for the whole process, and d3d9.dll is never unloaded: the 3D Vision driver switched
+		// stereo on only for the first renderer of a run, so a disc whose menus open a new graph for every section
+		// stayed 2D (the raw side-by-side NV3D surface was shown) from the second section on.
+		static IDirect3D9* s_pPlainD3D9 = nullptr; // deliberately never released
+		if (!s_pPlainD3D9 && m_pfDirect3DCreate9) {
+			LoadLibraryW(L"d3d9.dll"); // pin the DLL
+			s_pPlainD3D9 = m_pfDirect3DCreate9(D3D_SDK_VERSION);
+			if (!s_pPlainD3D9) {
+				s_pPlainD3D9 = m_pfDirect3DCreate9(D3D9b_SDK_VERSION);
 			}
+			DLog(L"CDX9AllocatorPresenter::CreateD3D9Interfaces() : process-wide plain D3D9 %s", s_pPlainD3D9 ? L"created" : L"failed");
+		} else if (s_pPlainD3D9) {
+			DLog(L"CDX9AllocatorPresenter::CreateD3D9Interfaces() : reusing the process-wide plain D3D9");
 		}
+		pNewD3D = s_pPlainD3D9;
 	} else if (m_pfDirect3DCreate9Ex) {
 		m_pfDirect3DCreate9Ex(D3D_SDK_VERSION, &pNewD3DEx);
 		if (!pNewD3DEx) {

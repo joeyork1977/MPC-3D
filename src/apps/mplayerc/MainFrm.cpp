@@ -4995,6 +4995,7 @@ void CMainFrame::OnFilePostCloseMedia()
 		StopBDNavigator();
 		if (m_bNeedUnmountImage) {
 			m_DiskImage.UnmountDiskImage();
+			m_strMountedImage.Empty();
 		}
 	}
 	m_bNeedUnmountImage = TRUE;
@@ -13034,8 +13035,13 @@ CString CMainFrame::OpenFile(OpenFileData* pOFD, const CStringW& youtubeUrl)
 
 		if (!StartsWith(fn, L"pipe:")) {
 			const bool diskImage = m_DiskImage.GetDriveLetter() && m_SessionInfo.Path.GetLength();
-			// disc menus: the history entry stays the disc (.iso / index.bdmv), not the playlist the menu opened
-			if (!diskImage && !(m_pBDNav && m_SessionInfo.Path.GetLength())) {
+			// disc menus: the history entry (and the Open dialog) stays the disc (.iso / index.bdmv), never the
+			// playlist the menu opened. The session path is empty here after a playlist switch, so set it again.
+			if (m_pBDNav) {
+				if (m_SessionInfo.Path.IsEmpty()) {
+					m_SessionInfo.NewPath(m_strMountedImage.GetLength() ? m_strMountedImage : m_LastOpenBDPath + L"\\index.bdmv");
+				}
+			} else if (!diskImage) {
 				m_SessionInfo.NewPath(fn);
 			}
 
@@ -20795,6 +20801,7 @@ BOOL CMainFrame::OpenIso(const CString& pathName, REFERENCE_TIME rtStart/* = INV
 		SendMessageW(WM_COMMAND, ID_FILE_CLOSEMEDIA);
 
 		WCHAR diskletter = m_DiskImage.MountDiskImage(pathName);
+		m_strMountedImage = diskletter ? pathName : CString();
 		if (diskletter) {
 			if (::PathFileExistsW(CString(diskletter) + L":\\BDMV\\index.bdmv")) {
 				OpenBD(CString(diskletter) + L":\\BDMV\\index.bdmv", rtStart, FALSE);
