@@ -331,8 +331,8 @@ BEGIN_MESSAGE_MAP(CMainFrame, CFrameWnd)
 	ON_COMMAND_RANGE(ID_ASPECTRATIO_START, ID_ASPECTRATIO_END, OnViewAspectRatio)
 	ON_UPDATE_COMMAND_UI_RANGE(ID_ASPECTRATIO_START, ID_ASPECTRATIO_END, OnUpdateViewAspectRatio)
 	ON_COMMAND(ID_ASPECTRATIO_NEXT, OnViewAspectRatioNext)
-	ON_COMMAND_RANGE(ID_STEREO3D_AUTO, ID_STEREO3D_FRAMEPACKED_NV, OnViewStereo3DMode)
-	ON_UPDATE_COMMAND_UI_RANGE(ID_STEREO3D_AUTO, ID_STEREO3D_FRAMEPACKED_NV, OnUpdateViewStereo3DMode)
+	ON_COMMAND_RANGE(ID_STEREO3D_AUTO, ID_STEREO3D_SBS_HALF, OnViewStereo3DMode)
+	ON_UPDATE_COMMAND_UI_RANGE(ID_STEREO3D_AUTO, ID_STEREO3D_SBS_HALF, OnUpdateViewStereo3DMode)
 	ON_UPDATE_COMMAND_UI(ID_STEREO3D_SWAP_LEFTRIGHT, OnUpdateViewSwapLeftRight)
 	ON_COMMAND(ID_STEREO3D_SWAP_LEFTRIGHT, OnViewSwapLeftRight)
 	ON_COMMAND_RANGE(ID_ONTOP_NEVER, ID_ONTOP_WHILEPLAYINGVIDEO, OnViewOntop)
@@ -8228,6 +8228,8 @@ int CMainFrame::GetStereo3DMvcOutputMode(int iStereo3DMode)
 	case STEREO3D_HALFOVERUNDER:     return MVC_OUTPUT_HalfTopBottom;
 	case STEREO3D_OVERUNDER:         return MVC_OUTPUT_TopBottom;
 	case STEREO3D_FRAMEPACKED_NV:    return MVC_OUTPUT_TopBottom;
+	case STEREO3D_SBS_FULL:          return MVC_OUTPUT_TopBottom; // the renderer puts the two halves side by side
+	case STEREO3D_SBS_HALF:          return MVC_OUTPUT_TopBottom;
 	}
 	return MVC_OUTPUT_Auto;
 }
@@ -8241,6 +8243,12 @@ int CMainFrame::GetStereo3DTransform(int iStereo3DMode, BOOL bMvcActive) const
 	}
 	if (iStereo3DMode == STEREO3D_FRAMEPACKED_NV) {
 		return STEREO3D_TopBottom_to_NV3D;
+	}
+	if (iStereo3DMode == STEREO3D_SBS_FULL) {
+		return STEREO3D_TopBottom_to_SBS_Full;
+	}
+	if (iStereo3DMode == STEREO3D_SBS_HALF) {
+		return STEREO3D_TopBottom_to_SBS_Half;
 	}
 	return STEREO3D_AsIs;
 }
@@ -8257,12 +8265,12 @@ void CMainFrame::OnViewStereo3DMode(UINT nID)
 	CRenderersSettings& rs = s.m_VRSettings;
 
 	const int iNewMode = nID - ID_STEREO3D_AUTO;
-	ASSERT(iNewMode >= STEREO3D_AUTO && iNewMode <= STEREO3D_FRAMEPACKED_NV);
+	ASSERT(iNewMode >= STEREO3D_AUTO && iNewMode <= STEREO3D_SBS_HALF);
 
-	// Frame packed 3D needs the EVR (CP) renderer and the MVC 3D decoder. Turn them on and reopen the file
+	// Frame packed and side by side 3D need the EVR (CP) renderer and the MVC 3D decoder. Turn them on and reopen the file
 	// at the same position, because both are only picked when the graph is built.
-	// Leaving Frame packed: put back the renderer and MVC decoder setting it replaced (also a graph rebuild).
-	if (iNewMode != STEREO3D_FRAMEPACKED_NV && s.iStereo3DMode == STEREO3D_FRAMEPACKED_NV && s.iFramePackedPrevRenderer >= 0) {
+	// Leaving these modes: put back the renderer and MVC decoder setting they replaced (also a graph rebuild).
+	if (!CAppSettings::Stereo3DNeedsEvrMvc(iNewMode) && CAppSettings::Stereo3DNeedsEvrMvc(s.iStereo3DMode) && s.iFramePackedPrevRenderer >= 0) {
 		const bool bRendererChanges = rs.iVideoRenderer != s.iFramePackedPrevRenderer;
 		const bool bMvcChanges = s.VideoFilters[VDEC_H264_MVC] != s.bFramePackedPrevMvc;
 		rs.iVideoRenderer = s.iFramePackedPrevRenderer;
@@ -8280,7 +8288,7 @@ void CMainFrame::OnViewStereo3DMode(UINT nID)
 		}
 	}
 
-	if (iNewMode == STEREO3D_FRAMEPACKED_NV && (rs.iVideoRenderer != VIDRNDT_EVR_CP || !s.VideoFilters[VDEC_H264_MVC])) {
+	if (CAppSettings::Stereo3DNeedsEvrMvc(iNewMode) && (rs.iVideoRenderer != VIDRNDT_EVR_CP || !s.VideoFilters[VDEC_H264_MVC])) {
 		if (s.iFramePackedPrevRenderer < 0) {
 			s.iFramePackedPrevRenderer = rs.iVideoRenderer;
 			s.bFramePackedPrevMvc = s.VideoFilters[VDEC_H264_MVC];
@@ -8292,7 +8300,7 @@ void CMainFrame::OnViewStereo3DMode(UINT nID)
 		if (m_eMediaLoadState == MLS_LOADED) {
 			if (m_pD3DFS && IsD3DFullScreenMode()) {
 				ToggleD3DFullscreen(true);
-			} else if (m_bFullScreen) {
+			} else if (m_bFullScreen && iNewMode == STEREO3D_FRAMEPACKED_NV) {
 				ToggleFullscreen(true, true);
 			}
 			const REFERENCE_TIME rtPos = GetPos();
@@ -8316,6 +8324,8 @@ void CMainFrame::OnViewStereo3DMode(UINT nID)
 		}
 	}
 
+	const bool bSBSChanged = (s.iStereo3DMode == STEREO3D_SBS_FULL || s.iStereo3DMode == STEREO3D_SBS_HALF || iNewMode == STEREO3D_SBS_FULL || iNewMode == STEREO3D_SBS_HALF)
+							 && s.iStereo3DMode != iNewMode;
 	s.iStereo3DMode = iNewMode;
 
 	BOOL bMvcActive = FALSE;
@@ -8339,13 +8349,14 @@ void CMainFrame::OnViewStereo3DMode(UINT nID)
 		} else {
 			ToggleFullscreen(true, true);
 		}
-	} else if (bWasFramePacked != bWillBeFramePacked && m_eMediaLoadState == MLS_LOADED) {
+	} else if ((bWasFramePacked != bWillBeFramePacked || bSBSChanged) && m_eMediaLoadState == MLS_LOADED) {
 		// the layout (per-eye size) depends on the mode
 		MoveVideoWindow();
 	}
 
 	ShowFramePackedRendererWarning();
 
+	m_wndView.Invalidate(); // the idle logo is laid out per eye
 	RepaintVideo();
 }
 
@@ -8374,6 +8385,7 @@ void CMainFrame::OnViewSwapLeftRight()
 	if (m_pCAP) {
 		m_pCAP->SetStereo3DSettings(&s.m_VRSettings.Stereo3DSets);
 	}
+	m_wndView.Invalidate(); // the idle logo's depth follows the eye order
 }
 
 void CMainFrame::OnViewOntop(UINT nID)
@@ -18258,6 +18270,9 @@ void CMainFrame::OpenMedia(std::unique_ptr<OpenMediaData> pOMD)
 	// so a start in fullscreen gets the plain 3D device at once instead of a 9Ex device that is replaced right after
 	if (s.iStereo3DMode == STEREO3D_FRAMEPACKED_NV) {
 		s.m_VRSettings.Stereo3DSets.iTransform = STEREO3D_TopBottom_to_NV3D;
+	} else if (s.iStereo3DMode == STEREO3D_SBS_FULL || s.iStereo3DMode == STEREO3D_SBS_HALF) {
+		// same for side by side: the video size reported to the window layout depends on it
+		s.m_VRSettings.Stereo3DSets.iTransform = GetStereo3DTransform(s.iStereo3DMode, FALSE);
 	}
 
 	// create d3dfs window if launching in fullscreen and d3dfs is enabled
@@ -22101,7 +22116,20 @@ bool CMainFrame::GetBDNavMousePos(CPoint& pt)
 	if (m_rcBDVideo.IsRectEmpty() || !m_rcBDVideo.PtInRect(c)) {
 		return false;
 	}
-	pt.x = MulDiv(c.x - m_rcBDVideo.left, m_szBDOverlay.cx, m_rcBDVideo.Width());
+	int x = c.x - m_rcBDVideo.left;
+	int w = m_rcBDVideo.Width();
+	const int iMode = AfxGetAppSettings().iStereo3DMode;
+	if (iMode == STEREO3D_SBS_FULL || iMode == STEREO3D_SBS_HALF) {
+		// side by side: the menu is drawn in both halves, a click in either half maps to the menu coordinates of that half
+		w /= 2;
+		if (w <= 0) {
+			return false;
+		}
+		if (x >= w) {
+			x -= w;
+		}
+	}
+	pt.x = MulDiv(x, m_szBDOverlay.cx, w);
 	pt.y = MulDiv(c.y - m_rcBDVideo.top, m_szBDOverlay.cy, m_rcBDVideo.Height());
 	return true;
 }

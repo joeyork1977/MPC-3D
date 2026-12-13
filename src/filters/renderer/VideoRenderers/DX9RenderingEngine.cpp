@@ -1482,7 +1482,7 @@ HRESULT CDX9RenderingEngine::Resize(IDirect3DTexture9* pTexture, const CRect& sr
 
 		// check intermediate texture
 		UINT texWidth = std::min<UINT>(w2, m_Caps.MaxTextureWidth);
-		UINT texHeight = std::min<UINT>(IsNV3DStacked() ? m_nativeVideoSize.cy / 2 : m_nativeVideoSize.cy, m_Caps.MaxTextureHeight); // NV3D: one eye (top or bottom half) is resized
+		UINT texHeight = std::min<UINT>((IsNV3DStacked() || IsSBSStacked()) ? m_nativeVideoSize.cy / 2 : m_nativeVideoSize.cy, m_Caps.MaxTextureHeight); // NV3D/SBS: one eye (top or bottom half) is resized
 		D3DSURFACE_DESC desc;
 
 		if (m_pResizeTexture && m_pResizeTexture->GetLevelDesc(0, &desc) == D3D_OK) {
@@ -2326,6 +2326,16 @@ STDMETHODIMP_(SIZE) CDX9RenderingEngine::GetVideoSize()
 		size.cy /= 2;
 	}
 
+	if (IsSBSMode()) {
+		// one eye is W x H (the frame is W x 2H, or a 2D frame W x H); full SBS shows two of them side by side
+		if (IsSBSStacked()) {
+			size.cy /= 2;
+		}
+		if (m_Stereo3DSets.iTransform == STEREO3D_TopBottom_to_SBS_Full) {
+			size.cx *= 2;
+		}
+	}
+
 	if (m_iRotation == 90 || m_iRotation == 270) {
 		std::swap(size.cx, size.cy);
 	}
@@ -2340,6 +2350,16 @@ STDMETHODIMP_(SIZE) CDX9RenderingEngine::GetVideoSizeAR()
 	if (IsNV3DStacked()) {
 		// size.cx is already the display width of one eye (the frame is stacked vertically), the height is of both eyes
 		size.cy /= 2;
+	}
+
+	if (IsSBSMode()) {
+		// same as NV3D: for a stacked frame size.cx is the display width of one eye, only the height has to be halved
+		if (IsSBSStacked()) {
+			size.cy /= 2;
+		}
+		if (m_Stereo3DSets.iTransform == STEREO3D_TopBottom_to_SBS_Full) {
+			size.cx *= 2;
+		}
 	}
 
 	if (m_iRotation == 90 || m_iRotation == 270) {

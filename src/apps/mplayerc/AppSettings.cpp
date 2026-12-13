@@ -1411,7 +1411,7 @@ void CAppSettings::LoadSettings(bool bForce/* = false*/)
 
 	profile.ReadBool(IDS_R_SETTINGS, IDS_RS_SUBSAVEEXTERNALSTYLEFILE, bSubSaveExternalStyleFile);
 
-	profile.ReadInt(IDS_R_SETTINGS, IDS_RS_STEREO3D_MODE, iStereo3DMode, STEREO3D_AUTO, STEREO3D_FRAMEPACKED_NV);
+	profile.ReadInt(IDS_R_SETTINGS, IDS_RS_STEREO3D_MODE, iStereo3DMode, STEREO3D_AUTO, STEREO3D_SBS_HALF);
 	profile.ReadBool(IDS_R_SETTINGS, IDS_RS_STEREO3D_SWAPLEFTRIGHT, bStereo3DSwapLR);
 	profile.ReadInt(IDS_R_SETTINGS, IDS_RS_FRAMEPACKED_PREV_RENDERER, iFramePackedPrevRenderer);
 	profile.ReadBool(IDS_R_SETTINGS, IDS_RS_FRAMEPACKED_PREV_MVC, bFramePackedPrevMvc);
@@ -1580,8 +1580,8 @@ void CAppSettings::LoadSettings(bool bForce/* = false*/)
 		}
 	}
 
-	// Frame packed 3D works only with the EVR (CP) renderer and the MVC 3D decoder
-	if (iStereo3DMode == STEREO3D_FRAMEPACKED_NV) {
+	// Frame packed and side by side 3D work only with the EVR (CP) renderer and the MVC 3D decoder
+	if (Stereo3DNeedsEvrMvc(iStereo3DMode)) {
 		if (iFramePackedPrevRenderer < 0 && (m_VRSettings.iVideoRenderer != VIDRNDT_EVR_CP || !VideoFilters[VDEC_H264_MVC])) {
 			iFramePackedPrevRenderer = m_VRSettings.iVideoRenderer;
 			bFramePackedPrevMvc = VideoFilters[VDEC_H264_MVC];

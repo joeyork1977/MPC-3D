@@ -138,10 +138,15 @@ namespace DSObjects
 		HRESULT Stereo3DTransform(IDirect3DSurface9* pRenderTarget, const CRect& destRect);
 
 		// STEREO3D_TopBottom_to_NV3D: the native frame is W x 2H, left eye = top half, right eye = bottom half.
+		// a stacked frame (W x 2H) is taller than it is wide (about); a 2D frame is not
+		bool IsStackedFrame() const { return m_nativeVideoSize.cy * 10 >= m_nativeVideoSize.cx * 9; }
 		bool IsNV3DMode() const { return m_Stereo3DSets.iTransform == STEREO3D_TopBottom_to_NV3D; }
 		// NV3D with a stacked 3D frame (MVC decoded to top-bottom, W x 2H). A 2D frame (e.g. a Blu-ray intro or menu)
 		// is not stacked: it is shown to both eyes as it is.
-		bool IsNV3DStacked() const { return IsNV3DMode() && m_nativeVideoSize.cy * 10 >= m_nativeVideoSize.cx * 9; }
+		bool IsNV3DStacked() const { return IsNV3DMode() && IsStackedFrame(); }
+		// STEREO3D_TopBottom_to_SBS_Full/Half: both eyes side by side, from a stacked frame (same rule as NV3D) or a 2D frame
+		bool IsSBSMode() const { return m_Stereo3DSets.iTransform == STEREO3D_TopBottom_to_SBS_Full || m_Stereo3DSets.iTransform == STEREO3D_TopBottom_to_SBS_Half; }
+		bool IsSBSStacked() const { return IsSBSMode() && IsStackedFrame(); }
 		// copies the finished eye image (the whole pBackBuffer) into the left (eye 0) or right (eye 1) half of m_pNV3DSurface
 		HRESULT NV3DCopyEye(IDirect3DSurface9* pBackBuffer, int eye);
 		// writes the NV3D signature into the last row of m_pNV3DSurface and StretchRect's it to pBackBuffer

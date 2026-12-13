@@ -273,15 +273,62 @@ BOOL CChildView::OnEraseBkgnd(CDC* pDC)
 		UINT width, height;
 		hr = pBitmapSource->GetSize(&width, &height);
 
-		if (SUCCEEDED(hr)) {
-			int h = std::min((int)height, r.Height());
-			int w = std::min(r.Width(), MulDiv(h, width, height));
-			h = MulDiv(w, height, width);
-			int x = std::lround(((double)r.Width() - w) / 2.0);
-			int y = std::lround(((double)r.Height() - h) / 2.0);
-			m_logoRect = CRect(CPoint(x, y), CSize(w, h));
+		if (SUCCEEDED(hr) && width && height) {
+			// Stereo 3D modes where the TV splits the picture itself: draw the logo once per eye
+			const CAppSettings& s = AfxGetAppSettings();
+			const int mode = s.iStereo3DMode;
+			const bool bOverUnder = (mode == STEREO3D_OVERUNDER || mode == STEREO3D_HALFOVERUNDER);
+			const bool bSbs = (mode == STEREO3D_SBS_FULL || mode == STEREO3D_SBS_HALF);
+			// the TV in its own SBS / top-bottom mode stretches each half to the full screen, so the logo is squeezed
+			// in every one of these modes (not only the half ones): then it looks right with the TV's 3D on
+			const int squeezeX = bSbs ? 2 : 1;
+			const int squeezeY = bOverUnder ? 2 : 1;
 
-			if (!m_logoRect.IsRectEmpty()) {
+			CRect eyes[2];
+			int nEyes = 1;
+			eyes[0] = eyes[1] = r;
+			if (bOverUnder) {
+				nEyes = 2;
+				eyes[0].bottom = r.top + r.Height() / 2;
+				eyes[1].top = eyes[0].bottom;
+			} else if (bSbs) {
+				nEyes = 2;
+				eyes[0].right = r.left + r.Width() / 2;
+				eyes[1].left = eyes[0].right;
+			}
+
+			m_logoRect.SetRectEmpty();
+
+			for (int i = 0; i < nEyes; i++) {
+				const CRect& ea = eyes[i];
+
+				// fit the logo into the eye's own (unsqueezed) area, then squeeze
+				const int eyeW = ea.Width() * squeezeX;
+				const int eyeH = ea.Height() * squeezeY;
+				int h = std::min((int)height, eyeH);
+				int fitW = std::min(eyeW, MulDiv(h, width, height));
+				h = MulDiv(fitW, height, width);
+				const int w = fitW / squeezeX;
+				h /= squeezeY;
+
+				if (w <= 0 || h <= 0) {
+					continue;
+				}
+
+				int x = ea.left + std::lround(((double)ea.Width() - w) / 2.0);
+				const int y = ea.top + std::lround(((double)ea.Height() - h) / 2.0);
+
+				if (nEyes == 2) {
+					// ~1% of the eye width floats the logo in front of the screen: first eye (left/top) right, second left
+					int D = std::lround(eyeW * 0.01) / squeezeX;
+					if (i == 0 ? s.bStereo3DSwapLR : !s.bStereo3DSwapLR) {
+						D = -D;
+					}
+					x = std::clamp(x + D, (int)ea.left, std::max((int)ea.left, (int)ea.right - w));
+				}
+
+				const CRect rc(CPoint(x, y), CSize(w, h));
+
 				if (m_pBitmapResized) {
 					UINT rwidth, rheight;
 					hr = m_pBitmapResized->GetSize(&rwidth, &rheight);
@@ -300,10 +347,9 @@ BOOL CChildView::OnEraseBkgnd(CDC* pDC)
 					BITMAPINFO bminfo;
 					hr = WicCreateDibSecton(hBitmap, &data, bminfo, m_pBitmapResized);
 					::SetDIBitsToDevice(*pDC, x, y, w, h, 0, 0, 0, h, data, &bminfo, DIB_RGB_COLORS);
-					pDC->ExcludeClipRect(m_logoRect);
+					pDC->ExcludeClipRect(rc);
 					DeleteObject(hBitmap);
-				} else {
-					m_logoRect.SetRectEmpty();
+					m_logoRect.UnionRect(m_logoRect, rc);
 				}
 			}
 		}

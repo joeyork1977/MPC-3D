@@ -140,6 +140,8 @@ enum : int {
 	STEREO3D_HALFOVERUNDER,
 	STEREO3D_OVERUNDER,
 	STEREO3D_FRAMEPACKED_NV,
+	STEREO3D_SBS_FULL,  // appended: ini values of the older modes stay valid
+	STEREO3D_SBS_HALF,
 };
 
 // Enumeration for MCE remote control (careful : add 0x010000 for all keys!)
@@ -620,6 +622,8 @@ public:
 	CString			strAudioRendererDisplayName2;
 
 	int				iStereo3DMode;
+	// the modes drawn by our EVR (CP) renderer from the MVC decoder's top/bottom output
+	static bool Stereo3DNeedsEvrMvc(int mode) { return mode == STEREO3D_FRAMEPACKED_NV || mode == STEREO3D_SBS_FULL || mode == STEREO3D_SBS_HALF; }
 	// renderer and MVC decoder setting from before Frame packed switched them (-1: nothing to restore)
 	int				iFramePackedPrevRenderer;
 	bool			bFramePackedPrevMvc;

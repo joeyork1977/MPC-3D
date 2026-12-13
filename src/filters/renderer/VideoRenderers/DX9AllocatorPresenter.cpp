@@ -1598,7 +1598,9 @@ STDMETHODIMP_(bool) CDX9AllocatorPresenter::Paint(bool fAll)
 	// the NV3D surface. Windowed: NVIDIA can't do stereo, only the left eye is shown as normal 2D.
 	const bool bNV3D = (IsNV3DMode() && !m_bPreviewMode && m_nativeVideoSize.cy >= 2);
 	const bool bNV3DStereo = bNV3D && m_bIsFullscreen;
-	const bool bStereo3DTransform = (m_Stereo3DSets.iTransform != STEREO3D_AsIs && !m_bPreviewMode && !bNV3D);
+	// STEREO3D_TopBottom_to_SBS_Full/Half: both eyes are rendered into the left/right half of the video rect (any device, windowed or fullscreen)
+	const bool bSBS = (IsSBSMode() && !m_bPreviewMode);
+	const bool bStereo3DTransform = (m_Stereo3DSets.iTransform != STEREO3D_AsIs && !m_bPreviewMode && !bNV3D && !bSBS);
 
 	m_pDevice9->BeginScene();
 
@@ -1615,6 +1617,11 @@ STDMETHODIMP_(bool) CDX9AllocatorPresenter::Paint(bool fAll)
 	CRect rSrcPri(CPoint(0, 0), m_windowRect.Size());
 	CRect rDstPri(m_windowRect);
 
+	if (bSBS && IsSBSStacked()) {
+		// per eye: W x H, the left eye is the top half of the native frame (the stacked test is shared with NV3D)
+		rSrcVid.bottom = m_nativeVideoSize.cy / 2;
+	}
+
 	if (bNV3D && IsNV3DStacked()) {
 		// per eye: W x H (the left eye is the top half of the native frame). m_videoRect/m_windowRect are per eye as well
 		// (the player uses GetVideoSize/GetVideoSizeAR, which report one eye), so the same rects are used for both eyes.
@@ -1622,19 +1629,20 @@ STDMETHODIMP_(bool) CDX9AllocatorPresenter::Paint(bool fAll)
 	}
 
 	// subtitles, OSD bitmap and statistics. The render target must be set (the back buffer) and the rects are in its pixels.
-	auto DrawOverlays = [&](const int xSubtitlesOffset) {
+	// rcWnd/rcVid: the window and video rect the overlays are mapped to (SBS: the half of the window / video rect of one eye)
+	auto DrawOverlays = [&](const int xSubtitlesOffset, const CRect& rcWnd, const CRect& rcVid) {
 		// paint subtitles on the backbuffer
 		if (m_bEnableSubPic) {
-			AlphaBltSubPic(rSrcPri, rDstVid, xSubtitlesOffset);
+			AlphaBltSubPic(rcWnd, rcVid, xSubtitlesOffset);
 		}
 
 		// Blu-ray menu graphics, over the video frame (same place in both eyes)
-		DrawMenuOverlay(rDstVid);
+		DrawMenuOverlay(rcVid);
 
 		if (m_bAlphaBitmapEnable && m_pAlphaBitmapTexture) {
 			const int xOffsetInPixels = 4;
 
-			CRect rcDst(rSrcPri);
+			CRect rcDst(rcWnd);
 			if (m_Stereo3DSets.iMode == SUBPIC_STEREO_SIDEBYSIDE) {
 				CRect rcTemp(rcDst);
 				rcTemp.right -= rcTemp.Width() / 2;
@@ -1663,14 +1671,14 @@ STDMETHODIMP_(bool) CDX9AllocatorPresenter::Paint(bool fAll)
 		// diagnostics: one line whenever the NV3D state of the presenters changes
 		static int s_lastNV3DState = -1;
 		static const void* s_lastPresenter = nullptr; // also log the first frame of every renderer
-		const int state = (bNV3D ? 1 : 0) | (bNV3DStereo ? 2 : 0) | (m_pD3D9Ex ? 4 : 0) | (IsNV3DStacked() ? 8 : 0);
+		const int state = (bNV3D ? 1 : 0) | (bNV3DStereo ? 2 : 0) | (m_pD3D9Ex ? 4 : 0) | (IsNV3DStacked() ? 8 : 0) | (bSBS ? 16 : 0) | (IsSBSStacked() ? 32 : 0);
 		if (state != s_lastNV3DState || s_lastPresenter != this) {
 			s_lastNV3DState = state;
 			s_lastPresenter = this;
 			D3DSURFACE_DESC bbd = {};
 			pBackBuffer->GetDesc(&bbd);
-			DLog(L"CDX9AllocatorPresenter::Paint() NV3D=%d stereo=%d 9Ex=%d stacked=%d transform=%d fullscreen=%d video %dx%d backbuffer %ux%u",
-				 bNV3D, bNV3DStereo, !!m_pD3D9Ex, IsNV3DStacked(), m_Stereo3DSets.iTransform, m_bIsFullscreen,
+			DLog(L"CDX9AllocatorPresenter::Paint() NV3D=%d stereo=%d SBS=%d 9Ex=%d stacked=%d transform=%d fullscreen=%d video %dx%d backbuffer %ux%u",
+				 bNV3D, bNV3DStereo, bSBS, !!m_pD3D9Ex, IsNV3DStacked() || IsSBSStacked(), m_Stereo3DSets.iTransform, m_bIsFullscreen,
 				 m_nativeVideoSize.cx, m_nativeVideoSize.cy, bbd.Width, bbd.Height);
 		}
 	}
@@ -1693,7 +1701,7 @@ STDMETHODIMP_(bool) CDX9AllocatorPresenter::Paint(bool fAll)
 
 			m_pDevice9->SetRenderTarget(0, pBackBuffer);
 			// left eye shifted right, right eye shifted left for a positive offset: the subtitle is in front of the screen
-			DrawOverlays(eye ? -xSubOffset : xSubOffset);
+			DrawOverlays(eye ? -xSubOffset : xSubOffset, rSrcPri, rDstVid);
 			if (m_ExtraSets.iDisplayStats) {
 				DrawStats();
 			}
@@ -1703,6 +1711,38 @@ STDMETHODIMP_(bool) CDX9AllocatorPresenter::Paint(bool fAll)
 		}
 
 		NV3DPresent(pBackBuffer);
+	} else if (bSBS) {
+		const int xSubOffset = GetStereoSubtitlesOffset(m_rtNow);
+		// eye 0 (left) = top half of the frame, eye 1 (right) = bottom half; "Swap eyes" is done by the MVC decoder.
+		// A 2D frame goes to both halves.
+		const CRect rSrcEye[2] = {
+			rSrcVid,
+			IsSBSStacked() ? CRect(0, rSrcVid.bottom, m_nativeVideoSize.cx, rSrcVid.bottom * 2) : rSrcVid
+		};
+		const int xMidVid = rDstVid.left + rDstVid.Width() / 2;
+		const int xMidWnd = rSrcPri.left + rSrcPri.Width() / 2;
+		const CRect rDstEye[2] = { CRect(rDstVid.left, rDstVid.top, xMidVid, rDstVid.bottom), CRect(xMidVid, rDstVid.top, rDstVid.right, rDstVid.bottom) };
+		const CRect rWndEye[2] = { CRect(rSrcPri.left, rSrcPri.top, xMidWnd, rSrcPri.bottom), CRect(xMidWnd, rSrcPri.top, rSrcPri.right, rSrcPri.bottom) };
+
+		// no clear between the eyes. The scissor rect keeps the full size passes of RenderVideo (screen space shaders, final pass)
+		// inside the half of the eye that is being drawn.
+		m_pDevice9->SetRenderState(D3DRS_SCISSORTESTENABLE, TRUE);
+		for (int eye = 0; eye < 2; eye++) {
+			const RECT rcScissor = rWndEye[eye];
+			m_pDevice9->SetScissorRect(&rcScissor);
+
+			hr = RenderVideo(pBackBuffer, rSrcEye[eye], rDstEye[eye]);
+
+			m_pDevice9->SetRenderTarget(0, pBackBuffer);
+			// left eye shifted right, right eye shifted left for a positive offset: the subtitle is in front of the screen
+			DrawOverlays(eye ? -xSubOffset : xSubOffset, rWndEye[eye], rDstEye[eye]);
+		}
+		m_pDevice9->SetRenderState(D3DRS_SCISSORTESTENABLE, FALSE);
+
+		// statistics once, over the whole picture
+		if (m_ExtraSets.iDisplayStats) {
+			DrawStats();
+		}
 	} else {
 		// Render the current video frame
 		if (bStereo3DTransform) {
@@ -1713,7 +1753,7 @@ STDMETHODIMP_(bool) CDX9AllocatorPresenter::Paint(bool fAll)
 
 		// windowed NV3D shows one eye in 2D: the offsets are consumed but not applied
 		const int xSubOffset = GetStereoSubtitlesOffset(m_rtNow);
-		DrawOverlays(bNV3D ? 0 : xSubOffset);
+		DrawOverlays(bNV3D ? 0 : xSubOffset, rSrcPri, rDstVid);
 
 		if (bStereo3DTransform) {
 			Stereo3DTransform(pBackBuffer, rDstVid);

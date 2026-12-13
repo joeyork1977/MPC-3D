@@ -1732,6 +1732,8 @@ BEGIN
             MENUITEM "Half OverUnder",              ID_STEREO3D_HALFOVERUNDER
             MENUITEM "OverUnder",                   ID_STEREO3D_OVERUNDER
             MENUITEM "Fotogrames empaquetats (NVIDIA 3D Vision)", ID_STEREO3D_FRAMEPACKED_NV
+            MENUITEM "Side by side, full (3840x1080)", ID_STEREO3D_SBS_FULL
+            MENUITEM "Side by side, half (1920x1080)", ID_STEREO3D_SBS_HALF
             MENUITEM SEPARATOR
             MENUITEM "Swap Left/Right",             ID_STEREO3D_SWAP_LEFTRIGHT
         END
@@ -1913,6 +1915,8 @@ BEGIN
             MENUITEM "Half OverUnder",              ID_STEREO3D_HALFOVERUNDER
             MENUITEM "OverUnder",                   ID_STEREO3D_OVERUNDER
             MENUITEM "Fotogrames empaquetats (NVIDIA 3D Vision)", ID_STEREO3D_FRAMEPACKED_NV
+            MENUITEM "Side by side, full (3840x1080)", ID_STEREO3D_SBS_FULL
+            MENUITEM "Side by side, half (1920x1080)", ID_STEREO3D_SBS_HALF
             MENUITEM SEPARATOR
             MENUITEM "Swap Left/Right",             ID_STEREO3D_SWAP_LEFTRIGHT
         END
@@ -2003,6 +2007,8 @@ BEGIN
                 MENUITEM "Half OverUnder",              ID_STEREO3D_HALFOVERUNDER
                 MENUITEM "OverUnder",                   ID_STEREO3D_OVERUNDER
                 MENUITEM "Fotogrames empaquetats (NVIDIA 3D Vision)", ID_STEREO3D_FRAMEPACKED_NV
+                MENUITEM "Side by side, full (3840x1080)", ID_STEREO3D_SBS_FULL
+                MENUITEM "Side by side, half (1920x1080)", ID_STEREO3D_SBS_HALF
                 MENUITEM SEPARATOR
                 MENUITEM "Swap Left/Right",             ID_STEREO3D_SWAP_LEFTRIGHT
             END
@@ -2082,6 +2088,8 @@ BEGIN
             MENUITEM "Half OverUnder",              ID_STEREO3D_HALFOVERUNDER
             MENUITEM "OverUnder",                   ID_STEREO3D_OVERUNDER
             MENUITEM "Fotogrames empaquetats (NVIDIA 3D Vision)", ID_STEREO3D_FRAMEPACKED_NV
+            MENUITEM "Side by side, full (3840x1080)", ID_STEREO3D_SBS_FULL
+            MENUITEM "Side by side, half (1920x1080)", ID_STEREO3D_SBS_HALF
             MENUITEM SEPARATOR
             MENUITEM "Swap Left/Right",             ID_STEREO3D_SWAP_LEFTRIGHT
         END

@@ -1732,6 +1732,8 @@ BEGIN
             MENUITEM "Half OverUnder",              ID_STEREO3D_HALFOVERUNDER
             MENUITEM "OverUnder",                   ID_STEREO3D_OVERUNDER
             MENUITEM "Frame packed (NVIDIA 3D Vision)", ID_STEREO3D_FRAMEPACKED_NV
+            MENUITEM "Side by side, full (3840x1080)", ID_STEREO3D_SBS_FULL
+            MENUITEM "Side by side, half (1920x1080)", ID_STEREO3D_SBS_HALF
             MENUITEM SEPARATOR
             MENUITEM "Swap Left/Right",             ID_STEREO3D_SWAP_LEFTRIGHT
         END
@@ -1913,6 +1915,8 @@ BEGIN
             MENUITEM "Half OverUnder",              ID_STEREO3D_HALFOVERUNDER
             MENUITEM "OverUnder",                   ID_STEREO3D_OVERUNDER
             MENUITEM "Frame packed (NVIDIA 3D Vision)", ID_STEREO3D_FRAMEPACKED_NV
+            MENUITEM "Side by side, full (3840x1080)", ID_STEREO3D_SBS_FULL
+            MENUITEM "Side by side, half (1920x1080)", ID_STEREO3D_SBS_HALF
             MENUITEM SEPARATOR
             MENUITEM "Swap Left/Right",             ID_STEREO3D_SWAP_LEFTRIGHT
         END
@@ -2003,6 +2007,8 @@ BEGIN
                 MENUITEM "Half OverUnder",              ID_STEREO3D_HALFOVERUNDER
                 MENUITEM "OverUnder",                   ID_STEREO3D_OVERUNDER
                 MENUITEM "Frame packed (NVIDIA 3D Vision)", ID_STEREO3D_FRAMEPACKED_NV
+                MENUITEM "Side by side, full (3840x1080)", ID_STEREO3D_SBS_FULL
+                MENUITEM "Side by side, half (1920x1080)", ID_STEREO3D_SBS_HALF
                 MENUITEM SEPARATOR
                 MENUITEM "Swap Left/Right",             ID_STEREO3D_SWAP_LEFTRIGHT
             END
@@ -2082,6 +2088,8 @@ BEGIN
             MENUITEM "Half OverUnder",              ID_STEREO3D_HALFOVERUNDER
             MENUITEM "OverUnder",                   ID_STEREO3D_OVERUNDER
             MENUITEM "Frame packed (NVIDIA 3D Vision)", ID_STEREO3D_FRAMEPACKED_NV
+            MENUITEM "Side by side, full (3840x1080)", ID_STEREO3D_SBS_FULL
+            MENUITEM "Side by side, half (1920x1080)", ID_STEREO3D_SBS_HALF
             MENUITEM SEPARATOR
             MENUITEM "Swap Left/Right",             ID_STEREO3D_SWAP_LEFTRIGHT
         END
@@ -2974,7 +2982,7 @@ BEGIN
     IDS_AG_WINDOW_TO_PRIMARYSCREEN "Move Window to PrimaryScreen"
     IDS_EXTERNAL            "external"
     IDS_SUB_SAVE_EXTERNAL_STYLE_FILE "Save custom style"
-    IDS_FRAMEPACKED_SWITCHED_RENDERER "Frame packed 3D: switched to the EVR (CP) renderer and the MVC decoder"
+    IDS_FRAMEPACKED_SWITCHED_RENDERER "3D: switched to the EVR (CP) renderer and the MVC 3D decoder"
     IDS_FRAMEPACKED_NEEDS_EVRCP "Frame packed 3D needs the EVR (CP) video renderer"
     IDS_FRAMEPACKED_NO_DISPLAY_MODE "Frame packed 3D: no 1920x1080 @ 23/24 Hz display mode available"
     IDS_FRAMEPACKED_DISPLAY_MODE_FORMAT "Frame packed 3D: 1920x1080 @ %s Hz"

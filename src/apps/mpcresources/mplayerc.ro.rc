@@ -1732,6 +1732,8 @@ BEGIN
             MENUITEM "Jumătate peste partea de deasupra / de dedesubt",              ID_STEREO3D_HALFOVERUNDER
             MENUITEM "Peste partea de de deasupra / de dedesubt",                   ID_STEREO3D_OVERUNDER
             MENUITEM "Cadre împachetate (NVIDIA 3D Vision)", ID_STEREO3D_FRAMEPACKED_NV
+            MENUITEM "Side by side, full (3840x1080)", ID_STEREO3D_SBS_FULL
+            MENUITEM "Side by side, half (1920x1080)", ID_STEREO3D_SBS_HALF
             MENUITEM SEPARATOR
             MENUITEM "Schimbă la stânga / la dreapta",             ID_STEREO3D_SWAP_LEFTRIGHT
         END
@@ -1912,6 +1914,8 @@ BEGIN
             MENUITEM "Jumătate peste partea de deasupra / de dedesubt",              ID_STEREO3D_HALFOVERUNDER
             MENUITEM "Peste partea de de deasupra / de dedesubt",                   ID_STEREO3D_OVERUNDER
             MENUITEM "Cadre împachetate (NVIDIA 3D Vision)", ID_STEREO3D_FRAMEPACKED_NV
+            MENUITEM "Side by side, full (3840x1080)", ID_STEREO3D_SBS_FULL
+            MENUITEM "Side by side, half (1920x1080)", ID_STEREO3D_SBS_HALF
             MENUITEM SEPARATOR
             MENUITEM "Schimbă stânga / dreapta",             ID_STEREO3D_SWAP_LEFTRIGHT
         END
@@ -2002,6 +2006,8 @@ BEGIN
                 MENUITEM "Jumătate peste partea de deasupra / de dedesubt",              ID_STEREO3D_HALFOVERUNDER
                 MENUITEM "Peste partea de de deasupra / de dedesubt",                   ID_STEREO3D_OVERUNDER
                 MENUITEM "Cadre împachetate (NVIDIA 3D Vision)", ID_STEREO3D_FRAMEPACKED_NV
+                MENUITEM "Side by side, full (3840x1080)", ID_STEREO3D_SBS_FULL
+                MENUITEM "Side by side, half (1920x1080)", ID_STEREO3D_SBS_HALF
                 MENUITEM SEPARATOR
                 MENUITEM "Schimbă stânga / dreapta",             ID_STEREO3D_SWAP_LEFTRIGHT
             END
@@ -2081,6 +2087,8 @@ BEGIN
             MENUITEM "Jumătate peste partea de deasupra / de dedesubt",              ID_STEREO3D_HALFOVERUNDER
             MENUITEM "Peste partea de de deasupra / de dedesubt",                   ID_STEREO3D_OVERUNDER
             MENUITEM "Cadre împachetate (NVIDIA 3D Vision)", ID_STEREO3D_FRAMEPACKED_NV
+            MENUITEM "Side by side, full (3840x1080)", ID_STEREO3D_SBS_FULL
+            MENUITEM "Side by side, half (1920x1080)", ID_STEREO3D_SBS_HALF
             MENUITEM SEPARATOR
             MENUITEM "Schimbă stânga / dreapta",             ID_STEREO3D_SWAP_LEFTRIGHT
         END

@@ -43,6 +43,8 @@ enum {
 	STEREO3D_AsIs = 0,
 	STEREO3D_HalfOverUnder_to_Interlace,
 	STEREO3D_TopBottom_to_NV3D, // requires a plain (non-Ex) D3D9 device, see CDX9AllocatorPresenter::CreateDevice
+	STEREO3D_TopBottom_to_SBS_Full, // frame W x 2H (or 2D W x H) -> both eyes side by side, reported size 2W x H
+	STEREO3D_TopBottom_to_SBS_Half, // same, each eye squeezed to half the width, reported size W x H
 };
 
 enum :int {

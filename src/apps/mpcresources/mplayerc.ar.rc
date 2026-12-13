@@ -1730,6 +1730,8 @@ BEGIN
             MENUITEM "نصف OverUnder",              ID_STEREO3D_HALFOVERUNDER
             MENUITEM "OverUnder",                   ID_STEREO3D_OVERUNDER
             MENUITEM "إطار معبأ (NVIDIA 3D Vision)", ID_STEREO3D_FRAMEPACKED_NV
+            MENUITEM "Side by side, full (3840x1080)", ID_STEREO3D_SBS_FULL
+            MENUITEM "Side by side, half (1920x1080)", ID_STEREO3D_SBS_HALF
             MENUITEM SEPARATOR
             MENUITEM "تبديل اليسار/اليمين",             ID_STEREO3D_SWAP_LEFTRIGHT
         END
@@ -1911,6 +1913,8 @@ BEGIN
             MENUITEM "نصف علوي/سفلي (Half OverUnder)",              ID_STEREO3D_HALFOVERUNDER
             MENUITEM "علوي/سفلي (OverUnder)",                   ID_STEREO3D_OVERUNDER
             MENUITEM "إطار معبأ (NVIDIA 3D Vision)", ID_STEREO3D_FRAMEPACKED_NV
+            MENUITEM "Side by side, full (3840x1080)", ID_STEREO3D_SBS_FULL
+            MENUITEM "Side by side, half (1920x1080)", ID_STEREO3D_SBS_HALF
             MENUITEM SEPARATOR
             MENUITEM "مبادلة اليسار/اليمين",             ID_STEREO3D_SWAP_LEFTRIGHT
         END
@@ -2001,6 +2005,8 @@ BEGIN
                 MENUITEM "نصف علوي/سفلي (Half OverUnder)",              ID_STEREO3D_HALFOVERUNDER
                 MENUITEM "علوي/سفلي (OverUnder)",                   ID_STEREO3D_OVERUNDER
                 MENUITEM "إطار معبأ (NVIDIA 3D Vision)", ID_STEREO3D_FRAMEPACKED_NV
+                MENUITEM "Side by side, full (3840x1080)", ID_STEREO3D_SBS_FULL
+                MENUITEM "Side by side, half (1920x1080)", ID_STEREO3D_SBS_HALF
                 MENUITEM SEPARATOR
                 MENUITEM "مبادلة اليسار/اليمين",             ID_STEREO3D_SWAP_LEFTRIGHT
             END
@@ -2080,6 +2086,8 @@ BEGIN
             MENUITEM "نصف علوي/سفلي (Half OverUnder)",              ID_STEREO3D_HALFOVERUNDER
             MENUITEM "علوي/سفلي (OverUnder)",                   ID_STEREO3D_OVERUNDER
             MENUITEM "إطار معبأ (NVIDIA 3D Vision)", ID_STEREO3D_FRAMEPACKED_NV
+            MENUITEM "Side by side, full (3840x1080)", ID_STEREO3D_SBS_FULL
+            MENUITEM "Side by side, half (1920x1080)", ID_STEREO3D_SBS_HALF
             MENUITEM SEPARATOR
             MENUITEM "مبادلة اليسار/اليمين",             ID_STEREO3D_SWAP_LEFTRIGHT
         END
