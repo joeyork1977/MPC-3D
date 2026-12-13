@@ -497,6 +497,7 @@ private:
 	bool ApplyFramePackedDispMode(CString& strOSD, bool* pbChanged = nullptr);
 	void RestoreFramePackedDispMode();
 	void ShowFramePackedRendererWarning();
+	void LeaveD3DFullscreenForDialog();
 	bool		m_bFPDispModeChanged = false;
 	dispmode	m_dmFPPrev;
 	CString		m_strFPMonitor;
@@ -1371,6 +1372,8 @@ public:
 	bool GetBDNavMousePos(CPoint& pt);
 	void ReopenCurrentAt(REFERENCE_TIME rtPos);
 	afx_msg LRESULT OnBDNav(WPARAM wParam, LPARAM lParam);
+	afx_msg LRESULT OnInfoNoJava(WPARAM wParam, LPARAM lParam);
+	afx_msg LRESULT OnInfoNo3DVision(WPARAM wParam, LPARAM lParam);
 	BOOL OpenBD(const CString& path, REFERENCE_TIME rtStart, BOOL bAddRecent);
 
 	// TRUE if the file name is "index.bdmv"

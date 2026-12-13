@@ -208,6 +208,8 @@ BEGIN_MESSAGE_MAP(CMainFrame, CFrameWnd)
 
 	ON_MESSAGE(WM_POSTOPEN, OnPostOpen)
 	ON_MESSAGE(WM_BDNAV, OnBDNav)
+	ON_MESSAGE(WM_INFO_NO_JAVA, OnInfoNoJava)
+	ON_MESSAGE(WM_INFO_NO_3DVISION, OnInfoNo3DVision)
 
 	ON_MESSAGE_VOID(WM_SAVESETTINGS, SaveAppSettings)
 
@@ -8259,6 +8261,8 @@ void CMainFrame::OnUpdateViewStereo3DMode(CCmdUI* pCmdUI)
 	SetMenuRadioCheck(pCmdUI, bCheck);
 }
 
+static bool Is3DVisionInstalled(); // defined below, near the info dialogs
+
 void CMainFrame::OnViewStereo3DMode(UINT nID)
 {
 	CAppSettings& s = AfxGetAppSettings();
@@ -8266,6 +8270,10 @@ void CMainFrame::OnViewStereo3DMode(UINT nID)
 
 	const int iNewMode = nID - ID_STEREO3D_AUTO;
 	ASSERT(iNewMode >= STEREO3D_AUTO && iNewMode <= STEREO3D_SBS_HALF);
+
+	if (iNewMode == STEREO3D_FRAMEPACKED_NV && !Is3DVisionInstalled()) {
+		PostMessageW(WM_INFO_NO_3DVISION); // inform only (once per run); the mode is not changed
+	}
 
 	// Frame packed and side by side 3D need the EVR (CP) renderer and the MVC 3D decoder. Turn them on and reopen the file
 	// at the same position, because both are only picked when the graph is built.
@@ -11691,11 +11699,94 @@ bool CMainFrame::IsStereo3DMvcActive()
 	return bMvcActive != 0;
 }
 
+// information dialogs (Java, 3D Vision): one OK button, clickable links
+static HRESULT CALLBACK InfoTaskDialogCallback(HWND hwnd, UINT uNotification, WPARAM wParam, LPARAM lParam, LONG_PTR dwRefData)
+{
+	if (uNotification == TDN_HYPERLINK_CLICKED) {
+		ShellExecuteW(hwnd, L"open", (LPCWSTR)lParam, nullptr, nullptr, SW_SHOWNORMAL);
+	}
+	return S_OK;
+}
+
+static void ShowInfoTaskDialog(HWND hwndOwner, PCWSTR pszInstruction, PCWSTR pszContent)
+{
+	TASKDIALOGCONFIG tdc = { sizeof(tdc) };
+	tdc.hwndParent = hwndOwner;
+	tdc.dwFlags = TDF_ENABLE_HYPERLINKS | TDF_POSITION_RELATIVE_TO_WINDOW;
+	tdc.dwCommonButtons = TDCBF_OK_BUTTON;
+	tdc.pszWindowTitle = L"MPC-3D";
+	tdc.pszMainIcon = TD_INFORMATION_ICON;
+	tdc.pszMainInstruction = pszInstruction;
+	tdc.pszContent = pszContent;
+	tdc.pfCallback = InfoTaskDialogCallback;
+	TaskDialogIndirect(&tdc, nullptr, nullptr, nullptr);
+}
+
+// Frame packed output needs NVIDIA's 3D Vision stereo driver components (installed by 3D Fix Manager)
+static bool Is3DVisionInstalled()
+{
+	bool bFound = false;
+	PWSTR pf = nullptr;
+	if (SUCCEEDED(SHGetKnownFolderPath(FOLDERID_ProgramFilesX86, 0, nullptr, &pf))) {
+		bFound = ::PathFileExistsW(CString(pf) + L"\\NVIDIA Corporation\\3D Vision\\nvStereoApiI64.dll") != FALSE;
+		CoTaskMemFree(pf);
+	}
+	return bFound;
+}
+
+// On top of an exclusive D3D9 fullscreen window a dialog would be hidden: leave that first
+void CMainFrame::LeaveD3DFullscreenForDialog()
+{
+	if (m_pD3DFS && IsD3DFullScreenMode()) {
+		bool bIsD3DFullscreen = false;
+		if (SUCCEEDED(m_pD3DFS->GetD3DFullscreen(&bIsD3DFullscreen)) && bIsD3DFullscreen) {
+			ToggleD3DFullscreen(true);
+		}
+	}
+}
+
+LRESULT CMainFrame::OnInfoNoJava(WPARAM wParam, LPARAM lParam)
+{
+	static bool bShown = false;
+	if (!bShown) {
+		bShown = true;
+		LeaveD3DFullscreenForDialog();
+		ShowInfoTaskDialog(m_hWnd, L"This disc's menus need Java",
+			CString(L"This Blu-ray uses Java (BD-J) menus. They need a 64-bit Java runtime, version 8 or newer, from any vendor "
+			L"(for example Eclipse Temurin, Oracle Java, Microsoft OpenJDK or Azul Zulu).\n\n")
+			+ (wParam ? L"A 32-bit Java is installed on this PC, but MPC-3D is a 64-bit program and needs the 64-bit Java.\n\n" : L"")
+			+ L"Eclipse Temurin JRE (free, open source), choose Windows x64:\n"
+			L"<a href=\"https://adoptium.net/temurin/releases/?os=windows&arch=x64&package=jre\">adoptium.net/temurin/releases</a>\n\n"
+			L"Oracle Java (free for personal use), choose \"Windows Offline (64-bit)\":\n"
+			L"<a href=\"https://www.java.com/en/download/manual.jsp\">java.com/en/download/manual.jsp</a>\n\n"
+			L"The main movie plays now without the disc menus.");
+	}
+	return 0;
+}
+
+LRESULT CMainFrame::OnInfoNo3DVision(WPARAM wParam, LPARAM lParam)
+{
+	static bool bShown = false;
+	if (!bShown && !Is3DVisionInstalled()) {
+		bShown = true;
+		LeaveD3DFullscreenForDialog();
+		ShowInfoTaskDialog(m_hWnd, L"Frame packed 3D needs NVIDIA 3D Vision",
+			L"Frame packed output uses NVIDIA's 3D Vision stereo driver. NVIDIA last included it in GeForce driver 425.31 (April 2019); "
+			L"newer drivers need the 3D Vision components added back, which the free tool \"3D Fix Manager\" does:\n"
+			L"<a href=\"https://helixmod.blogspot.com/2017/05/3d-fix-manager.html\">3D Fix Manager (helixmod blog)</a>\n\n"
+			L"Without it the TV will not switch to 3D. The side by side and top-bottom modes work without it, using your TV's own 3D mode.");
+	}
+	return 0;
+}
+
 void CMainFrame::ShowFramePackedRendererWarning()
 {
 	const CAppSettings& s = AfxGetAppSettings();
 	if (s.iStereo3DMode == STEREO3D_FRAMEPACKED_NV && s.m_VRSettings.iVideoRenderer != VIDRNDT_EVR_CP) {
 		m_OSD.DisplayMessage(OSD_TOPLEFT, ResStr(IDS_FRAMEPACKED_NEEDS_EVRCP), 4000);
+	}
+	if (s.iStereo3DMode == STEREO3D_FRAMEPACKED_NV && !Is3DVisionInstalled()) {
+		PostMessageW(WM_INFO_NO_3DVISION); // shown from the message loop, once per run
 	}
 }
 
@@ -21863,6 +21954,184 @@ CPoint CMainFrame::GetMenu3DCursorPos()
 
 // Blu-ray disc menus (libbluray)
 
+// true if the file is a 64-bit (x64) PE image: libbluray in this player is 64-bit and cannot load a 32-bit jvm.dll
+static bool IsX64PEImage(const CString& path)
+{
+	bool bX64 = false;
+	HANDLE h = CreateFileW(path, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+	if (h != INVALID_HANDLE_VALUE) {
+		DWORD n = 0;
+		IMAGE_DOS_HEADER dos = {};
+		DWORD sigAndMachine[2] = {}; // "PE\0\0", then Machine in the low word of the next DWORD
+		if (ReadFile(h, &dos, sizeof(dos), &n, nullptr) && n == sizeof(dos) && dos.e_magic == IMAGE_DOS_SIGNATURE && dos.e_lfanew > 0
+				&& SetFilePointer(h, dos.e_lfanew, nullptr, FILE_BEGIN) != INVALID_SET_FILE_POINTER
+				&& ReadFile(h, sigAndMachine, sizeof(sigAndMachine), &n, nullptr) && n == sizeof(sigAndMachine)
+				&& sigAndMachine[0] == IMAGE_NT_SIGNATURE) {
+			bX64 = (WORD)(sigAndMachine[1] & 0xffff) == IMAGE_FILE_MACHINE_AMD64;
+		}
+		CloseHandle(h);
+	}
+	return bX64;
+}
+
+// a Java home with a 64-bit bin\server\jvm.dll; a Java 8 JDK keeps it in its "jre" subfolder, then home is changed to that
+static bool IsUsableJavaHome(CString& home)
+{
+	if (home.IsEmpty()) {
+		return false;
+	}
+	for (const CString h : { home, home + L"\\jre" }) {
+		const CString jvm = h + L"\\bin\\server\\jvm.dll";
+		if (::PathFileExistsW(jvm) && IsX64PEImage(jvm)) {
+			home = h;
+			return true;
+		}
+	}
+	return false;
+}
+
+// a 32-bit Java (registered in the 32-bit registry view, or in "Program Files (x86)\Java"): cannot be used by this 64-bit player
+static bool Is32BitJavaInstalled()
+{
+	for (const auto key : { L"SOFTWARE\\JavaSoft\\Java Runtime Environment", L"SOFTWARE\\JavaSoft\\JRE", L"SOFTWARE\\JavaSoft\\JDK" }) {
+		HKEY hKey;
+		if (RegOpenKeyExW(HKEY_LOCAL_MACHINE, key, 0, KEY_READ | KEY_WOW64_32KEY, &hKey) == ERROR_SUCCESS) {
+			RegCloseKey(hKey);
+			return true;
+		}
+	}
+	bool bFound = false;
+	PWSTR pf = nullptr;
+	if (SUCCEEDED(SHGetKnownFolderPath(FOLDERID_ProgramFilesX86, 0, nullptr, &pf))) {
+		bFound = ::PathIsDirectoryW(CString(pf) + L"\\Java") != FALSE;
+		CoTaskMemFree(pf);
+	}
+	return bFound;
+}
+
+static CString TrimBackslash(CString s)
+{
+	s.TrimRight(L"\\/ ");
+	return s;
+}
+
+static CString ReadRegString(const CString& subKey, LPCWSTR valueName)
+{
+	CString result;
+	HKEY hKey;
+	if (RegOpenKeyExW(HKEY_LOCAL_MACHINE, subKey, 0, KEY_READ | KEY_WOW64_64KEY, &hKey) == ERROR_SUCCESS) {
+		WCHAR buf[MAX_PATH * 2] = {};
+		DWORD type = 0, size = sizeof(buf) - sizeof(WCHAR);
+		if (RegQueryValueExW(hKey, valueName, nullptr, &type, (LPBYTE)buf, &size) == ERROR_SUCCESS && type == REG_SZ) {
+			result = buf;
+		}
+		RegCloseKey(hKey);
+	}
+	return result;
+}
+
+// subkey names of HKLM\<subKey> (64-bit view), highest version first
+static std::vector<CString> EnumRegSubKeysDescending(const CString& subKey)
+{
+	std::vector<CString> names;
+	HKEY hKey;
+	if (RegOpenKeyExW(HKEY_LOCAL_MACHINE, subKey, 0, KEY_READ | KEY_WOW64_64KEY, &hKey) == ERROR_SUCCESS) {
+		WCHAR name[256];
+		for (DWORD i = 0;; i++) {
+			DWORD len = _countof(name);
+			if (RegEnumKeyExW(hKey, i, name, &len, nullptr, nullptr, nullptr, nullptr) != ERROR_SUCCESS) {
+				break;
+			}
+			names.emplace_back(name);
+		}
+		RegCloseKey(hKey);
+	}
+	std::sort(names.begin(), names.end(), [](const CString& a, const CString& b) { return StrCmpLogicalW(a, b) > 0; });
+	return names;
+}
+
+// Finds a 64-bit Java runtime (version check is left to libbluray): our own jre folder, JAVA_HOME,
+// the registry entries Oracle / Eclipse Adoptium / Azul / Microsoft installers write, then java.exe on PATH.
+static CString FindJavaHome()
+{
+	CString home;
+
+	// 1. portable setup
+	home = GetProgramDir() + L"jre";
+	if (IsUsableJavaHome(home)) {
+		DLog(L"FindJavaHome() : program folder '%s'", home.GetString());
+		return home;
+	}
+
+	// 2. JAVA_HOME
+	WCHAR env[MAX_PATH] = {};
+	if (GetEnvironmentVariableW(L"JAVA_HOME", env, MAX_PATH) && IsUsableJavaHome(home = TrimBackslash(env))) {
+		DLog(L"FindJavaHome() : JAVA_HOME '%s'", home.GetString());
+		return home;
+	}
+
+	// 3. JavaSoft (Oracle and compatible installers)
+	for (const auto key : { L"JRE", L"Java Runtime Environment", L"JDK", L"Java Development Kit" }) {
+		const CString base = CString(L"SOFTWARE\\JavaSoft\\") + key;
+		const CString ver = ReadRegString(base, L"CurrentVersion");
+		if (!ver.IsEmpty() && IsUsableJavaHome(home = TrimBackslash(ReadRegString(base + L"\\" + ver, L"JavaHome")))) {
+			DLog(L"FindJavaHome() : registry JavaSoft\\%s '%s'", key, home.GetString());
+			return home;
+		}
+	}
+
+	// 4. Eclipse Adoptium, Azul Zulu, Microsoft OpenJDK (highest version first)
+	struct { LPCWSTR base; LPCWSTR sub; LPCWSTR value; } vendors[] = {
+		{ L"SOFTWARE\\Eclipse Adoptium\\JRE", L"\\hotspot\\MSI", L"Path" },
+		{ L"SOFTWARE\\Eclipse Adoptium\\JDK", L"\\hotspot\\MSI", L"Path" },
+		{ L"SOFTWARE\\Azul Systems\\Zulu", L"", L"InstallationPath" },
+		{ L"SOFTWARE\\Microsoft\\JDK", L"\\hotspot\\MSI", L"Path" },
+	};
+	for (const auto& v : vendors) {
+		for (const auto& ver : EnumRegSubKeysDescending(v.base)) {
+			if (IsUsableJavaHome(home = TrimBackslash(ReadRegString(CString(v.base) + L"\\" + ver + v.sub, v.value)))) {
+				DLog(L"FindJavaHome() : registry %s\\%s '%s'", v.base, ver.GetString(), home.GetString());
+				return home;
+			}
+		}
+	}
+
+	// 5. java.exe on PATH; the Oracle "javapath" folder only holds stubs/links, resolve them to the real java.exe
+	WCHAR exe[MAX_PATH] = {};
+	if (SearchPathW(nullptr, L"java.exe", nullptr, MAX_PATH, exe, nullptr)) {
+		CString exePath = exe;
+		if (exePath.MakeLower().Find(L"\\oracle\\java\\javapath") >= 0) {
+			exePath.Empty();
+			HANDLE h = CreateFileW(exe, 0, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+			if (h != INVALID_HANDLE_VALUE) {
+				WCHAR fin[MAX_PATH * 2] = {};
+				if (GetFinalPathNameByHandleW(h, fin, _countof(fin), FILE_NAME_NORMALIZED)) {
+					exePath = fin;
+					if (exePath.Left(4) == L"\\\\?\\") {
+						exePath = exePath.Mid(4);
+					}
+				}
+				CloseHandle(h);
+			}
+			if (exePath.MakeLower().Find(L"\\oracle\\java\\javapath") >= 0) {
+				exePath.Empty(); // not resolvable
+			}
+		}
+		const int p = exePath.ReverseFind(L'\\');
+		if (p > 0) {
+			CString binDir = exePath.Left(p);
+			const int q = binDir.ReverseFind(L'\\');
+			if (q > 0 && IsUsableJavaHome(home = binDir.Left(q))) {
+				DLog(L"FindJavaHome() : PATH '%s'", home.GetString());
+				return home;
+			}
+		}
+	}
+
+	DLog(L"FindJavaHome() : no 64-bit Java runtime found");
+	return CString();
+}
+
 bool CMainFrame::StartBDNavigator(const CString& bdmvFolder)
 {
 	StopBDNavigator();
@@ -21882,15 +22151,8 @@ bool CMainFrame::StartBDNavigator(const CString& bdmvFolder)
 	CAppSettings& s = AfxGetAppSettings();
 	CBDNavigator::Settings st;
 
-	// Java for BD-J menus: the runtime installed beside the player, else the one JAVA_HOME names
-	CString javaHome = GetProgramDir() + L"jre";
-	if (!::PathFileExistsW(javaHome + L"\\bin\\server\\jvm.dll")) {
-		javaHome.Empty();
-		WCHAR env[MAX_PATH] = {};
-		if (GetEnvironmentVariableW(L"JAVA_HOME", env, MAX_PATH) && ::PathFileExistsW(CString(env) + L"\\bin\\server\\jvm.dll")) {
-			javaHome = env;
-		}
-	}
+	// Java for BD-J menus (the user installs it; see FindJavaHome for where we look)
+	const CString javaHome = FindJavaHome();
 	if (!javaHome.IsEmpty()) {
 		st.strJavaHome = javaHome;
 		// the JVM's own DLLs (awt.dll needs jvm.dll, java.dll ...) are found through PATH
@@ -21925,6 +22187,9 @@ bool CMainFrame::StartBDNavigator(const CString& bdmvFolder)
 	if (!nav->Open(m_hWnd, root, st, error)) {
 		DLog(L"CMainFrame::StartBDNavigator() : %s", error.GetString());
 		m_OSD.DisplayMessage(OSD_TOPLEFT, error + L" Playing the main movie.", 5000);
+		if (javaHome.IsEmpty() && error.Find(L"Java (BD-J)") >= 0) {
+			PostMessageW(WM_INFO_NO_JAVA, Is32BitJavaInstalled() ? 1 : 0); // dialog after the fallback playback has started, once per run
+		}
 		return false;
 	}
 
