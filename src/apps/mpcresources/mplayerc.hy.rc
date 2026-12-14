@@ -236,7 +236,7 @@ BEGIN
                     "SysLink",WS_TABSTOP,30,126,200,8
     LTEXT           "Այս ծրագիրը անվճար է և տարածվում է GNU General Public-ի լիցենզիայով։",IDC_STATIC,30,138,200,18
     LTEXT           "Թարգմանեց Հրանտ Օհանյանը »»» http://haysoft.org",IDC_STATIC,30,161,200,18
-    LTEXT           "MPC-3D is based on MPC-BE (https://github.com/Aleksoid1978/MPC-BE) and uses ideas from MPC-HC (https://github.com/clsid2/mpc-hc). Licensed under the GNU GPL v3.",IDC_STATIC,30,181,200,36
+    LTEXT           "MPC-3D is based on MPC-BE 1.9.3 (https://github.com/Aleksoid1978/MPC-BE) and uses ideas from MPC-HC (https://github.com/clsid2/mpc-hc). Licensed under the GNU GPL v3.",IDC_STATIC,30,181,200,36
     DEFPUSHBUTTON   "ԼԱՎ",IDOK,185,221,50,14,WS_GROUP
 END
 
