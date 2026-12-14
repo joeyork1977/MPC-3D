@@ -1,8 +1,10 @@
 # MPC-3D
 
-MPC-3D 1.0.0 is a 64-bit video player for Windows 10 and 11. It plays 3D Blu-rays from a PC and sends real HDMI 1.4a frame-packed 3D to your TV or projector, with a full 1920x1080 picture for each eye. This is what PowerDVD with NVIDIA 3D Vision used to do. It also outputs side-by-side and top-bottom 3D for passive and other 3D displays.
+MPC-3D 0.1.0 beta is a 64-bit video player for Windows 10 and 11. It plays 3D Blu-rays from a PC and sends real HDMI 1.4a frame-packed 3D to your TV or projector, with a full 1920x1080 picture for each eye. This is what PowerDVD with NVIDIA 3D Vision used to do. It also outputs side-by-side and top-bottom 3D for passive and other 3D displays.
 
 MPC-3D is based on [MPC-BE](https://github.com/Aleksoid1978/MPC-BE) 1.9.3. It plays everything MPC-BE plays.
+
+**This is a beta.** Versions below 1.0 are test versions. Please report what works and what doesn't as a [GitHub issue](https://github.com/joeyork1977/MPC-3D/issues): the disc or file, the 3D mode, your GPU and driver, and your display.
 
 - Repository: https://github.com/joeyork1977/MPC-3D
 - License: GPL v3 (see `LICENSE.txt`)
@@ -86,7 +88,7 @@ What the modes have in common:
 
 ## Install
 
-1. Download `MPC-3D.1.0.0.x64.exe`. It is attached to the GitHub Releases page when a release is published.
+1. Download `MPC-3D.0.1.0.beta.x64.exe`. It is attached to the GitHub Releases page when a release is published.
 2. Run it. It installs into Program Files as MPC-3D. If MPC-BE is already installed, it stays alongside it and is not touched.
 3. The installer includes libbluray with its BD-J jars, and the Intel Media SDK decoder DLL (`libmfxsw64.dll`) used by the MVC 3D decoder. It does not include Java.
 4. The installer has a "3D requirements" page. It appears only when Java or 3D Vision is missing, and it has clickable links.
@@ -248,7 +250,7 @@ The installer uses Inno Setup 6 (6.7.4 was used):
 ISCC.exe distrib\mpc-be_setup.iss
 ```
 
-The result is `distrib\Output\MPC-3D.1.0.0.x64.exe`.
+The result is `distrib\Output\MPC-3D.0.1.0.beta.x64.exe`.
 
 ### For contributors
 

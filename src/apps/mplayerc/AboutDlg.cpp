@@ -55,6 +55,9 @@ BOOL CAboutDlg::OnInitDialog()
 #if (MPC_VERSION_STATUS == 0)
 	m_strVersionNumber.Append(L" dev");
 #endif
+#if (MPC3D_VERSION_BETA == 1)
+	m_strVersionNumber.Append(L" beta");
+#endif
 #ifdef _DEBUG
 	m_strVersionNumber.Append(L", Debug");
 #endif

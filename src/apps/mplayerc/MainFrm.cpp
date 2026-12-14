@@ -149,6 +149,9 @@ static LPCWSTR s_strPlayerTitle = "MPC-3D "
 #if (MPC_VERSION_STATUS == 0)
 	" dev"
 #endif
+#if (MPC3D_VERSION_BETA == 1)
+	" beta"
+#endif
 	;
 
 /////////////////////////////////////////////////////////////////////////////

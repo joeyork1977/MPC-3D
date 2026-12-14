@@ -43,10 +43,14 @@
 #define DO_MAKE_STR(x)          #x
 #define MAKE_STR(x)             DO_MAKE_STR(x)
 
-// MPC-3D's own version (based on MPC-BE 1.9.3)
-#define MPC_VERSION_MAJOR       1
-#define MPC_VERSION_MINOR       0
+// MPC-3D's own version (based on MPC-BE 1.9.3). Tag each release in git with the same number (e.g. 0.1.0),
+// or the build adds the count of commits since the last tag as a fourth number.
+#define MPC_VERSION_MAJOR       0
+#define MPC_VERSION_MINOR       1
 #define MPC_VERSION_PATCH       0
+
+// 1 - test versions before the public 1.0: " beta" after the version in the title, About box and installer
+#define MPC3D_VERSION_BETA      1
 
 #define MPC_VERSION_STATUS      1
 // MPC_VERSION_STATUS: 0 - dev; 1 - stable

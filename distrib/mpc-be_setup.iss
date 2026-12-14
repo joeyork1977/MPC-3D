@@ -48,6 +48,14 @@
 #else
   #define app_version    str(MPC_VERSION_MAJOR) + "." + str(MPC_VERSION_MINOR) + "." + str(MPC_VERSION_PATCH) + "." + str(MPC_VERSION_REV)
 #endif  
+; shown to people (file name, titles); AppVersion stays numeric
+#if MPC3D_VERSION_BETA == 1
+  #define app_version_text app_version + " beta"
+  #define app_file_version app_version + ".beta"
+#else
+  #define app_version_text app_version
+  #define app_file_version app_version
+#endif
 
 #define bin_dir        = "..\_bin"
 
@@ -55,8 +63,8 @@
 #define mpc_exe      = "mpc-3d.exe"
 #define mpc_ini      = "mpc-3d.ini"
 #define dxdir        = "MPC_components\DirectX\x64"
-#define BeveledLabel = app_name + " " + app_version
-#define Description  = app_name + " " + app_version
+#define BeveledLabel = app_name + " " + app_version_text
+#define Description  = app_name + " " + app_version_text
 #define VisualElementsManifest = "VisualElements\mpc-3d.VisualElementsManifest.xml"
 ; Folder names the player really uses: %APPDATA%\MPC-3D, HKCU\Software\MPC-3D, HKLM\Software\MPC-3D
 ; (the player restores its shaders from %ProgramData%\<shader_store>\)
@@ -65,12 +73,12 @@
 [Setup]
 AppId={{2A27D37C-4416-4E41-8166-E5C39B6A00EF}
 DefaultGroupName={#app_name}
-OutputBaseFilename={#app_name}.{#app_version}.x64
-UninstallDisplayName={#app_name} {#app_version}
+OutputBaseFilename={#app_name}.{#app_file_version}.x64
+UninstallDisplayName={#app_name} {#app_version_text}
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 AppName={#app_name}
-AppVerName={#app_name} {#app_version}
+AppVerName={#app_name} {#app_version_text}
 VersionInfoDescription={#app_name} Setup
 VersionInfoProductName={#app_name}
 AppVersion={#app_version}
@@ -83,7 +91,7 @@ AppCopyright=Copyright © {#copyright_year} all contributors, see Authors.txt
 VersionInfoCompany={#app_name} (based on MPC-BE)
 VersionInfoCopyright=Copyright © {#copyright_year}, MPC-BE Team and {#app_name} contributors
 VersionInfoProductVersion={#app_version}
-VersionInfoProductTextVersion={#app_version}
+VersionInfoProductTextVersion={#app_version_text}
 VersionInfoTextVersion={#app_version}
 VersionInfoVersion={#app_version}
 UninstallDisplayIcon={app}\{#mpc_exe}
