@@ -394,6 +394,13 @@ void CBDNavigator::ThreadProc()
 				// the first data of the new position: now the start time is known
 				m_bPendingNeedsData = false;
 				m_rtPendingStart = Rt90kTo(m_nLastTell);
+				if (m_pending != Pending::Seek && m_rtPendingStart < 10000000) {
+					// tell_time is the position after this first block, a little past where the playlist starts. Starting
+					// there skips the only picture of a one-frame clip (UP's 3D backdrop): nothing is shown, the clip never
+					// ends and the disc waits forever. Under a second in, the playlist is played from its beginning.
+					DLog(L"CBDNavigator : playlist start %I64d taken as 0", m_rtPendingStart.load());
+					m_rtPendingStart = 0;
+				}
 				if (m_pending == Pending::Seek) {
 					m_bPosted = true;
 					m_bPlayerBusy = true;
