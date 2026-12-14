@@ -210,6 +210,7 @@ BEGIN_MESSAGE_MAP(CMainFrame, CFrameWnd)
 	ON_MESSAGE(WM_BDNAV, OnBDNav)
 	ON_MESSAGE(WM_INFO_NO_JAVA, OnInfoNoJava)
 	ON_MESSAGE(WM_INFO_NO_3DVISION, OnInfoNo3DVision)
+	ON_MESSAGE(WM_INFO_NO_FPCUSTOM, OnInfoNoFramePackedCustom)
 
 	ON_MESSAGE_VOID(WM_SAVESETTINGS, SaveAppSettings)
 
@@ -333,8 +334,8 @@ BEGIN_MESSAGE_MAP(CMainFrame, CFrameWnd)
 	ON_COMMAND_RANGE(ID_ASPECTRATIO_START, ID_ASPECTRATIO_END, OnViewAspectRatio)
 	ON_UPDATE_COMMAND_UI_RANGE(ID_ASPECTRATIO_START, ID_ASPECTRATIO_END, OnUpdateViewAspectRatio)
 	ON_COMMAND(ID_ASPECTRATIO_NEXT, OnViewAspectRatioNext)
-	ON_COMMAND_RANGE(ID_STEREO3D_AUTO, ID_STEREO3D_SBS_HALF, OnViewStereo3DMode)
-	ON_UPDATE_COMMAND_UI_RANGE(ID_STEREO3D_AUTO, ID_STEREO3D_SBS_HALF, OnUpdateViewStereo3DMode)
+	ON_COMMAND_RANGE(ID_STEREO3D_AUTO, ID_STEREO3D_FRAMEPACKED_CUSTOM, OnViewStereo3DMode)
+	ON_UPDATE_COMMAND_UI_RANGE(ID_STEREO3D_AUTO, ID_STEREO3D_FRAMEPACKED_CUSTOM, OnUpdateViewStereo3DMode)
 	ON_UPDATE_COMMAND_UI(ID_STEREO3D_SWAP_LEFTRIGHT, OnUpdateViewSwapLeftRight)
 	ON_COMMAND(ID_STEREO3D_SWAP_LEFTRIGHT, OnViewSwapLeftRight)
 	ON_COMMAND_RANGE(ID_ONTOP_NEVER, ID_ONTOP_WHILEPLAYINGVIDEO, OnViewOntop)
@@ -4783,6 +4784,8 @@ void CMainFrame::OnFilePostOpenMedia(std::unique_ptr<OpenMediaData>& pOMD)
 		m_bFirstFSAfterLaunchOnFullScreen = true;
 	}
 
+	UpdateFramePackedCustomDispMode(); // already fullscreen: the 1920x2205 mode follows the file / mode change
+
 	if (!m_bAudioOnly && s.iStereo3DMode == STEREO3D_FRAMEPACKED_NV) {
 		ShowFramePackedRendererWarning();
 
@@ -8232,6 +8235,7 @@ int CMainFrame::GetStereo3DMvcOutputMode(int iStereo3DMode)
 	case STEREO3D_FRAMEPACKED_NV:    return MVC_OUTPUT_TopBottom;
 	case STEREO3D_SBS_FULL:          return MVC_OUTPUT_TopBottom; // the renderer puts the two halves side by side
 	case STEREO3D_SBS_HALF:          return MVC_OUTPUT_TopBottom;
+	case STEREO3D_FRAMEPACKED_CUSTOM: return MVC_OUTPUT_TopBottom;
 	}
 	return MVC_OUTPUT_Auto;
 }
@@ -8252,6 +8256,9 @@ int CMainFrame::GetStereo3DTransform(int iStereo3DMode, BOOL bMvcActive) const
 	if (iStereo3DMode == STEREO3D_SBS_HALF) {
 		return STEREO3D_TopBottom_to_SBS_Half;
 	}
+	if (iStereo3DMode == STEREO3D_FRAMEPACKED_CUSTOM) {
+		return STEREO3D_TopBottom_to_FramePacked;
+	}
 	return STEREO3D_AsIs;
 }
 
@@ -8269,7 +8276,7 @@ void CMainFrame::OnViewStereo3DMode(UINT nID)
 	CRenderersSettings& rs = s.m_VRSettings;
 
 	const int iNewMode = nID - ID_STEREO3D_AUTO;
-	ASSERT(iNewMode >= STEREO3D_AUTO && iNewMode <= STEREO3D_SBS_HALF);
+	ASSERT(iNewMode >= STEREO3D_AUTO && iNewMode <= STEREO3D_FRAMEPACKED_CUSTOM);
 
 	if (iNewMode == STEREO3D_FRAMEPACKED_NV && !Is3DVisionInstalled()) {
 		PostMessageW(WM_INFO_NO_3DVISION); // inform only (once per run); the mode is not changed
@@ -8320,8 +8327,9 @@ void CMainFrame::OnViewStereo3DMode(UINT nID)
 
 	// Entering/leaving the frame packed mode while in D3D fullscreen: leave D3D fullscreen first
 	// (restores the desktop mode), change the mode, then re-enter (forced display mode + device re-creation).
-	const bool bWasFramePacked = IsFramePackedNV();
-	const bool bWillBeFramePacked = iNewMode == STEREO3D_FRAMEPACKED_NV && rs.iVideoRenderer == VIDRNDT_EVR_CP;
+	// (NV and custom resolution differ in the display mode they force, so NV <-> custom counts as a change)
+	const int bWasFramePacked = IsFramePackedNV() ? 1 : IsFramePackedCustom() ? 2 : 0;
+	const int bWillBeFramePacked = rs.iVideoRenderer != VIDRNDT_EVR_CP ? 0 : iNewMode == STEREO3D_FRAMEPACKED_NV ? 1 : iNewMode == STEREO3D_FRAMEPACKED_CUSTOM ? 2 : 0;
 	bool bReenterD3DFS = false;
 	if (bWasFramePacked != bWillBeFramePacked && m_pD3DFS && IsD3DFullScreenMode()) {
 		bool bIsD3DFullscreen = false;
@@ -8332,7 +8340,8 @@ void CMainFrame::OnViewStereo3DMode(UINT nID)
 		}
 	}
 
-	const bool bSBSChanged = (s.iStereo3DMode == STEREO3D_SBS_FULL || s.iStereo3DMode == STEREO3D_SBS_HALF || iNewMode == STEREO3D_SBS_FULL || iNewMode == STEREO3D_SBS_HALF)
+	const bool bSBSChanged = (s.iStereo3DMode == STEREO3D_SBS_FULL || s.iStereo3DMode == STEREO3D_SBS_HALF || s.iStereo3DMode == STEREO3D_FRAMEPACKED_CUSTOM
+							  || iNewMode == STEREO3D_SBS_FULL || iNewMode == STEREO3D_SBS_HALF || iNewMode == STEREO3D_FRAMEPACKED_CUSTOM)
 							 && s.iStereo3DMode != iNewMode;
 	s.iStereo3DMode = iNewMode;
 
@@ -8349,6 +8358,10 @@ void CMainFrame::OnViewStereo3DMode(UINT nID)
 	rs.Stereo3DSets.bSwapLR = s.bStereo3DSwapLR;
 	if (m_pCAP) {
 		m_pCAP->SetStereo3DSettings(&rs.Stereo3DSets);
+	}
+
+	if (!bReenterD3DFS) {
+		UpdateFramePackedCustomDispMode(); // normal fullscreen: switch to / back from the 1920x2205 mode now
 	}
 
 	if (bReenterD3DFS) {
@@ -11309,7 +11322,13 @@ void CMainFrame::ToggleFullscreen(bool fToNearest, bool fSwitchScreenResWhenHasT
 		if (!m_bFirstFSAfterLaunchOnFullScreen) {
 			GetWindowRect(&m_lastWindowRect);
 		}
-		if (s.fullScreenModes.bEnabled == 1 && fSwitchScreenResWhenHasTo && (GetPlaybackMode() != PM_NONE)) {
+		if (IsFramePackedCustom() && fSwitchScreenResWhenHasTo && GetPlaybackMode() != PM_NONE && !m_bAudioOnly) {
+			CString strOSD;
+			ApplyFramePackedDispMode(strOSD); // independent of the auto change setting, before the window is sized to the monitor
+			if (!strOSD.IsEmpty()) {
+				m_OSD.DisplayMessage(OSD_TOPLEFT, strOSD, 3000);
+			}
+		} else if (s.fullScreenModes.bEnabled == 1 && fSwitchScreenResWhenHasTo && (GetPlaybackMode() != PM_NONE)) {
 			AutoChangeMonitorMode();
 		}
 		m_LastWindow_HM = MonitorFromWindow(m_hWnd, MONITOR_DEFAULTTONEAREST);
@@ -11344,7 +11363,9 @@ void CMainFrame::ToggleFullscreen(bool fToNearest, bool fSwitchScreenResWhenHasT
 
 		SetMenuBarVisibility(AFX_MBV_DISPLAYONFOCUS | AFX_MBV_DISPLAYONF10);
 	} else {
-		if (s.fullScreenModes.bEnabled == 1 && s.fullScreenModes.bApplyDefault) {
+		if (m_bFPDispModeChanged) {
+			RestoreFramePackedDispMode(); // frame packed (custom resolution): back to the desktop mode we replaced
+		} else if (s.fullScreenModes.bEnabled == 1 && s.fullScreenModes.bApplyDefault) {
 			CString strFullScreenMonitor = s.strFullScreenMonitor;
 			CString strFullScreenMonitorID = s.strFullScreenMonitorID;
 			if (strFullScreenMonitor == L"Current") {
@@ -11563,9 +11584,9 @@ void CMainFrame::ToggleD3DFullscreen(bool fSwitchScreenResWhenHasTo)
 		} else {
 			// Set the fullscreen display mode
 			CString strFramePackedOSD;
-			const bool bFramePacked = IsFramePackedNV();
+			const bool bFramePacked = IsFramePackedNV() || IsFramePackedCustom();
 			if (bFramePacked) {
-				// forced 1920x1080 @ 23/24 Hz, before the renderer's device goes fullscreen
+				// forced 1920x1080 @ 23/24 Hz (custom resolution mode: 1920x2205), before the renderer's device goes fullscreen
 				ApplyFramePackedDispMode(strFramePackedOSD);
 			} else if (s.fullScreenModes.bEnabled == 1 && fSwitchScreenResWhenHasTo) {
 				AutoChangeMonitorMode();
@@ -11606,6 +11627,10 @@ void CMainFrame::ToggleD3DFullscreen(bool fSwitchScreenResWhenHasTo)
 
 void CMainFrame::AutoChangeMonitorMode()
 {
+	if (IsFramePackedCustom()) {
+		return; // the display mode is the 1920x2205 one, not a per-fps one
+	}
+
 	const CAppSettings& s = AfxGetAppSettings();
 	CString strFullScreenMonitor = s.strFullScreenMonitor;
 	CString strFullScreenMonitorID = s.strFullScreenMonitorID;
@@ -11686,6 +11711,32 @@ bool CMainFrame::IsFramePackedNV() const
 {
 	const CAppSettings& s = AfxGetAppSettings();
 	return s.iStereo3DMode == STEREO3D_FRAMEPACKED_NV && s.m_VRSettings.iVideoRenderer == VIDRNDT_EVR_CP;
+}
+
+bool CMainFrame::IsFramePackedCustom() const
+{
+	const CAppSettings& s = AfxGetAppSettings();
+	return s.iStereo3DMode == STEREO3D_FRAMEPACKED_CUSTOM && s.m_VRSettings.iVideoRenderer == VIDRNDT_EVR_CP;
+}
+
+// Normal (non exclusive D3D) fullscreen only; ToggleD3DFullscreen does the D3D one. Switches to the 1920x2205 mode when the
+// custom resolution mode is on, gives the desktop mode back when it is not (mode changed away while fullscreen).
+void CMainFrame::UpdateFramePackedCustomDispMode()
+{
+	if (m_eMediaLoadState != MLS_LOADED || m_bAudioOnly || !m_bFullScreen || IsD3DFullScreenMode()) {
+		return;
+	}
+
+	if (IsFramePackedCustom()) {
+		CString strOSD;
+		bool bChanged = false;
+		const bool bOk = ApplyFramePackedDispMode(strOSD, &bChanged);
+		if (!strOSD.IsEmpty() && (bChanged || !bOk)) { // not at every clip when the mode is already set
+			m_OSD.DisplayMessage(OSD_TOPLEFT, strOSD, 3000);
+		}
+	} else if (m_bFPDispModeChanged && !IsFramePackedNV()) {
+		RestoreFramePackedDispMode();
+	}
 }
 
 bool CMainFrame::IsStereo3DMvcActive()
@@ -11779,6 +11830,27 @@ LRESULT CMainFrame::OnInfoNo3DVision(WPARAM wParam, LPARAM lParam)
 	return 0;
 }
 
+LRESULT CMainFrame::OnInfoNoFramePackedCustom(WPARAM wParam, LPARAM lParam)
+{
+	static bool bShown = false;
+	if (!bShown) {
+		bShown = true;
+		LeaveD3DFullscreenForDialog();
+		ShowInfoTaskDialog(m_hWnd, L"Frame packed (custom resolution) needs a 1920x2205 display mode",
+			L"This mode sends the HDMI frame-packed 3D layout (two 1920x1080 pictures with a 45-line gap) as a normal display mode. "
+			L"Many projectors and some TVs switch to 3D when they receive it. Add a custom resolution once, with the graphics driver's "
+			L"custom resolution setting or with CRU (Custom Resolution Utility):\n\n"
+			L"  Active: 1920 x 2205, refresh 23.976 Hz (or 24 Hz)\n"
+			L"  Total: 2750 x 2250, pixel clock 148.35 MHz (148.50 MHz for 24 Hz)\n"
+			L"  Horizontal: front porch 638, sync 44, positive\n"
+			L"  Vertical: front porch 4, sync 5, positive\n\n"
+			L"CRU: <a href=\"https://www.monitortests.com/forum/Thread-Custom-Resolution-Utility-CRU\">monitortests.com - Custom Resolution Utility</a>\n\n"
+			L"If your display does not switch to 3D with this mode, use Frame packed (NVIDIA 3D Vision) or a side by side / top-bottom mode "
+			L"with the display's own 3D setting.");
+	}
+	return 0;
+}
+
 void CMainFrame::ShowFramePackedRendererWarning()
 {
 	const CAppSettings& s = AfxGetAppSettings();
@@ -11791,6 +11863,8 @@ void CMainFrame::ShowFramePackedRendererWarning()
 }
 
 // Forces 1920x1080 @ 23.976 Hz (reported as 23) or 24 Hz for the frame packed 3D mode.
+// "Frame packed (custom resolution)" uses the same code with 1920x2205 (23.976 Hz, else 24 Hz, else any rate) and does not
+// depend on the file's fps; with no such mode on the monitor nothing is switched and a how-to dialog is posted once.
 // Independent of fullScreenModes (list and bEnabled). Must run BEFORE the renderer enters D3D fullscreen.
 // Returns true if the wanted mode is active afterwards; strOSD gets a message for the user either way.
 bool CMainFrame::ApplyFramePackedDispMode(CString& strOSD, bool* pbChanged/* = nullptr*/)
@@ -11798,9 +11872,11 @@ bool CMainFrame::ApplyFramePackedDispMode(CString& strOSD, bool* pbChanged/* = n
 	if (pbChanged) {
 		*pbChanged = false;
 	}
-	if (!IsFramePackedNV()) {
+	const bool bCustom = IsFramePackedCustom();
+	if (!IsFramePackedNV() && !bCustom) {
 		return false;
 	}
+	const int cyWant = bCustom ? 2205 : 1080;
 
 	const CAppSettings& s = AfxGetAppSettings();
 
@@ -11815,11 +11891,13 @@ bool CMainFrame::ApplyFramePackedDispMode(CString& strOSD, bool* pbChanged/* = n
 	}
 
 	double dFPS = m_dMediaInfoFPS;
-	if (dFPS <= 0.9) {
+	if (bCustom) {
+		dFPS = 24000.0 / 1001.0; // the HDMI frame packed timing is a 23.976 / 24 Hz one whatever the file's fps
+	} else if (dFPS <= 0.9) {
 		const REFTIME avg = GetAvgTimePerFrame();
 		dFPS = avg > 0.0 ? 1.0 / avg : 0.0;
 	}
-	if (dFPS <= 0.9 || dFPS > 1000.0 || m_pBDNav) {
+	if (dFPS <= 0.9 || dFPS > 1000.0 || (m_pBDNav && !bCustom)) {
 		// unknown, or a disc with menus (its intros and menus run at other rates, the movie at 23.976): one mode for
 		// the whole disc, the one of 3D Blu-ray video
 		dFPS = 24000.0 / 1001.0;
@@ -11841,7 +11919,7 @@ bool CMainFrame::ApplyFramePackedDispMode(CString& strOSD, bool* pbChanged/* = n
 			if (!GetDispMode(i, dm, strMonitor)) {
 				break;
 			}
-			if (dm.size.cx != 1920 || dm.size.cy != 1080 || dm.freq != hz || (dm.dmDisplayFlags & DM_INTERLACED)) {
+			if (dm.size.cx != 1920 || dm.size.cy != cyWant || dm.freq != hz || (dm.dmDisplayFlags & DM_INTERLACED)) {
 				continue;
 			}
 			if (!best.bValid || (dm.bpp == cur.bpp && best.bpp != cur.bpp)) {
@@ -11853,12 +11931,41 @@ bool CMainFrame::ApplyFramePackedDispMode(CString& strOSD, bool* pbChanged/* = n
 		}
 	}
 
+	if (!best.bValid && bCustom) {
+		// no 23.976 / 24 Hz variant: any 1920x2205 mode (the display may still take it)
+		for (DWORD i = 0; ; i++) {
+			dispmode dm;
+			if (!GetDispMode(i, dm, strMonitor)) {
+				break;
+			}
+			if (dm.size.cx != 1920 || dm.size.cy != cyWant || (dm.dmDisplayFlags & DM_INTERLACED)) {
+				continue;
+			}
+			if (!best.bValid || (dm.bpp == cur.bpp && best.bpp != cur.bpp)) {
+				best = dm;
+			}
+		}
+	}
+
 	if (!best.bValid) {
-		strOSD = ResStr(IDS_FRAMEPACKED_NO_DISPLAY_MODE);
+		if (bCustom) {
+			DLog(L"CMainFrame::ApplyFramePackedDispMode() : no 1920x2205 display mode on %s", strMonitor);
+			strOSD = L"Frame packed (custom resolution): no 1920x2205 display mode";
+			PostMessageW(WM_INFO_NO_FPCUSTOM); // how-to dialog, once per run
+		} else {
+			strOSD = ResStr(IDS_FRAMEPACKED_NO_DISPLAY_MODE);
+		}
 		return false;
 	}
 
-	strOSD.Format(ResStr(IDS_FRAMEPACKED_DISPLAY_MODE_FORMAT), best.freq == 23 ? L"23.976" : L"24");
+	if (bCustom) {
+		CString strHz;
+		strHz.Format(L"%d", best.freq);
+		strOSD.Format(L"Frame packed (custom resolution): 1920x2205 @ %s Hz", best.freq == 23 ? L"23.976" : strHz.GetString());
+		DLog(L"CMainFrame::ApplyFramePackedDispMode() : custom mode %dx%d @ %d Hz (%d bpp) on %s", best.size.cx, best.size.cy, best.freq, best.bpp, strMonitor);
+	} else {
+		strOSD.Format(ResStr(IDS_FRAMEPACKED_DISPLAY_MODE_FORMAT), best.freq == 23 ? L"23.976" : L"24");
+	}
 
 	if (cur.size == best.size && cur.bpp == best.bpp && cur.freq == best.freq) {
 		return true; // already set
@@ -18361,8 +18468,8 @@ void CMainFrame::OpenMedia(std::unique_ptr<OpenMediaData> pOMD)
 	// so a start in fullscreen gets the plain 3D device at once instead of a 9Ex device that is replaced right after
 	if (s.iStereo3DMode == STEREO3D_FRAMEPACKED_NV) {
 		s.m_VRSettings.Stereo3DSets.iTransform = STEREO3D_TopBottom_to_NV3D;
-	} else if (s.iStereo3DMode == STEREO3D_SBS_FULL || s.iStereo3DMode == STEREO3D_SBS_HALF) {
-		// same for side by side: the video size reported to the window layout depends on it
+	} else if (s.iStereo3DMode == STEREO3D_SBS_FULL || s.iStereo3DMode == STEREO3D_SBS_HALF || s.iStereo3DMode == STEREO3D_FRAMEPACKED_CUSTOM) {
+		// same for side by side / frame packed (custom resolution): the video size reported to the window layout depends on it
 		s.m_VRSettings.Stereo3DSets.iTransform = GetStereo3DTransform(s.iStereo3DMode, FALSE);
 	}
 
@@ -22394,8 +22501,25 @@ bool CMainFrame::GetBDNavMousePos(CPoint& pt)
 			x -= w;
 		}
 	}
+	int y = c.y - m_rcBDVideo.top;
+	int h = m_rcBDVideo.Height();
+	if (iMode == STEREO3D_FRAMEPACKED_CUSTOM) {
+		// frame packed layout 1080 : 45 : 1080, the menu is drawn in both eyes (same split as the renderer)
+		const int hEye = MulDiv(h, 1080, 2205);
+		const int yEye1 = MulDiv(h, 1125, 2205);
+		if (hEye <= 0) {
+			return false;
+		}
+		if (y >= yEye1) {
+			y -= yEye1;
+		} else if (y >= hEye) {
+			return false; // in the gap between the eyes
+		}
+		h = hEye;
+		y = std::min(y, h);
+	}
 	pt.x = MulDiv(x, m_szBDOverlay.cx, w);
-	pt.y = MulDiv(c.y - m_rcBDVideo.top, m_szBDOverlay.cy, m_rcBDVideo.Height());
+	pt.y = MulDiv(y, m_szBDOverlay.cy, h);
 	return true;
 }
 

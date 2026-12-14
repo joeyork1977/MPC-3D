@@ -142,6 +142,7 @@ enum : int {
 	STEREO3D_FRAMEPACKED_NV,
 	STEREO3D_SBS_FULL,  // appended: ini values of the older modes stay valid
 	STEREO3D_SBS_HALF,
+	STEREO3D_FRAMEPACKED_CUSTOM, // HDMI frame packed layout as a normal 1920x2205 display mode
 };
 
 // Enumeration for MCE remote control (careful : add 0x010000 for all keys!)
@@ -623,7 +624,7 @@ public:
 
 	int				iStereo3DMode;
 	// the modes drawn by our EVR (CP) renderer from the MVC decoder's top/bottom output
-	static bool Stereo3DNeedsEvrMvc(int mode) { return mode == STEREO3D_FRAMEPACKED_NV || mode == STEREO3D_SBS_FULL || mode == STEREO3D_SBS_HALF; }
+	static bool Stereo3DNeedsEvrMvc(int mode) { return mode == STEREO3D_FRAMEPACKED_NV || mode == STEREO3D_SBS_FULL || mode == STEREO3D_SBS_HALF || mode == STEREO3D_FRAMEPACKED_CUSTOM; }
 	// renderer and MVC decoder setting from before Frame packed switched them (-1: nothing to restore)
 	int				iFramePackedPrevRenderer;
 	bool			bFramePackedPrevMvc;

@@ -38,6 +38,7 @@ enum : UINT {
 	WM_BDNAV,
 	WM_INFO_NO_JAVA,        // show the "BD-J menus need Java" dialog (posted, shown outside the open sequence)
 	WM_INFO_NO_3DVISION,    // show the "frame packed 3D needs NVIDIA 3D Vision" dialog
+	WM_INFO_NO_FPCUSTOM,    // show the "frame packed (custom resolution) needs a 1920x2205 display mode" dialog
 
 	SETPAGEFOCUS            = WM_APP + 252,
 	EDIT_BUTTON_LEFTCLICKED = WM_APP + 842,

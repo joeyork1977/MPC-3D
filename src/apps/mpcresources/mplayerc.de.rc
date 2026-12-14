@@ -1732,6 +1732,7 @@ BEGIN
             MENUITEM "&Half Over/Under",              ID_STEREO3D_HALFOVERUNDER
             MENUITEM "&Over/Under",                   ID_STEREO3D_OVERUNDER
             MENUITEM "Frame-Packing (NVIDIA 3D Vision)", ID_STEREO3D_FRAMEPACKED_NV
+            MENUITEM "Frame packed (custom 1920x2205 resolution)", ID_STEREO3D_FRAMEPACKED_CUSTOM
             MENUITEM "Side by side, full (3840x1080)", ID_STEREO3D_SBS_FULL
             MENUITEM "Side by side, half (1920x1080)", ID_STEREO3D_SBS_HALF
             MENUITEM SEPARATOR
@@ -1915,6 +1916,7 @@ BEGIN
             MENUITEM "&Half Over/Under",              ID_STEREO3D_HALFOVERUNDER
             MENUITEM "&Over/Under",                   ID_STEREO3D_OVERUNDER
             MENUITEM "Frame-Packing (NVIDIA 3D Vision)", ID_STEREO3D_FRAMEPACKED_NV
+            MENUITEM "Frame packed (custom 1920x2205 resolution)", ID_STEREO3D_FRAMEPACKED_CUSTOM
             MENUITEM "Side by side, full (3840x1080)", ID_STEREO3D_SBS_FULL
             MENUITEM "Side by side, half (1920x1080)", ID_STEREO3D_SBS_HALF
             MENUITEM SEPARATOR
@@ -2007,6 +2009,7 @@ BEGIN
                 MENUITEM "&Half Over/Under",              ID_STEREO3D_HALFOVERUNDER
                 MENUITEM "&Over/Under",                   ID_STEREO3D_OVERUNDER
                 MENUITEM "Frame-Packing (NVIDIA 3D Vision)", ID_STEREO3D_FRAMEPACKED_NV
+                MENUITEM "Frame packed (custom 1920x2205 resolution)", ID_STEREO3D_FRAMEPACKED_CUSTOM
                 MENUITEM "Side by side, full (3840x1080)", ID_STEREO3D_SBS_FULL
                 MENUITEM "Side by side, half (1920x1080)", ID_STEREO3D_SBS_HALF
                 MENUITEM SEPARATOR
@@ -2088,6 +2091,7 @@ BEGIN
             MENUITEM "&Half Over/Under",              ID_STEREO3D_HALFOVERUNDER
             MENUITEM "&Over/Under",                   ID_STEREO3D_OVERUNDER
             MENUITEM "Frame-Packing (NVIDIA 3D Vision)", ID_STEREO3D_FRAMEPACKED_NV
+            MENUITEM "Frame packed (custom 1920x2205 resolution)", ID_STEREO3D_FRAMEPACKED_CUSTOM
             MENUITEM "Side by side, full (3840x1080)", ID_STEREO3D_SBS_FULL
             MENUITEM "Side by side, half (1920x1080)", ID_STEREO3D_SBS_HALF
             MENUITEM SEPARATOR

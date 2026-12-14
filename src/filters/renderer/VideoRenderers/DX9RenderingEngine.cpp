@@ -1482,7 +1482,7 @@ HRESULT CDX9RenderingEngine::Resize(IDirect3DTexture9* pTexture, const CRect& sr
 
 		// check intermediate texture
 		UINT texWidth = std::min<UINT>(w2, m_Caps.MaxTextureWidth);
-		UINT texHeight = std::min<UINT>((IsNV3DStacked() || IsSBSStacked()) ? m_nativeVideoSize.cy / 2 : m_nativeVideoSize.cy, m_Caps.MaxTextureHeight); // NV3D/SBS: one eye (top or bottom half) is resized
+		UINT texHeight = std::min<UINT>((IsNV3DStacked() || IsSBSStacked() || IsFramePackedCustomStacked()) ? m_nativeVideoSize.cy / 2 : m_nativeVideoSize.cy, m_Caps.MaxTextureHeight); // NV3D/SBS: one eye (top or bottom half) is resized
 		D3DSURFACE_DESC desc;
 
 		if (m_pResizeTexture && m_pResizeTexture->GetLevelDesc(0, &desc) == D3D_OK) {
@@ -2336,6 +2336,14 @@ STDMETHODIMP_(SIZE) CDX9RenderingEngine::GetVideoSize()
 		}
 	}
 
+	if (IsFramePackedCustom()) {
+		// one eye is W x H (stacked W x 2H frame, or a 2D frame W x H); the picture is eye, gap of 45/1080 of H, eye
+		if (IsFramePackedCustomStacked()) {
+			size.cy /= 2;
+		}
+		size.cy = size.cy * 2 + (LONG)std::lround(size.cy * 45.0 / 1080.0);
+	}
+
 	if (m_iRotation == 90 || m_iRotation == 270) {
 		std::swap(size.cx, size.cy);
 	}
@@ -2360,6 +2368,14 @@ STDMETHODIMP_(SIZE) CDX9RenderingEngine::GetVideoSizeAR()
 		if (m_Stereo3DSets.iTransform == STEREO3D_TopBottom_to_SBS_Full) {
 			size.cx *= 2;
 		}
+	}
+
+	if (IsFramePackedCustom()) {
+		// size.cx is the display width of one eye (for a stacked frame too), size.cy the height of one eye or of both
+		if (IsFramePackedCustomStacked()) {
+			size.cy /= 2;
+		}
+		size.cy = size.cy * 2 + (LONG)std::lround(size.cy * 45.0 / 1080.0);
 	}
 
 	if (m_iRotation == 90 || m_iRotation == 270) {

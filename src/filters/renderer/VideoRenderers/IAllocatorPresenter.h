@@ -45,6 +45,7 @@ enum {
 	STEREO3D_TopBottom_to_NV3D, // requires a plain (non-Ex) D3D9 device, see CDX9AllocatorPresenter::CreateDevice
 	STEREO3D_TopBottom_to_SBS_Full, // frame W x 2H (or 2D W x H) -> both eyes side by side, reported size 2W x H
 	STEREO3D_TopBottom_to_SBS_Half, // same, each eye squeezed to half the width, reported size W x H
+	STEREO3D_TopBottom_to_FramePacked, // left eye on top, 45/1080 gap, right eye below: reported size W x (2H + gap)
 };
 
 enum :int {

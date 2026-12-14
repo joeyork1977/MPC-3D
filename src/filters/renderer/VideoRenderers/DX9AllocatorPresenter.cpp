@@ -1600,7 +1600,9 @@ STDMETHODIMP_(bool) CDX9AllocatorPresenter::Paint(bool fAll)
 	const bool bNV3DStereo = bNV3D && m_bIsFullscreen;
 	// STEREO3D_TopBottom_to_SBS_Full/Half: both eyes are rendered into the left/right half of the video rect (any device, windowed or fullscreen)
 	const bool bSBS = (IsSBSMode() && !m_bPreviewMode);
-	const bool bStereo3DTransform = (m_Stereo3DSets.iTransform != STEREO3D_AsIs && !m_bPreviewMode && !bNV3D && !bSBS);
+	// STEREO3D_TopBottom_to_FramePacked: both eyes are rendered into the top / bottom part of the video rect, a black gap between them
+	const bool bFP = (IsFramePackedCustom() && !m_bPreviewMode);
+	const bool bStereo3DTransform = (m_Stereo3DSets.iTransform != STEREO3D_AsIs && !m_bPreviewMode && !bNV3D && !bSBS && !bFP);
 
 	m_pDevice9->BeginScene();
 
@@ -1617,7 +1619,7 @@ STDMETHODIMP_(bool) CDX9AllocatorPresenter::Paint(bool fAll)
 	CRect rSrcPri(CPoint(0, 0), m_windowRect.Size());
 	CRect rDstPri(m_windowRect);
 
-	if (bSBS && IsSBSStacked()) {
+	if ((bSBS && IsSBSStacked()) || (bFP && IsFramePackedCustomStacked())) {
 		// per eye: W x H, the left eye is the top half of the native frame (the stacked test is shared with NV3D)
 		rSrcVid.bottom = m_nativeVideoSize.cy / 2;
 	}
@@ -1671,14 +1673,14 @@ STDMETHODIMP_(bool) CDX9AllocatorPresenter::Paint(bool fAll)
 		// diagnostics: one line whenever the NV3D state of the presenters changes
 		static int s_lastNV3DState = -1;
 		static const void* s_lastPresenter = nullptr; // also log the first frame of every renderer
-		const int state = (bNV3D ? 1 : 0) | (bNV3DStereo ? 2 : 0) | (m_pD3D9Ex ? 4 : 0) | (IsNV3DStacked() ? 8 : 0) | (bSBS ? 16 : 0) | (IsSBSStacked() ? 32 : 0);
+		const int state = (bNV3D ? 1 : 0) | (bNV3DStereo ? 2 : 0) | (m_pD3D9Ex ? 4 : 0) | (IsNV3DStacked() ? 8 : 0) | (bSBS ? 16 : 0) | (IsSBSStacked() ? 32 : 0) | (bFP ? 64 : 0) | (IsFramePackedCustomStacked() ? 128 : 0);
 		if (state != s_lastNV3DState || s_lastPresenter != this) {
 			s_lastNV3DState = state;
 			s_lastPresenter = this;
 			D3DSURFACE_DESC bbd = {};
 			pBackBuffer->GetDesc(&bbd);
-			DLog(L"CDX9AllocatorPresenter::Paint() NV3D=%d stereo=%d SBS=%d 9Ex=%d stacked=%d transform=%d fullscreen=%d video %dx%d backbuffer %ux%u",
-				 bNV3D, bNV3DStereo, bSBS, !!m_pD3D9Ex, IsNV3DStacked() || IsSBSStacked(), m_Stereo3DSets.iTransform, m_bIsFullscreen,
+			DLog(L"CDX9AllocatorPresenter::Paint() NV3D=%d stereo=%d SBS=%d FP=%d 9Ex=%d stacked=%d transform=%d fullscreen=%d video %dx%d backbuffer %ux%u",
+				 bNV3D, bNV3DStereo, bSBS, bFP, !!m_pD3D9Ex, IsNV3DStacked() || IsSBSStacked() || IsFramePackedCustomStacked(), m_Stereo3DSets.iTransform, m_bIsFullscreen,
 				 m_nativeVideoSize.cx, m_nativeVideoSize.cy, bbd.Width, bbd.Height);
 		}
 	}
@@ -1726,6 +1728,42 @@ STDMETHODIMP_(bool) CDX9AllocatorPresenter::Paint(bool fAll)
 
 		// no clear between the eyes. The scissor rect keeps the full size passes of RenderVideo (screen space shaders, final pass)
 		// inside the half of the eye that is being drawn.
+		m_pDevice9->SetRenderState(D3DRS_SCISSORTESTENABLE, TRUE);
+		for (int eye = 0; eye < 2; eye++) {
+			const RECT rcScissor = rWndEye[eye];
+			m_pDevice9->SetScissorRect(&rcScissor);
+
+			hr = RenderVideo(pBackBuffer, rSrcEye[eye], rDstEye[eye]);
+
+			m_pDevice9->SetRenderTarget(0, pBackBuffer);
+			// left eye shifted right, right eye shifted left for a positive offset: the subtitle is in front of the screen
+			DrawOverlays(eye ? -xSubOffset : xSubOffset, rWndEye[eye], rDstEye[eye]);
+		}
+		m_pDevice9->SetRenderState(D3DRS_SCISSORTESTENABLE, FALSE);
+
+		// statistics once, over the whole picture
+		if (m_ExtraSets.iDisplayStats) {
+			DrawStats();
+		}
+	} else if (bFP) {
+		const int xSubOffset = GetStereoSubtitlesOffset(m_rtNow);
+		// eye 0 (left) = top half of the frame, eye 1 (right) = bottom half; "Swap eyes" is done by the MVC decoder.
+		// A 2D frame goes to both eyes.
+		const CRect rSrcEye[2] = {
+			rSrcVid,
+			IsFramePackedCustomStacked() ? CRect(0, rSrcVid.bottom, m_nativeVideoSize.cx, rSrcVid.bottom * 2) : rSrcVid
+		};
+		// the video rect is 1080 : 45 : 1080 (eye, gap, eye); the gap stays black from the Clear above.
+		// At 2205 lines this is exactly lines 0..1080 and 1125..2205.
+		const int hVid = rDstVid.Height();
+		const int yEye0Bottom = rDstVid.top + MulDiv(hVid, 1080, 2205);
+		const int yEye1Top = rDstVid.top + MulDiv(hVid, 1125, 2205);
+		const CRect rDstEye[2] = { CRect(rDstVid.left, rDstVid.top, rDstVid.right, yEye0Bottom), CRect(rDstVid.left, yEye1Top, rDstVid.right, rDstVid.bottom) };
+		// window rect of an eye: its video rect extended to the window width
+		const CRect rWndEye[2] = { CRect(rSrcPri.left, rDstEye[0].top, rSrcPri.right, rDstEye[0].bottom), CRect(rSrcPri.left, rDstEye[1].top, rSrcPri.right, rDstEye[1].bottom) };
+
+		// no clear between the eyes. The scissor rect keeps the full size passes of RenderVideo (screen space shaders, final pass)
+		// inside the eye that is being drawn.
 		m_pDevice9->SetRenderState(D3DRS_SCISSORTESTENABLE, TRUE);
 		for (int eye = 0; eye < 2; eye++) {
 			const RECT rcScissor = rWndEye[eye];

@@ -473,6 +473,10 @@ private:
 
 	// Stereo 3D "Frame packed (NVIDIA 3D Vision)": forced 1920x1080 @ 23/24 Hz display mode
 	bool IsFramePackedNV() const;
+	// Stereo 3D "Frame packed (custom 1920x2205 resolution)": the HDMI frame packed layout as a normal display mode,
+	// switched to while fullscreen. Shares ApplyFramePackedDispMode/RestoreFramePackedDispMode with the NV mode.
+	bool IsFramePackedCustom() const;
+	void UpdateFramePackedCustomDispMode();
 
 	// MPC-3D: menu drawn inside the frame packed 3D picture (popup menus can't be shown in exclusive fullscreen)
 	struct Menu3DEntry {
@@ -1374,6 +1378,7 @@ public:
 	afx_msg LRESULT OnBDNav(WPARAM wParam, LPARAM lParam);
 	afx_msg LRESULT OnInfoNoJava(WPARAM wParam, LPARAM lParam);
 	afx_msg LRESULT OnInfoNo3DVision(WPARAM wParam, LPARAM lParam);
+	afx_msg LRESULT OnInfoNoFramePackedCustom(WPARAM wParam, LPARAM lParam);
 	BOOL OpenBD(const CString& path, REFERENCE_TIME rtStart, BOOL bAddRecent);
 
 	// TRUE if the file name is "index.bdmv"

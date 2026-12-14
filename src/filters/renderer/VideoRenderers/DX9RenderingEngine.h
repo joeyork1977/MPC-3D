@@ -147,6 +147,10 @@ namespace DSObjects
 		// STEREO3D_TopBottom_to_SBS_Full/Half: both eyes side by side, from a stacked frame (same rule as NV3D) or a 2D frame
 		bool IsSBSMode() const { return m_Stereo3DSets.iTransform == STEREO3D_TopBottom_to_SBS_Full || m_Stereo3DSets.iTransform == STEREO3D_TopBottom_to_SBS_Half; }
 		bool IsSBSStacked() const { return IsSBSMode() && IsStackedFrame(); }
+		// STEREO3D_TopBottom_to_FramePacked: HDMI frame packing layout, left eye on top, 45/1080 gap, right eye below
+		// (stacked frame W x 2H, or a 2D frame W x H shown in both eyes). The gap is always round(H * 45 / 1080).
+		bool IsFramePackedCustom() const { return m_Stereo3DSets.iTransform == STEREO3D_TopBottom_to_FramePacked; }
+		bool IsFramePackedCustomStacked() const { return IsFramePackedCustom() && IsStackedFrame(); }
 		// copies the finished eye image (the whole pBackBuffer) into the left (eye 0) or right (eye 1) half of m_pNV3DSurface
 		HRESULT NV3DCopyEye(IDirect3DSurface9* pBackBuffer, int eye);
 		// writes the NV3D signature into the last row of m_pNV3DSurface and StretchRect's it to pBackBuffer
