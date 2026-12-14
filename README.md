@@ -1,0 +1,269 @@
+# MPC-3D
+
+MPC-3D 1.0.0 is a 64-bit video player for Windows 10 and 11. It plays 3D Blu-rays from a PC and sends real HDMI 1.4a frame-packed 3D to your TV or projector, with a full 1920x1080 picture for each eye. This is what PowerDVD with NVIDIA 3D Vision used to do. It also outputs side-by-side and top-bottom 3D for passive and other 3D displays.
+
+MPC-3D is based on [MPC-BE](https://github.com/Aleksoid1978/MPC-BE) 1.9.3. It plays everything MPC-BE plays.
+
+- Repository: https://github.com/joeyork1977/MPC-3D
+- License: GPL v3 (see `LICENSE.txt`)
+- Platform: Windows 10/11, x64 only
+
+## What it plays
+
+- Everything MPC-BE plays: MKV, MP4, AVI, TS, 2D Blu-ray, DVD, and so on.
+- 3D Blu-ray as a decrypted `.iso`, a disc folder, or a disc. Disc menus work, both HDMV menus and Java (BD-J) menus, through libbluray.
+- MVC 3D video in MKV, for example full 3D rips made with MakeMKV. You get the same 3D output, but no menus.
+- Full top-bottom files (1920x2160, one eye above the other). These are treated as 3D.
+
+Notes:
+
+- The `.iso` must already be decrypted. MPC-3D does not remove AACS or BD+ copy protection.
+- Half side-by-side and half top-bottom files (both eyes squeezed into 1920x1080) play, but the 3D modes do not convert them yet. Use your TV's own SBS or TB mode for those files.
+- By default, Blu-rays open with the disc menu. You can change this so the main movie plays directly. See [Settings specific to MPC-3D](#settings-specific-to-mpc-3d).
+
+## 3D output modes
+
+Right-click the picture and choose **Stereo 3D Mode**. The menu lists these entries, in this order:
+
+1. Auto
+2. Mono
+3. Row Interleaved
+4. Row Interleaved (2x)
+5. Half OverUnder
+6. OverUnder
+7. **Frame packed (NVIDIA 3D Vision)**
+8. **Frame packed (custom 1920x2205 resolution)**
+9. **Side by side, full (3840x1080)**
+10. **Side by side, half (1920x1080)**
+11. **Swap Left/Right**
+
+Auto through OverUnder are MPC-BE's own modes. The four modes added by MPC-3D are the ones in bold, numbers 7 to 10.
+
+| Mode | What it sends | What it needs | Who it is for |
+| --- | --- | --- | --- |
+| **Frame packed (NVIDIA 3D Vision)** | True HDMI 1.4a frame-packed signal with the 3D flag, 1920x1080 per eye | NVIDIA GPU, the 3D Vision stereo driver, exclusive full screen | Any HDMI 1.4a 3D TV |
+| **Frame packed (custom 1920x2205 resolution)** | The frame-packing layout drawn by the player at 1920x2205, in a custom display mode | Any GPU (AMD, Intel, NVIDIA), a custom 1920x2205 mode created once, a display that switches to 3D from the timing alone | Many projectors |
+| **Side by side, full (3840x1080)** | Left eye on the left half, right eye on the right half, full resolution each | A display that accepts 3840x1080 SBS | SBS-capable displays |
+| **Side by side, half (1920x1080)** | Both eyes squeezed horizontally into one 1920x1080 picture | A TV or projector set to its own SBS 3D mode | Passive TVs and similar |
+
+The existing **OverUnder** and **Half OverUnder** modes are the top-bottom equivalents of the side-by-side modes.
+
+What the modes have in common:
+
+- When you choose a frame-packed or side-by-side mode, the player switches itself to the EVR (custom presenter) renderer and the MVC 3D decoder. It shows the message "3D: switched to the EVR (CP) renderer and the MVC 3D decoder". When you leave those modes, your previous choice is restored.
+- Disc menus, subtitles and on-screen messages are drawn once per eye. Subtitles use the disc's per-frame 3D depth, so they appear in front of the picture. The idle logo is also drawn once per eye, with depth.
+- **Swap Left/Right** swaps the eyes. The on-screen message shows the eye order.
+
+### Frame packed (NVIDIA 3D Vision)
+
+- Uses the NVIDIA 3D Vision stereo driver to send a true HDMI 1.4a frame-packed signal with the 3D flag. Any HDMI 1.4a 3D TV switches into 3D.
+- Works only in exclusive full screen. In a window the picture is 2D (left eye only).
+- Full screen switches the display to 1920x1080 at 23.976 Hz (or 24 Hz). Press Esc to leave full screen and restore the desktop mode.
+- One 3D device is kept for the whole disc, including the menus.
+- Tested with: RTX 3080, GeForce driver 610.88, Windows 11, LG OLED65E6P through an Onkyo AV receiver.
+
+### Frame packed (custom 1920x2205 resolution)
+
+- Works with any GPU. It does not need 3D Vision.
+- The player draws the HDMI frame-packing layout itself: left eye on top, a 45-line gap, right eye below, 1920x2205 in total.
+- Only while in full screen, it switches the monitor to a custom 1920x2205 display mode. It prefers 23.976 Hz, then 24 Hz. The desktop mode is restored afterwards.
+- You must create that display mode once. See [One-time setup](#one-time-setup-for-each-frame-packed-mode).
+- Important: this works only with displays that switch to 3D from the 1920x2205 timing alone. Many projectors do. Displays that need the HDMI 3D flag stay in 2D and show only the top 1080 lines (the left eye). The LG OLED E6 used for testing is one of these. Use the NVIDIA mode or the SBS/OverUnder modes for such displays.
+- The idea comes from users running MPC-BE with a custom 1920x2205 mode on projectors.
+
+## Requirements
+
+- Windows 10 or 11, 64-bit.
+- A 3D display. For the frame-packed modes it must support HDMI 1.4a frame packing. For the other modes it must support SBS or TB. Any AV receiver in the chain must pass 3D.
+- For Java (BD-J) disc menus, which most 3D Blu-rays use: a 64-bit Java runtime, version 8 or newer, installed separately. Java is not bundled.
+  - The player finds Java through `JAVA_HOME`, the registry (Oracle/JavaSoft, Eclipse Adoptium/Temurin, Azul Zulu, Microsoft), or `java.exe` on `PATH`.
+  - A 32-bit Java is not enough.
+  - Recommended: [Eclipse Temurin JRE 21](https://adoptium.net/temurin/releases/?os=windows&arch=x64&package=jre) (or any LTS), Windows x64.
+  - Alternative: Oracle Java 8, "Windows Offline (64-bit)", from https://www.java.com/en/download/manual.jsp
+  - If no usable Java is found, the player tells you once. Without Java, discs with HDMV menus and plain movie playback still work.
+- For **Frame packed (NVIDIA 3D Vision)**: an NVIDIA GPU with a current GeForce driver, plus the NVIDIA 3D Vision stereo driver from GeForce driver 425.31 (April 2019, the last driver that had 3D Vision), installed alongside it with [3D Fix Manager](https://helixmod.blogspot.com/2017/05/3d-fix-manager.html). The player detects whether 3D Vision is installed and explains this once if it is not.
+- For **Frame packed (custom 1920x2205 resolution)**: any GPU, a display that enters 3D from the 1920x2205 timing, and the custom mode created once.
+
+## Install
+
+1. Download `MPC-3D.1.0.0.x64.exe`. It is attached to the GitHub Releases page when a release is published.
+2. Run it. It installs into Program Files as MPC-3D. If MPC-BE is already installed, it stays alongside it and is not touched.
+3. The installer includes libbluray with its BD-J jars, and the Intel Media SDK decoder DLL (`libmfxsw64.dll`) used by the MVC 3D decoder. It does not include Java.
+4. The installer has a "3D requirements" page. It appears only when Java or 3D Vision is missing, and it has clickable links.
+5. The installer is not code-signed, so Windows SmartScreen may say "Windows protected your PC". Choose **More info**, then **Run anyway**.
+
+The program is `mpc-3d.exe`.
+
+## One-time setup for each frame-packed mode
+
+### NVIDIA 3D Vision
+
+1. Install the current GeForce driver.
+2. Install the 3D Vision stereo driver from GeForce driver 425.31 alongside it, using [3D Fix Manager](https://helixmod.blogspot.com/2017/05/3d-fix-manager.html). Choose the "Windows registry" install mode.
+3. Run the **GeForce 3D Vision setup** wizard and go to the end, through every page. If you close it early, stereo stays off and the TV will not switch to 3D.
+
+### Custom 1920x2205 mode
+
+Create a custom display mode once, with [CRU (Custom Resolution Utility)](https://www.monitortests.com/forum/Thread-Custom-Resolution-Utility-CRU) or your GPU's control panel. Use these timings for 1080p24 frame packing:
+
+| Setting | Value |
+| --- | --- |
+| Active | 1920x2205 |
+| Total | 2750x2250 |
+| Horizontal front porch | 638 |
+| Horizontal sync | 44 |
+| Vertical front porch | 4 |
+| Vertical sync | 5 |
+| Vertical back porch | 36 |
+| Pixel clock | 148.5 MHz at 24 Hz, 148.35 MHz at 23.976 Hz |
+
+If the mode is missing, the player shows a one-time message with these timings and the CRU link.
+
+## Playing a 3D disc
+
+1. Open the `.iso`, the disc folder, or the disc. The disc menu appears by default.
+2. Right-click the picture and choose **Stereo 3D Mode**, then the mode you want. For example, **Frame packed (NVIDIA 3D Vision)**.
+3. Go full screen. For the frame-packed modes the display switches to its 3D mode (1920x1080 at 23.976 or 24 Hz for NVIDIA, 1920x2205 for the custom mode) and the TV or projector goes into 3D.
+4. Press Esc to leave full screen. The desktop mode is restored.
+
+For MVC 3D video in MKV, open the file and choose the mode in the same way. There are no menus.
+
+If your picture has the eyes the wrong way round, choose **Swap Left/Right**.
+
+## Controls in 3D fullscreen
+
+Normal Windows menus cannot appear in exclusive full screen. Use the on-screen 3D menu instead.
+
+- Right-click opens the on-screen 3D menu at the click point. It follows the mouse.
+- Mouse wheel or arrow keys move through the menu.
+- Left-click or Enter chooses an item.
+- Right-click or Backspace goes back.
+- Esc closes the menu.
+- In disc menus, use the arrow keys and Enter, or the mouse.
+
+| Key | Action |
+| --- | --- |
+| W | Subtitles on/off |
+| S | Next subtitle track |
+| Shift+S | Previous subtitle track |
+| Space | Play/pause |
+| Esc | Leave full screen |
+| Alt+F4 | Quit, even in full screen |
+
+## Settings specific to MPC-3D
+
+Go to Options, then **Playback**, then the **DVD-Video** page. MPC-3D adds two settings there:
+
+- **Blu-ray: show the disc menu (otherwise play the main movie)**. On by default.
+- **Blu-ray: let MPC-3D choose the subtitles (else follow the disc)**. Off by default, so the disc menu's own subtitle choice is followed.
+
+Other changes from MPC-BE:
+
+- Window size and position are remembered by default.
+- The MPC-BE online update check was removed.
+
+## Troubleshooting
+
+**The TV does not switch to 3D in NVIDIA mode.**
+Finish every page of the 3D Vision setup wizard. Make sure the player is in full screen. If there is an AV receiver in the chain, check that it passes 3D.
+
+**The NVIDIA overlay says "1920x1080@60Hz not 3D compatible".**
+Please report it as an issue.
+
+**The custom mode shows only the top picture, or stays 2D.**
+Your display needs the HDMI 3D flag, which the custom mode cannot send. Use the NVIDIA mode, or use the SBS or OverUnder modes with the TV's own 3D setting.
+
+**Java menus do not appear, or the disc plays the main movie or a black screen.**
+Install a 64-bit Java. See [Requirements](#requirements).
+
+**Something else is wrong.**
+Report it as a GitHub issue. Include the disc name, the 3D mode, your GPU and driver, and your display.
+
+## Building from source
+
+The base build is the same as MPC-BE's. `docs/Compilation.txt` has the full MPC-BE build guide. This section summarizes it and adds what MPC-3D needs on top.
+
+### Base build
+
+1. Install Visual Studio 2022 (MPC-3D is tested with MSVC toolset 14.44). Select Desktop development with C++, including the C++ ATL and C++ MFC components, and the Windows SDK.
+2. Download the MSYS/MinGW-w64 GCC package listed in `docs/Compilation.txt` and unpack it to `C:\MSYS`. It is used to build FFmpeg.
+3. Clone with submodules:
+
+   ```
+   git clone --recursive https://github.com/joeyork1977/MPC-3D.git
+   ```
+
+4. Create `environments.bat` in the repository root as described in `docs/Compilation.txt`.
+5. Open `mpc-be.sln` in Visual Studio and build **Release | x64**.
+
+The output is `_bin\mpc-be_x64\mpc-3d.exe`.
+
+### libbluray
+
+libbluray is not in the repository. Build it once and copy the result next to `mpc-3d.exe`, into `_bin\mpc-be_x64`, before you run the player or build the installer.
+
+MPC-3D uses unmodified [libbluray](https://code.videolan.org/videolan/libbluray) 1.5.2 (tag `1.5.2`), with libudfread embedded and FreeType 2.15.0 for BD-J menu text. It is built with Meson and Ninja, using the same MinGW-w64 GCC as the base build. You also need a JDK (Temurin 21 was used) and Apache Ant 1.10 on `PATH`; Ant builds the jars.
+
+1. Save a Meson native file, for example `native64.ini`:
+
+   ```ini
+   [binaries]
+   c = 'C:/MSYS/mingw/bin/x86_64-w64-mingw32-gcc.exe'
+   ar = 'C:/MSYS/mingw/bin/x86_64-w64-mingw32-ar.exe'
+   windres = 'C:/MSYS/mingw/bin/x86_64-w64-mingw32-windres.exe'
+   strip = 'C:/MSYS/mingw/bin/strip.exe'
+   [host_machine]
+   system = 'windows'
+   cpu_family = 'x86_64'
+   cpu = 'x86_64'
+   endian = 'little'
+   ```
+
+2. Build FreeType 2.15.0 with Meson and the same native file, and install it into a prefix folder (`meson setup ... --prefix=<prefix>`, then `meson install`).
+3. Put the [libudfread](https://code.videolan.org/videolan/libudfread) source into libbluray's `subprojects\libudfread` folder.
+4. Configure and install libbluray into the same prefix, so it finds FreeType:
+
+```
+meson setup build --native-file native64.ini --prefix=<prefix> ^
+  --pkg-config-path=<prefix>/lib/pkgconfig ^
+  --default-library=shared --buildtype=release ^
+  -Dembed_udfread=true -Dfreetype=enabled ^
+  -Dlibxml2=disabled -Dfontconfig=disabled ^
+  -Dbdj_jar=enabled -Djdk_home=<path to a JDK> ^
+  -Denable_tools=true -Dc_link_args=-static-libgcc
+meson install -C build
+```
+
+Copy these three files from the prefix to `_bin\mpc-be_x64`, beside `mpc-3d.exe`:
+
+- `bin\libbluray-4.dll`
+- `share\java\libbluray-j2se-1.5.2.jar`
+- `share\java\libbluray-awt-j2se-1.5.2.jar`
+
+### Installer
+
+The installer uses Inno Setup 6 (6.7.4 was used):
+
+```
+ISCC.exe distrib\mpc-be_setup.iss
+```
+
+The result is `distrib\Output\MPC-3D.1.0.0.x64.exe`.
+
+### For contributors
+
+MPC-3D's additions use plain Win32/MFC code-behind.
+
+## Credits and license
+
+MPC-3D builds on the work of many people:
+
+- [MPC-BE](https://github.com/Aleksoid1978/MPC-BE) and its authors (see `docs/Authors.txt`). Its full git history is in this repository.
+- [MPC-HC](https://github.com/clsid2/mpc-hc) and its authors (see `docs/Authors mpc-hc team.txt`). MPC-BE is derived from MPC-HC, and MPC-3D also uses an idea from current MPC-HC: the way the renderer switches between plain Direct3D 9 and Direct3D 9Ex devices.
+- libbluray and VideoLAN.
+- FFmpeg.
+- Intel Media SDK.
+
+NVIDIA 3D Vision and its driver belong to NVIDIA. They are not included with MPC-3D.
+
+MPC-3D is licensed under the GNU General Public License v3 (`LICENSE.txt`). Anyone who receives the program is entitled to the complete source code. It is in this repository.

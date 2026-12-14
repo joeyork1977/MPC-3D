@@ -91,7 +91,7 @@ DefaultDirName={code:GetInstallFolder}
 LicenseFile=..\LICENSE.txt
 OutputDir=Output
 SetupIconFile=..\src\apps\mplayerc\res\icon.ico
-AppReadmeFile={app}\README-MPC3D.md
+AppReadmeFile={app}\README.md
 WizardImageFile=WizardImageFile.png
 WizardSmallImageFile=WizardSmallImageFile.png
 WizardImageFileDynamicDark=WizardImageFile.png
@@ -215,7 +215,7 @@ Source: "{#dxdir}\d3dx9_43.dll";             DestDir: "{app}"; Flags: ignorevers
 Source: "{#bindir}\Lang\mpcresources.??.dll";             DestDir: "{app}\Lang"; Flags: ignoreversion; Components: mpcresources
 #endif
 Source: "..\LICENSE.txt";                  DestDir: "{app}";                             Flags: ignoreversion; Components: main
-Source: "..\README-MPC3D.md";              DestDir: "{app}";                             Flags: ignoreversion; Components: main
+Source: "..\README.md";                     DestDir: "{app}";                             Flags: ignoreversion; Components: main
 Source: "..\docs\Authors.txt";             DestDir: "{app}";                             Flags: ignoreversion; Components: main
 Source: "..\docs\Authors mpc-hc team.txt"; DestDir: "{app}";                             Flags: ignoreversion; Components: main
 Source: "..\docs\Changelog.txt";           DestDir: "{app}";                             Flags: ignoreversion; Components: main
@@ -233,7 +233,7 @@ Name: {group}\{#app_name};                          Filename: {app}\{#mpc_exe}; 
 Name: {commondesktop}\{#app_name};                  Filename: {app}\{#mpc_exe};       Comment: {#app_name} {#app_version};            WorkingDir: {app}; IconFilename: {app}\{#mpc_exe}; IconIndex: 0; Tasks: desktopicon\common
 Name: {userdesktop}\{#app_name};                    Filename: {app}\{#mpc_exe};       Comment: {#app_name} {#app_version};            WorkingDir: {app}; IconFilename: {app}\{#mpc_exe}; IconIndex: 0; Tasks: desktopicon\user
 Name: {group}\{cm:UninstallProgram,{#app_name}};    Filename: {uninstallexe};          Comment: {cm:UninstallProgram,{#app_name}};     WorkingDir: {app}
-Name: {group}\README-MPC3D;                           Filename: {app}\README-MPC3D.md;  WorkingDir: {app}
+Name: {group}\MPC-3D README;                          Filename: {app}\README.md;  WorkingDir: {app}
 Name: {group}\Changelog;                             Filename: {app}\Changelog.txt;     Comment: {cm:ViewChangelog};                    WorkingDir: {app}
 Name: {group}\ChangelogRus;                          Filename: {app}\Changelog.Rus.txt; Comment: {cm:ViewChangelog};                    WorkingDir: {app}
 Name: {group}\{cm:ProgramOnTheWeb,{#app_name}};      Filename: {#app_url}
