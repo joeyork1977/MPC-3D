@@ -20,7 +20,7 @@ MPC-3D is based on [MPC-BE](https://github.com/Aleksoid1978/MPC-BE) 1.9.3. It pl
 Notes:
 
 - The `.iso` must already be decrypted. MPC-3D does not remove AACS or BD+ copy protection.
-- Half side-by-side and half top-bottom files (both eyes squeezed into 1920x1080) play, but the 3D modes do not convert them yet. Use your TV's own SBS or TB mode for those files.
+- Half side-by-side and half top-bottom files (both eyes squeezed into 1920x1080) play as they are. Set your TV or projector to its own SBS or TB 3D mode for them, as with any player.
 - By default, Blu-rays open with the disc menu. You can change this so the main movie plays directly. See [Settings specific to MPC-3D](#settings-specific-to-mpc-3d).
 
 ## 3D output modes
@@ -37,7 +37,7 @@ Right-click the picture and choose **Stereo 3D Mode**. The menu lists these entr
 8. **Frame packed (custom 1920x2205 resolution)**
 9. **Side by side, full (3840x1080)**
 10. **Side by side, half (1920x1080)**
-11. **Swap Left/Right**
+11. Swap Left/Right
 
 Auto through OverUnder are MPC-BE's own modes. The four modes added by MPC-3D are the ones in bold, numbers 7 to 10.
 
