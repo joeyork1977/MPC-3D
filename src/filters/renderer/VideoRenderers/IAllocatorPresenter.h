@@ -119,6 +119,7 @@ struct Stereo3DSettings {
 	bool  bSwapLR    = false;         // not saved
 	int   iSourceLayout = STEREO3D_SRC_AUTO; // not saved
 	bool  bSourceSwap   = false;      // not saved: right eye first in the source (explicit SBS/TB only)
+	bool  bSubtitleSplit = false;     // not saved: picture subtitles are authored in the layout of the video (SBS/TB): each eye shows its half
 };
 
 struct ExtraRendererSettings {

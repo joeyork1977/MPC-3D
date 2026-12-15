@@ -2396,13 +2396,36 @@ STDMETHODIMP_(SIZE) CDX9RenderingEngine::GetVideoSizeAR()
 	SIZE size = __super::GetVideoSizeAR();
 
 	if (IsMPC3DTransform()) {
-		// for a stacked (full top-bottom) frame size.cx is already the display width of one eye, only the height is of both eyes;
-		// a full side by side frame is two eyes wide. Half formats keep the size.
 		const int layout = EffectiveSourceLayout();
-		if (layout == STEREO3D_SRC_TB && IsStackedFrame()) {
-			size.cy /= 2;
-		} else if (layout == STEREO3D_SRC_SBS && IsFullSBSFrame()) {
-			size.cx /= 2;
+		if (m_Stereo3DSets.iSourceLayout == STEREO3D_SRC_AUTO) {
+			// Auto: a stacked (full top-bottom, MVC) frame: size.cx is already the display width of one eye, only the height is of both
+			if (layout == STEREO3D_SRC_TB) {
+				size.cy /= 2;
+			}
+		} else if ((layout == STEREO3D_SRC_SBS || layout == STEREO3D_SRC_TB) && size.cx > 0 && size.cy > 0 && m_nativeVideoSize.cx > 0 && m_nativeVideoSize.cy > 0) {
+			// side by side / top-bottom file: the display shape of one eye. Files state the shape of the whole frame, or (MKV
+			// files tagged by ffmpeg, for example) of one eye of a full frame, i.e. half / twice as wide as the frame's pixels.
+			// Take it back to the whole frame first, then a full frame (3840x1080, 1920x2160) gives half of it per eye,
+			// a half frame (both eyes squeezed into one picture) the whole of it.
+			const double native = (double)m_nativeVideoSize.cx / m_nativeVideoSize.cy;
+			double ar = (double)size.cx / size.cy;
+			if (layout == STEREO3D_SRC_SBS) {
+				if (std::abs(ar * 2 - native) < native * 0.1) {
+					ar *= 2;
+				}
+				if (IsFullSBSFrame()) {
+					ar /= 2;
+				}
+			} else {
+				if (std::abs(ar / 2 - native) < native * 0.1) {
+					ar /= 2;
+				}
+				if (IsStackedFrame()) {
+					ar *= 2;
+				}
+			}
+			size.cx = std::lround(ar * 10000);
+			size.cy = 10000;
 		}
 	}
 

@@ -319,13 +319,13 @@ BEGIN
     CONTROL         "Zvukové stopy",IDC_RADIO4,"Button",BS_AUTORADIOBUTTON,10,86,65,8
     CONTROL         "Titulky",IDC_RADIO5,"Button",BS_AUTORADIOBUTTON,10,98,65,8
     LISTBOX         IDC_LIST1,79,74,208,66,WS_VSCROLL | WS_GROUP | WS_TABSTOP
-    GROUPBOX        "Další nastavení",IDC_STATIC,5,140,286,76
+    GROUPBOX        "Další nastavení",IDC_STATIC,5,140,286,85
     CONTROL         "Povolit closed captions ve filtru 'Line 21 Decoder'",IDC_CHECK2,
                     "Button",BS_AUTOCHECKBOX | WS_TABSTOP,10,152,278,9
     CONTROL         "Start playback from Main Title",IDC_CHECK3,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,10,164,220,9
     CONTROL         "Blu-ray: zobrazit nabídku disku (jinak přehrát hlavní film)",IDC_CHECK_BD_MENU,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,10,176,278,9
     CONTROL         "Blu-ray: let MPC-3D choose the subtitles (else follow the disc)",IDC_CHECK_BD_PLAYER_SUBS,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,10,188,278,9
-    CONTROL         "3D: keep a source layout picked by hand for the next files",IDC_CHECK_STEREO3D_KEEP_SOURCE,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,10,200,278,9
+    CONTROL         "3D: keep a source layout or subtitle layout picked by hand for the next files",IDC_CHECK_STEREO3D_KEEP_SOURCE,"Button",BS_AUTOCHECKBOX | BS_TOP | BS_MULTILINE | WS_TABSTOP,10,200,278,18
 END
 
 IDD_PPAGEPLAYBACK DIALOGEX 0, 0, 296, 264
@@ -1743,6 +1743,10 @@ BEGIN
             MENUITEM "Source: 2D",                ID_STEREO3D_SOURCE_2D
             MENUITEM "Source: side by side",      ID_STEREO3D_SOURCE_SBS
             MENUITEM "Source: top-bottom",        ID_STEREO3D_SOURCE_TB
+            MENUITEM SEPARATOR
+            MENUITEM "Subtitles: Auto",           ID_STEREO3D_SUBS_AUTO
+            MENUITEM "Subtitles: 2D",             ID_STEREO3D_SUBS_2D
+            MENUITEM "Subtitles: same layout as video", ID_STEREO3D_SUBS_SPLIT
         END
         MENUITEM SEPARATOR
         POPUP "Vždy n&avrchu"
@@ -1932,6 +1936,10 @@ BEGIN
             MENUITEM "Source: 2D",                ID_STEREO3D_SOURCE_2D
             MENUITEM "Source: side by side",      ID_STEREO3D_SOURCE_SBS
             MENUITEM "Source: top-bottom",        ID_STEREO3D_SOURCE_TB
+            MENUITEM SEPARATOR
+            MENUITEM "Subtitles: Auto",           ID_STEREO3D_SUBS_AUTO
+            MENUITEM "Subtitles: 2D",             ID_STEREO3D_SUBS_2D
+            MENUITEM "Subtitles: same layout as video", ID_STEREO3D_SUBS_SPLIT
         END
         MENUITEM SEPARATOR
         MENUITEM "Vlastnosti",                  ID_FILE_PROPERTIES
@@ -2030,6 +2038,10 @@ BEGIN
                 MENUITEM "Source: 2D",                ID_STEREO3D_SOURCE_2D
                 MENUITEM "Source: side by side",      ID_STEREO3D_SOURCE_SBS
                 MENUITEM "Source: top-bottom",        ID_STEREO3D_SOURCE_TB
+                MENUITEM SEPARATOR
+                MENUITEM "Subtitles: Auto",           ID_STEREO3D_SUBS_AUTO
+                MENUITEM "Subtitles: 2D",             ID_STEREO3D_SUBS_2D
+                MENUITEM "Subtitles: same layout as video", ID_STEREO3D_SUBS_SPLIT
             END
             MENUITEM SEPARATOR
             POPUP "Vždy navrchu"
@@ -2117,6 +2129,10 @@ BEGIN
             MENUITEM "Source: 2D",                ID_STEREO3D_SOURCE_2D
             MENUITEM "Source: side by side",      ID_STEREO3D_SOURCE_SBS
             MENUITEM "Source: top-bottom",        ID_STEREO3D_SOURCE_TB
+            MENUITEM SEPARATOR
+            MENUITEM "Subtitles: Auto",           ID_STEREO3D_SUBS_AUTO
+            MENUITEM "Subtitles: 2D",             ID_STEREO3D_SUBS_2D
+            MENUITEM "Subtitles: same layout as video", ID_STEREO3D_SUBS_SPLIT
         END
         MENUITEM SEPARATOR
         MENUITEM "&Vlastnosti",                 ID_FILE_PROPERTIES
@@ -3019,6 +3035,11 @@ BEGIN
     IDS_STEREO3D_SOURCE_AUTO_SBS "Source: Auto (side by side)"
     IDS_STEREO3D_SOURCE_AUTO_TB "Source: Auto (top-bottom)"
     IDS_STEREO3D_SOURCE_AUTO "Source: Auto"
+    IDS_STEREO3D_SUBS_AUTO_2D "Subtitles: Auto (2D)"
+    IDS_STEREO3D_SUBS_AUTO_SPLIT "Subtitles: Auto (same layout as video)"
+    IDS_STEREO3D_SUBS_OSD_AUTO "3D subtitles: Auto"
+    IDS_STEREO3D_SUBS_OSD_2D "3D subtitles: 2D"
+    IDS_STEREO3D_SUBS_OSD_SPLIT "3D subtitles: same layout as the video"
 END
 
 STRINGTABLE

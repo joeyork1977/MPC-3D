@@ -343,6 +343,8 @@ BEGIN_MESSAGE_MAP(CMainFrame, CFrameWnd)
 	ON_COMMAND(ID_STEREO3D_SWAP_LEFTRIGHT, OnViewSwapLeftRight)
 	ON_COMMAND_RANGE(ID_STEREO3D_SOURCE_AUTO, ID_STEREO3D_SOURCE_TB, OnViewStereo3DSource)
 	ON_UPDATE_COMMAND_UI_RANGE(ID_STEREO3D_SOURCE_AUTO, ID_STEREO3D_SOURCE_TB, OnUpdateViewStereo3DSource)
+	ON_COMMAND_RANGE(ID_STEREO3D_SUBS_AUTO, ID_STEREO3D_SUBS_SPLIT, OnViewStereo3DSubtitles)
+	ON_UPDATE_COMMAND_UI_RANGE(ID_STEREO3D_SUBS_AUTO, ID_STEREO3D_SUBS_SPLIT, OnUpdateViewStereo3DSubtitles)
 	ON_COMMAND_RANGE(ID_ONTOP_NEVER, ID_ONTOP_WHILEPLAYINGVIDEO, OnViewOntop)
 	ON_UPDATE_COMMAND_UI_RANGE(ID_ONTOP_NEVER, ID_ONTOP_WHILEPLAYINGVIDEO, OnUpdateViewOntop)
 	ON_COMMAND(ID_VIEW_OPTIONS, OnViewOptions)
@@ -8524,6 +8526,10 @@ void CMainFrame::FillStereo3DSource(Stereo3DSettings& sets) const
 	// (Auto, i.e. an MVC stacked frame, is swapped by the decoder)
 	const bool bRightFirst = !bManual && m_bStereo3DDetectedSwap;
 	sets.bSourceSwap = (layout == STEREO3D_SRC_SBS || layout == STEREO3D_SRC_TB) && (bRightFirst != s.bStereo3DSwapLR);
+
+	// picture subtitles authored in the layout of the video: 2 = always, 1 = never, Auto = picture-based subtitle stream.
+	// Auto not for an MVC / stacked frame (layout Auto): its subtitles are 2D with depth offsets.
+	sets.bSubtitleSplit = s.iStereo3DSubtitles == 2 || (s.iStereo3DSubtitles == 0 && m_bSubtitlePictureBased && layout != STEREO3D_SRC_AUTO);
 }
 
 bool CMainFrame::IsMPC3DOutputActive() const
@@ -8594,6 +8600,47 @@ void CMainFrame::OnViewStereo3DSource(UINT nID)
 
 	AfxGetAppSettings().iStereo3DSource = layout;
 	ApplyStereo3DSource(true); // does not change the renderer or decoder: the output modes do that
+}
+
+// subtitle layout: Auto / 2D / same layout as the video (picture-based subtitles are usually authored in the layout of the video)
+void CMainFrame::ApplyStereo3DSubtitles(bool bOSD)
+{
+	CAppSettings& s = AfxGetAppSettings();
+	CRenderersSettings& rs = s.m_VRSettings;
+
+	FillStereo3DSource(rs.Stereo3DSets);
+	if (m_pCAP) {
+		m_pCAP->SetStereo3DSettings(&rs.Stereo3DSets);
+	}
+	if (bOSD && IsMPC3DOutputActive()) {
+		const UINT id = s.iStereo3DSubtitles == 2 ? IDS_STEREO3D_SUBS_OSD_SPLIT
+						: s.iStereo3DSubtitles == 1 ? IDS_STEREO3D_SUBS_OSD_2D
+						: IDS_STEREO3D_SUBS_OSD_AUTO;
+		m_OSD.DisplayMessage(OSD_TOPLEFT, ResStr(id), 3000);
+	}
+
+	m_wndView.Invalidate();
+	RepaintVideo();
+}
+
+void CMainFrame::OnUpdateViewStereo3DSubtitles(CCmdUI* pCmdUI)
+{
+	const int mode = pCmdUI->m_nID - ID_STEREO3D_SUBS_AUTO; // 0 Auto, 1 2D, 2 same layout as the video
+	SetMenuRadioCheck(pCmdUI, AfxGetAppSettings().iStereo3DSubtitles == mode);
+
+	if (mode == 0) {
+		// show what Auto does for the current subtitle stream
+		pCmdUI->SetText(ResStr(m_bSubtitlePictureBased ? IDS_STEREO3D_SUBS_AUTO_SPLIT : IDS_STEREO3D_SUBS_AUTO_2D));
+	}
+}
+
+void CMainFrame::OnViewStereo3DSubtitles(UINT nID)
+{
+	const int mode = nID - ID_STEREO3D_SUBS_AUTO;
+	ASSERT(mode >= 0 && mode <= 2);
+
+	AfxGetAppSettings().iStereo3DSubtitles = mode;
+	ApplyStereo3DSubtitles(true);
 }
 
 void CMainFrame::OnViewOntop(UINT nID)
@@ -17545,6 +17592,23 @@ void CMainFrame::SetSubtitle(ISubStream* pSubStream, int iSubtitleSel/* = -1*/, 
 		m_pCurrentSubStream = pSubStream;
 	}
 
+	// picture-based subtitles (VobSub, PGS/DVB) are usually authored in the layout of a side by side / top-bottom video
+	bool bPictureBased = false;
+	if (pSubStream) {
+		CLSID clsid = GUID_NULL;
+		pSubStream->GetClassID(&clsid);
+		bPictureBased = (clsid == __uuidof(CVobSubFile) || clsid == __uuidof(CVobSubStream) || clsid == __uuidof(CRenderedHdmvSubtitle));
+	}
+	if (bPictureBased != m_bSubtitlePictureBased) {
+		m_bSubtitlePictureBased = bPictureBased;
+		if (AfxGetAppSettings().iStereo3DSubtitles == 0) { // Auto: the answer changed
+			FillStereo3DSource(s.m_VRSettings.Stereo3DSets);
+			if (m_pCAP) {
+				m_pCAP->SetStereo3DSettings(&s.m_VRSettings.Stereo3DSets);
+			}
+		}
+	}
+
 	if (m_pCAP) {
 		if (CComQIPtr<ISubPicProvider> pSubPicProvider = m_pCurrentSubStream.p) {
 			bool bIsPGS = pSubPicProvider->GetType() == ST_HDMV;
@@ -18653,7 +18717,9 @@ void CMainFrame::OpenMedia(std::unique_ptr<OpenMediaData> pOMD)
 	if (!m_bStereo3DReopen && !m_bBDNavSwitch) {
 		if (!s.bStereo3DKeepSource) {
 			s.iStereo3DSource = STEREO3D_SRC_AUTO;
+			s.iStereo3DSubtitles = 0;
 		}
+		m_bSubtitlePictureBased = false; // set again when the subtitle stream is chosen
 		m_iStereo3DDetected = STEREO3D_SRC_AUTO;
 		m_bStereo3DDetectedSwap = false;
 	}

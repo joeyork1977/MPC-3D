@@ -39,6 +39,7 @@ Right-click the picture and choose **Stereo 3D Mode**. The menu lists these entr
 10. **Side by side, half (1920x1080)**
 11. Swap Left/Right
 12. Source: Auto, Source: 2D, Source: side by side, Source: top-bottom (see [3D source layout](#3d-source-layout))
+13. Subtitles: Auto, Subtitles: 2D, Subtitles: same layout as video (see [3D source layout](#3d-source-layout))
 
 Auto through OverUnder are MPC-BE's own modes. The four modes added by MPC-3D are the ones in bold, numbers 7 to 10.
 
@@ -83,6 +84,8 @@ The four MPC-3D modes need to know how the two eyes are stored in the video:
 - **Anything else** plays as 2D in both eyes.
 
 If the guess is wrong or missing, right-click and choose **Stereo 3D Mode**, then **Source: 2D**, **Source: side by side** or **Source: top-bottom**. **Source: Auto** goes back to the automatic choice and shows what was found, for example "Source: Auto (side by side)". A source picked by hand applies to the current file only, unless you turn on the setting below.
+
+Subtitles in these files come in two kinds. Picture subtitles (Blu-ray PGS, DVD VobSub) in a side-by-side or top-bottom file are usually made in the same layout as the video, with one copy of each line per half; MPC-3D gives each eye its own half. Text subtitles (`.srt`, `.ass`) are plain 2D and are drawn whole in each eye. If a subtitle shows twice in each eye, or is cut in half, choose **Subtitles: same layout as video** or **Subtitles: 2D** in the **Stereo 3D Mode** menu. 3D Blu-ray and MVC subtitles are never split.
 
 Compared with your TV's own SBS or TB mode, this gives you automatic 3D switching in the frame-packed modes, and subtitles drawn by the player appear correctly in each eye. The picture quality is the same: a half format has half the resolution per eye either way.
 
@@ -171,7 +174,7 @@ Go to Options, then **Playback**, then the **DVD-Video** page. MPC-3D adds three
 
 - **Blu-ray: show the disc menu (otherwise play the main movie)**. On by default.
 - **Blu-ray: let MPC-3D choose the subtitles (else follow the disc)**. Off by default, so the disc menu's own subtitle choice is followed.
-- **3D: keep a source layout picked by hand for the next files**. Off by default, so a **Source** choice applies to the current file only. Turn it on for a folder of untagged side-by-side files, for example.
+- **3D: keep a source layout or subtitle layout picked by hand for the next files**. Off by default, so a **Source** or **Subtitles** choice applies to the current file only. Turn it on for a folder of untagged side-by-side files, for example.
 
 Other changes from MPC-BE:
 
@@ -188,6 +191,9 @@ Please report it as an issue.
 
 **A side-by-side or top-bottom file shows both halves in each eye, or a 2D file is split in half.**
 The source layout was not found or was guessed wrong. Choose the right **Source** in the **Stereo 3D Mode** menu.
+
+**Subtitles appear twice in each eye, or cut in half.**
+Choose **Subtitles: same layout as video** (twice) or **Subtitles: 2D** (cut in half) in the **Stereo 3D Mode** menu.
 
 **The custom mode shows only the top picture, or stays 2D.**
 Your display needs the HDMI 3D flag, which the custom mode cannot send. Use the NVIDIA mode, or use the SBS or OverUnder modes with the TV's own 3D setting.

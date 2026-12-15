@@ -631,7 +631,9 @@ public:
 	bool			bStereo3DSwapLR;
 	// 3D source layout of the video for the MPC-3D output modes: 0 Auto, 1 2D, 2 side by side, 3 top-bottom (STEREO3D_SRC_*), picked by hand
 	int				iStereo3DSource;
-	bool			bStereo3DKeepSource; // keep the layout picked by hand for the next files (otherwise Auto after opening a new file)
+	// 3D subtitle layout: 0 Auto (picture subtitles follow the layout of the video), 1 2D (drawn whole in each eye), 2 same layout as the video
+	int				iStereo3DSubtitles;
+	bool			bStereo3DKeepSource; // keep the source / subtitle layout picked by hand for the next files (otherwise Auto after opening a new file)
 
 	// Fullscreen
 	bool			fLaunchfullscreen;
