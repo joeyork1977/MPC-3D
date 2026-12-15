@@ -424,7 +424,7 @@ CAppSettings::~CAppSettings()
 bool CAppSettings::ExclusiveFSAllowed() const
 {
 	// the NVIDIA frame packed 3D mode only works in D3D exclusive fullscreen of the EVR-CP
-	if (m_VRSettings.iVideoRenderer == VIDRNDT_EVR_CP && (m_VRSettings.bExclusiveFullscreen || (nCLSwitches & CLSW_D3DFULLSCREEN) || iStereo3DMode == STEREO3D_FRAMEPACKED_NV)) {
+	if (m_VRSettings.iVideoRenderer == VIDRNDT_EVR_CP && (m_VRSettings.bExclusiveFullscreen || (nCLSwitches & CLSW_D3DFULLSCREEN) || (iStereo3DMode == STEREO3D_FRAMEPACKED_NV && !bFPStepAside))) {
 		return true;
 	}
 	if (m_VRSettings.iVideoRenderer == VIDRNDT_MPCVR && m_VRSettings.ExtraSets.bMPCVRFullscreenControl) {

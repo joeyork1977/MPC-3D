@@ -115,7 +115,7 @@ public:
 
 		if (CComQIPtr<IExFilterConfig> pEFC = pBF.p) {
 			int iMvcOutputMode = MVC_OUTPUT_Auto;
-			switch (s.iStereo3DMode) {
+			switch (s.bFPStepAside && (s.iStereo3DMode == STEREO3D_FRAMEPACKED_NV || s.iStereo3DMode == STEREO3D_FRAMEPACKED_CUSTOM) ? STEREO3D_MONO : s.iStereo3DMode) {
 				case STEREO3D_MONO:              iMvcOutputMode = MVC_OUTPUT_Mono;          break;
 				case STEREO3D_ROWINTERLEAVED:    iMvcOutputMode = MVC_OUTPUT_HalfTopBottom; break;
 				case STEREO3D_ROWINTERLEAVED_2X: iMvcOutputMode = MVC_OUTPUT_TopBottom;     break;

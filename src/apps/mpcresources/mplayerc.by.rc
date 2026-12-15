@@ -3028,6 +3028,7 @@ BEGIN
     IDS_FRAMEPACKED_NO_DISPLAY_MODE "3D з упакаванымі кадрамі: няма даступнага рэжыму дысплея 1920x1080 @ 23/24 Гц"
     IDS_FRAMEPACKED_DISPLAY_MODE_FORMAT "3D з упакаванымі кадрамі: 1920x1080 @ %s Гц"
     IDS_FRAMEPACKED_DISPLAY_MODE_FAILED "3D з упакаванымі кадрамі: не ўдалося ўсталяваць рэжым дысплея 1920x1080"
+    IDS_FRAMEPACKED_STEP_ASIDE "Frame packed 3D needs 24 fps: this %s fps file is shown as it is (use your TV's 3D mode)"
     IDS_MENU3D_EMPTY "(пуста)"
     IDS_STEREO3D_SOURCE_SBS "3D source: side by side"
     IDS_STEREO3D_SOURCE_TB "3D source: top-bottom"

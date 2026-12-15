@@ -3026,6 +3026,7 @@ BEGIN
     IDS_FRAMEPACKED_NO_DISPLAY_MODE "畫格封裝 3D: 沒有可用的 1920x1080 @ 23/24 Hz 顯示模式"
     IDS_FRAMEPACKED_DISPLAY_MODE_FORMAT "畫格封裝 3D: 1920x1080 @ %s Hz"
     IDS_FRAMEPACKED_DISPLAY_MODE_FAILED "畫格封裝 3D: 無法設定 1920x1080 顯示模式"
+    IDS_FRAMEPACKED_STEP_ASIDE "Frame packed 3D needs 24 fps: this %s fps file is shown as it is (use your TV's 3D mode)"
     IDS_MENU3D_EMPTY "(空白)"
     IDS_STEREO3D_SOURCE_SBS "3D source: side by side"
     IDS_STEREO3D_SOURCE_TB "3D source: top-bottom"

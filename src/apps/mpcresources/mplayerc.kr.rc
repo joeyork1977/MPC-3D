@@ -3026,6 +3026,7 @@ BEGIN
     IDS_FRAMEPACKED_NO_DISPLAY_MODE "프레임 패킹 3D: 사용할 수 있는 1920x1080 @ 23/24 Hz 디스플레이 모드가 없습니다"
     IDS_FRAMEPACKED_DISPLAY_MODE_FORMAT "프레임 패킹 3D: 1920x1080 @ %s Hz"
     IDS_FRAMEPACKED_DISPLAY_MODE_FAILED "프레임 패킹 3D: 1920x1080 디스플레이 모드를 설정하지 못했습니다"
+    IDS_FRAMEPACKED_STEP_ASIDE "Frame packed 3D needs 24 fps: this %s fps file is shown as it is (use your TV's 3D mode)"
     IDS_MENU3D_EMPTY "(비어 있음)"
     IDS_STEREO3D_SOURCE_SBS "3D source: side by side"
     IDS_STEREO3D_SOURCE_TB "3D source: top-bottom"

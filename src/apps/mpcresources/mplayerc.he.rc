@@ -3026,6 +3026,7 @@ BEGIN
     IDS_FRAMEPACKED_NO_DISPLAY_MODE "תלת-ממד עם מסגרות ארוזות: אין מצב תצוגה זמין של 1920x1080 @ 23/24 הרץ"
     IDS_FRAMEPACKED_DISPLAY_MODE_FORMAT "תלת-ממד עם מסגרות ארוזות: 1920x1080 @ %s הרץ"
     IDS_FRAMEPACKED_DISPLAY_MODE_FAILED "תלת-ממד עם מסגרות ארוזות: הגדרת מצב התצוגה 1920x1080 נכשלה"
+    IDS_FRAMEPACKED_STEP_ASIDE "Frame packed 3D needs 24 fps: this %s fps file is shown as it is (use your TV's 3D mode)"
     IDS_MENU3D_EMPTY "(ריק)"
     IDS_STEREO3D_SOURCE_SBS "3D source: side by side"
     IDS_STEREO3D_SOURCE_TB "3D source: top-bottom"

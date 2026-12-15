@@ -57,6 +57,7 @@ What the modes have in common:
 - When you choose a frame-packed or side-by-side mode, the player switches itself to the EVR (custom presenter) renderer and the MVC 3D decoder. It shows the message "3D: switched to the EVR (CP) renderer and the MVC 3D decoder". When you leave those modes, your previous choice is restored.
 - Disc menus, subtitles and on-screen messages are drawn once per eye. Subtitles use the disc's per-frame 3D depth, so they appear in front of the picture. The idle logo is also drawn once per eye, with depth.
 - **Swap Left/Right** swaps the eyes.
+- The two frame-packed modes run the display at 23.976 or 24 Hz, as 3D Blu-ray does. A video file at another frame rate (25, 30, 50, 60 fps) would stutter at that rate, so for such a file these modes step aside: it is shown as it is, at your normal refresh rate, with a short message. Use your TV's own SBS or OU 3D mode for it. 3D Blu-ray discs and 23.976/24 fps files are frame packed as usual.
 
 ### Frame packed (NVIDIA 3D Vision)
 
@@ -200,6 +201,9 @@ Your display needs the HDMI 3D flag, which the custom mode cannot send. Use the 
 
 **Java menus do not appear, or the disc plays the main movie or a black screen.**
 Install a 64-bit Java. See [Requirements](#requirements).
+
+**A file is shown as two pictures and the message says "Frame packed 3D needs 24 fps".**
+The file is not 23.976 or 24 fps, so the frame-packed modes leave it as it is. Switch your TV to its SBS or OU 3D mode, or use the **Side by side** modes.
 
 **Something else is wrong.**
 Report it as a GitHub issue. Include the disc name, the 3D mode, your GPU and driver, and your display.

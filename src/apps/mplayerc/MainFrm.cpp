@@ -4796,7 +4796,11 @@ void CMainFrame::OnFilePostOpenMedia(std::unique_ptr<OpenMediaData>& pOMD)
 
 	UpdateFramePackedCustomDispMode(); // already fullscreen: the 1920x2205 mode follows the file / mode change
 
-	if (!m_bAudioOnly && s.iStereo3DMode == STEREO3D_FRAMEPACKED_NV) {
+	if (!m_bAudioOnly && m_bFPStepAside) {
+		ShowFPStepAsideOSD();
+	}
+
+	if (!m_bAudioOnly && s.iStereo3DMode == STEREO3D_FRAMEPACKED_NV && !m_bFPStepAside) {
 		ShowFramePackedRendererWarning();
 
 		bool bD3DFullscreen = false;
@@ -5028,6 +5032,10 @@ void CMainFrame::OnFilePostCloseMedia()
 			// frame packed 3D: give the desktop mode back when the file is closed (not on a playlist advance)
 			RestoreFramePackedDispMode();
 		}
+	}
+
+	if (!m_bBDNavSwitch) {
+		SetFPStepAside(false, 0.0); // decided again for the next file
 	}
 
 	m_bAudioOnly = true;
@@ -8257,6 +8265,9 @@ int CMainFrame::GetStereo3DTransform(int iStereo3DMode, BOOL bMvcActive) const
 			|| (iStereo3DMode == STEREO3D_AUTO && bMvcActive && !m_pBFmadVR)) {
 		return STEREO3D_HalfOverUnder_to_Interlace;
 	}
+	if (m_bFPStepAside && (iStereo3DMode == STEREO3D_FRAMEPACKED_NV || iStereo3DMode == STEREO3D_FRAMEPACKED_CUSTOM)) {
+		return STEREO3D_AsIs; // stepped aside for this file
+	}
 	if (iStereo3DMode == STEREO3D_FRAMEPACKED_NV) {
 		return STEREO3D_TopBottom_to_NV3D;
 	}
@@ -8288,7 +8299,12 @@ void CMainFrame::OnViewStereo3DMode(UINT nID)
 	const int iNewMode = nID - ID_STEREO3D_AUTO;
 	ASSERT(iNewMode >= STEREO3D_AUTO && iNewMode <= STEREO3D_FRAMEPACKED_CUSTOM);
 
-	if (iNewMode == STEREO3D_FRAMEPACKED_NV && !Is3DVisionInstalled()) {
+	// a plain file that is not 24 fps: the frame packed modes step aside (the mode itself is still changed and checked)
+	double dNewAsideFps = 0.0;
+	const bool bNewAside = m_eMediaLoadState == MLS_LOADED
+						   && ComputeFPStepAside(iNewMode, dynamic_cast<const OpenFileData*>(m_lastOMD.get()), dNewAsideFps);
+
+	if (iNewMode == STEREO3D_FRAMEPACKED_NV && !bNewAside && !Is3DVisionInstalled()) {
 		PostMessageW(WM_INFO_NO_3DVISION); // inform only (once per run); the mode is not changed
 	}
 
@@ -8339,7 +8355,7 @@ void CMainFrame::OnViewStereo3DMode(UINT nID)
 	// (restores the desktop mode), change the mode, then re-enter (forced display mode + device re-creation).
 	// (NV and custom resolution differ in the display mode they force, so NV <-> custom counts as a change)
 	const int bWasFramePacked = IsFramePackedNV() ? 1 : IsFramePackedCustom() ? 2 : 0;
-	const int bWillBeFramePacked = rs.iVideoRenderer != VIDRNDT_EVR_CP ? 0 : iNewMode == STEREO3D_FRAMEPACKED_NV ? 1 : iNewMode == STEREO3D_FRAMEPACKED_CUSTOM ? 2 : 0;
+	const int bWillBeFramePacked = rs.iVideoRenderer != VIDRNDT_EVR_CP || bNewAside ? 0 : iNewMode == STEREO3D_FRAMEPACKED_NV ? 1 : iNewMode == STEREO3D_FRAMEPACKED_CUSTOM ? 2 : 0;
 	bool bReenterD3DFS = false;
 	if (bWasFramePacked != bWillBeFramePacked && m_pD3DFS && IsD3DFullScreenMode()) {
 		bool bIsD3DFullscreen = false;
@@ -8354,10 +8370,11 @@ void CMainFrame::OnViewStereo3DMode(UINT nID)
 							  || iNewMode == STEREO3D_SBS_FULL || iNewMode == STEREO3D_SBS_HALF || iNewMode == STEREO3D_FRAMEPACKED_CUSTOM)
 							 && s.iStereo3DMode != iNewMode;
 	s.iStereo3DMode = iNewMode;
+	SetFPStepAside(bNewAside, dNewAsideFps);
 
 	BOOL bMvcActive = FALSE;
 	if (CComQIPtr<IExFilterConfig> pEFC = FindFilter(__uuidof(CMPCVideoDecFilter), m_pGB)) {
-		const int iMvcOutputMode = GetStereo3DMvcOutputMode(s.iStereo3DMode);
+		const int iMvcOutputMode = GetStereo3DMvcOutputMode(m_bFPStepAside ? STEREO3D_MONO : s.iStereo3DMode);
 		const int mvc_mode_value = (iMvcOutputMode << 16) | (s.bStereo3DSwapLR ? 1 : 0);
 
 		pEFC->Flt_SetInt("mvc_mode", mvc_mode_value);
@@ -8387,6 +8404,9 @@ void CMainFrame::OnViewStereo3DMode(UINT nID)
 	}
 
 	ShowFramePackedRendererWarning();
+	if (m_bFPStepAside) {
+		ShowFPStepAsideOSD();
+	}
 
 	m_wndView.Invalidate(); // the idle logo is laid out per eye
 	RepaintVideo();
@@ -8408,7 +8428,7 @@ void CMainFrame::OnViewSwapLeftRight()
 	IFilterGraph* pFG = m_pGB;
 	if (pFG) {
 		if (CComQIPtr<IExFilterConfig> pEFC = FindFilter(__uuidof(CMPCVideoDecFilter), pFG)) {
-			const int iMvcOutputMode = GetStereo3DMvcOutputMode(s.iStereo3DMode);
+			const int iMvcOutputMode = GetStereo3DMvcOutputMode(m_bFPStepAside ? STEREO3D_MONO : s.iStereo3DMode);
 			const int mvc_mode_value = (iMvcOutputMode << 16) | (s.bStereo3DSwapLR ? 1 : 0);
 
 			pEFC->Flt_SetInt("mvc_mode", mvc_mode_value);
@@ -11941,16 +11961,76 @@ void CMainFrame::AutoChangeMonitorMode()
 	}
 }
 
+// Does the frame packed mode iMode step aside for this file? Only for a plain video file (not a disc: no Blu-ray / DVD
+// structure, no navigator, no stream or playlist of one), opened from a local or network path, whose frame rate is known and is
+// not about 23.976 / 24. An unknown frame rate frame packs as before. Reads the file with MediaInfo (the only side effect).
+bool CMainFrame::ComputeFPStepAside(int iMode, const OpenFileData* pFileData, double& dFps)
+{
+	dFps = 0.0;
+
+	if ((iMode != STEREO3D_FRAMEPACKED_NV && iMode != STEREO3D_FRAMEPACKED_CUSTOM)
+			|| !pFileData || !pFileData->fi.Valid() || m_bBDNavSwitch || m_bIsBDPlay || m_pBDNav) {
+		return false;
+	}
+
+	const CStringW path = pFileData->fi.GetPath();
+	if (path.IsEmpty() || ::PathIsURLW(path)) {
+		return false;
+	}
+
+	CStringW lower(path);
+	lower.MakeLower();
+	const CStringW ext = lower.Mid(lower.ReverseFind(L'.') + 1);
+	if (ext == L"mpls" || ext == L"bdmv" || ext == L"ifo" || ext == L"bup" || ext == L"clpi"
+			|| lower.Find(L"\\bdmv\\") >= 0 || lower.Find(L"\\video_ts\\") >= 0 || lower.Find(L"\\playlist\\") >= 0) {
+		return false;
+	}
+	if (path.GetLength() > 2 && path[1] == L':' && GetDriveTypeW(path.Left(3)) == DRIVE_CDROM) {
+		return false; // a disc in a drive: no MediaInfo read, no retry dialog
+	}
+	if (!::PathFileExistsW(path)) {
+		return false;
+	}
+
+	dFps = GetFileFrameRate(path);
+	const bool bStepAside = dFps > 0.9
+							&& fabs(dFps - 24000.0 / 1001.0) >= 0.05
+							&& fabs(dFps - 24.0) >= 0.05;
+	DLog(L"CMainFrame::ComputeFPStepAside() : \"%s\" %.3f fps -> %s", path.GetString(), dFps,
+		 bStepAside ? L"frame packed steps aside" : L"frame packed as selected");
+
+	return bStepAside;
+}
+
+void CMainFrame::SetFPStepAside(bool bStepAside, double dFps)
+{
+	m_bFPStepAside = bStepAside;
+	m_dFPStepAsideFps = bStepAside ? dFps : 0.0;
+	AfxGetAppSettings().bFPStepAside = bStepAside; // read by the filter graph builder and ExclusiveFSAllowed()
+}
+
+void CMainFrame::ShowFPStepAsideOSD()
+{
+	CString strFps;
+	strFps.Format(L"%.3f", m_dFPStepAsideFps);
+	strFps.TrimRight(L'0');
+	strFps.TrimRight(L'.');
+
+	CString strOSD;
+	strOSD.Format(ResStr(IDS_FRAMEPACKED_STEP_ASIDE), strFps.GetString());
+	m_OSD.DisplayMessage(OSD_TOPLEFT, strOSD, 5000);
+}
+
 bool CMainFrame::IsFramePackedNV() const
 {
 	const CAppSettings& s = AfxGetAppSettings();
-	return s.iStereo3DMode == STEREO3D_FRAMEPACKED_NV && s.m_VRSettings.iVideoRenderer == VIDRNDT_EVR_CP;
+	return !m_bFPStepAside && s.iStereo3DMode == STEREO3D_FRAMEPACKED_NV && s.m_VRSettings.iVideoRenderer == VIDRNDT_EVR_CP;
 }
 
 bool CMainFrame::IsFramePackedCustom() const
 {
 	const CAppSettings& s = AfxGetAppSettings();
-	return s.iStereo3DMode == STEREO3D_FRAMEPACKED_CUSTOM && s.m_VRSettings.iVideoRenderer == VIDRNDT_EVR_CP;
+	return !m_bFPStepAside && s.iStereo3DMode == STEREO3D_FRAMEPACKED_CUSTOM && s.m_VRSettings.iVideoRenderer == VIDRNDT_EVR_CP;
 }
 
 // Normal (non exclusive D3D) fullscreen only; ToggleD3DFullscreen does the D3D one. Switches to the 1920x2205 mode when the
@@ -12088,6 +12168,9 @@ LRESULT CMainFrame::OnInfoNoFramePackedCustom(WPARAM wParam, LPARAM lParam)
 void CMainFrame::ShowFramePackedRendererWarning()
 {
 	const CAppSettings& s = AfxGetAppSettings();
+	if (m_bFPStepAside) {
+		return; // the file is shown as it is: no frame packed renderer / 3D Vision needed
+	}
 	if (s.iStereo3DMode == STEREO3D_FRAMEPACKED_NV && s.m_VRSettings.iVideoRenderer != VIDRNDT_EVR_CP) {
 		m_OSD.DisplayMessage(OSD_TOPLEFT, ResStr(IDS_FRAMEPACKED_NEEDS_EVRCP), 4000);
 	}
@@ -14991,6 +15074,61 @@ void __stdcall MadVRExclusiveModeCallback(LPVOID context, int event)
 	pFrame->FlyBarSetPos();
 }
 
+// frame rate of the first video stream of a file (MediaInfo), 0.0 if unknown. No side effects.
+// 2:3 pulldown material is reported as 23.976, interlaced video with the field rate.
+double CMainFrame::GetFileFrameRate(const CStringW& path, bool* pbOpened/* = nullptr*/)
+{
+	double dFPS = 0.0;
+	if (pbOpened) {
+		*pbOpened = false;
+	}
+
+	MediaInfoLib::MediaInfo MI;
+	MI.Option(L"ParseSpeed", L"0");
+	if (MI.Open(path.GetString())) {
+		if (pbOpened) {
+			*pbOpened = true;
+		}
+		using namespace MediaInfoLib;
+
+		for (int i = 0; i < 2; i++) {
+			String strFPS = MI.Get(Stream_Video, 0, L"FrameRate", Info_Text, Info_Name);
+			if (strFPS.empty() || _wtof(strFPS.c_str()) > 200.0) {
+				strFPS = MI.Get(Stream_Video, 0, L"FrameRate_Original", Info_Text, Info_Name);
+			}
+			String strST = MI.Get(Stream_Video, 0, L"ScanType", Info_Text, Info_Name);
+			String strSO = MI.Get(Stream_Video, 0, L"ScanOrder", Info_Text, Info_Name);
+
+			double nFactor = 1.0;
+
+			// 2:3 pulldown
+			if (strFPS == L"29.970" && (strSO == L"2:3 Pulldown" || (strST == L"Progressive" && (strSO == L"TFF" || strSO == L"BFF" || strSO == L"2:3 Pulldown")))) {
+				strFPS = L"23.976";
+			}
+			else if (strST == L"Interlaced" || strST == L"MBAFF") {
+				// double fps for Interlaced video.
+				nFactor = 2.0;
+			}
+			dFPS = _wtof(strFPS.c_str());
+			if (dFPS < 30.0 && nFactor > 1.0) {
+				dFPS *= nFactor;
+			}
+
+			if (dFPS > 0.9) {
+				break;
+			}
+
+			MI.Close();
+			MI.Option(L"ParseSpeed", L"0.5");
+			if (!MI.Open(path.GetString())) {
+				break;
+			}
+		}
+	}
+
+	return dFPS;
+}
+
 void CMainFrame::CheckMediaInfoFps(const OpenFileData* pFileData, const OpenDVDData* pDVDData)
 {
 	m_dMediaInfoFPS = 0.0;
@@ -15090,44 +15228,9 @@ void CMainFrame::CheckMediaInfoFps(const OpenFileData* pFileData, const OpenDVDD
 	}
 
 	// Get FPS
-	MediaInfoLib::MediaInfo MI;
-	MI.Option(L"ParseSpeed", L"0");
-	if (MI.Open(mi_fn.GetString())) {
-		using namespace MediaInfoLib;
-
-		for (int i = 0; i < 2; i++) {
-			String strFPS = MI.Get(Stream_Video, 0, L"FrameRate", Info_Text, Info_Name);
-			if (strFPS.empty() || _wtof(strFPS.c_str()) > 200.0) {
-				strFPS = MI.Get(Stream_Video, 0, L"FrameRate_Original", Info_Text, Info_Name);
-			}
-			String strST = MI.Get(Stream_Video, 0, L"ScanType", Info_Text, Info_Name);
-			String strSO = MI.Get(Stream_Video, 0, L"ScanOrder", Info_Text, Info_Name);
-
-			double nFactor = 1.0;
-
-			// 2:3 pulldown
-			if (strFPS == L"29.970" && (strSO == L"2:3 Pulldown" || (strST == L"Progressive" && (strSO == L"TFF" || strSO == L"BFF" || strSO == L"2:3 Pulldown")))) {
-				strFPS = L"23.976";
-			}
-			else if (strST == L"Interlaced" || strST == L"MBAFF") {
-				// double fps for Interlaced video.
-				nFactor = 2.0;
-			}
-			m_dMediaInfoFPS = _wtof(strFPS.c_str());
-			if (m_dMediaInfoFPS < 30.0 && nFactor > 1.0) {
-				m_dMediaInfoFPS *= nFactor;
-			}
-
-			if (m_dMediaInfoFPS > 0.9) {
-				break;
-			}
-
-			MI.Close();
-			MI.Option(L"ParseSpeed", L"0.5");
-			if (!MI.Open(mi_fn.GetString())) {
-				break;
-			}
-		}
+	bool bOpened = false;
+	m_dMediaInfoFPS = GetFileFrameRate(mi_fn, &bOpened);
+	if (bOpened) {
 
 		AutoChangeMonitorMode();
 
@@ -18727,9 +18830,22 @@ void CMainFrame::OpenMedia(std::unique_ptr<OpenMediaData> pOMD)
 	bool bDirectShow = pFileData && pFileData->fi.Valid() && s.GetFileEngine(pFileData->fi) == DirectShow;
 	bool bUseThread  = m_pGraphThread && s.fEnableWorkerThreadForOpening && (bDirectShow || !pFileData) && !pDeviceData;
 
+	// the frame packed modes step aside for a plain file that is not 23.976 / 24 fps: decided here, before the renderer
+	// creates its device and before the fullscreen window is chosen. (The Blu-ray navigator keeps the value: a disc never steps aside.)
+	if (!m_bBDNavSwitch) {
+		double dFps = 0.0;
+		const bool bStepAside = ComputeFPStepAside(s.iStereo3DMode, pFileData, dFps);
+		SetFPStepAside(bStepAside, dFps);
+		if (bStepAside && m_bFPDispModeChanged && !m_bNV3DKeepFS) {
+			RestoreFramePackedDispMode(); // the previous file of the playlist left the display at 1080p23.976 / 1920x2205
+		}
+	}
+
 	// frame packed 3D does not depend on the video: tell the renderer before it creates its device (see FGFilter.cpp),
 	// so a start in fullscreen gets the plain 3D device at once instead of a 9Ex device that is replaced right after
-	if (s.iStereo3DMode == STEREO3D_FRAMEPACKED_NV) {
+	if (m_bFPStepAside) {
+		s.m_VRSettings.Stereo3DSets.iTransform = STEREO3D_AsIs; // shown as it is (same as the Mono mode)
+	} else if (s.iStereo3DMode == STEREO3D_FRAMEPACKED_NV) {
 		s.m_VRSettings.Stereo3DSets.iTransform = STEREO3D_TopBottom_to_NV3D;
 	} else if (s.iStereo3DMode == STEREO3D_SBS_FULL || s.iStereo3DMode == STEREO3D_SBS_HALF || s.iStereo3DMode == STEREO3D_FRAMEPACKED_CUSTOM) {
 		// same for side by side / frame packed (custom resolution): the video size reported to the window layout depends on it

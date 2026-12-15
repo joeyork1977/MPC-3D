@@ -478,6 +478,15 @@ private:
 	bool IsFramePackedCustom() const;
 	void UpdateFramePackedCustomDispMode();
 
+	// "Step aside": the two frame packed modes need a 23.976 / 24 Hz display. A plain video file (not a disc) with another
+	// frame rate is shown as it is instead (as with the Mono mode); s.iStereo3DMode is not changed. Decided per file in OpenMedia.
+	bool   m_bFPStepAside = false;
+	double m_dFPStepAsideFps = 0.0;
+	bool   ComputeFPStepAside(int iMode, const OpenFileData* pFileData, double& dFps); // no side effects besides the MediaInfo read
+	void   SetFPStepAside(bool bStepAside, double dFps);
+	void   ShowFPStepAsideOSD();
+	static double GetFileFrameRate(const CStringW& path, bool* pbOpened = nullptr); // MediaInfo: 0.0 if unknown
+
 	// Stereo 3D source layout (side by side / top-bottom file) for the MPC-3D output modes (renderer: Stereo3DSettings::iSourceLayout)
 	int  m_iStereo3DDetected = 0;          // STEREO3D_SRC_*: layout found in the opened file (stream property, else file name)
 	bool m_bStereo3DDetectedSwap = false;  // the detected layout has the right eye first
