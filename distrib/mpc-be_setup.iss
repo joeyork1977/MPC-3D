@@ -861,6 +861,9 @@ begin
   ComponentInfo.Height := ListBottom - ComponentInfo.Top;
   ComponentInfo.AutoSize := False;
   ComponentInfo.WordWrap := True;
+  // the modern style draws the top-level check boxes partly left of the list at high display scaling: more room on the left
+  WizardForm.ComponentsList.Offset := ScaleX(8);
+  WizardForm.TasksList.Offset := ScaleX(8);
   WizardForm.ComponentsList.OnClick := @ComponentsListClick;
   UpdateComponentInfo();
 
@@ -888,7 +891,7 @@ begin
   TasksList.Left := WizardForm.TasksList.Left; 
   TasksList.Top := WizardForm.SelectTasksLabel.Top; 
   TasksList.Width := WizardForm.TasksList.Width; 
-  TasksList.Height := WizardForm.TasksList.Top + WizardForm.TasksList.Height - WizardForm.SelectTasksLabel.Top; 
+  TasksList.Height := ListBottom - WizardForm.SelectTasksLabel.Top; // the tasks list's bottom before it was shortened for its description
   TasksList.BorderStyle := WizardForm.TasksList.BorderStyle;
   TasksList.Color := WizardForm.TasksList.Color;
   TasksList.ShowLines := WizardForm.TasksList.ShowLines;
@@ -896,6 +899,7 @@ begin
   TasksList.ParentColor := WizardForm.TasksList.ParentColor;
   TasksList.WantTabs := WizardForm.TasksList.WantTabs;
   TasksList.Parent := CustomSelectTasksPage.Surface;
+  TasksList.Offset := ScaleX(8); // as for the components and tasks lists
 
   TasksList.AddCheckBox(ExpandConstant('{cm:AssociationVideo}'),    '', 0, False, True, False, True, nil);
   TasksList.AddCheckBox(ExpandConstant('{cm:AssociationAudio}'),    '', 0, False, True, False, True, nil);
