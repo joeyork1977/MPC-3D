@@ -263,6 +263,8 @@
 #define IDS_RS_FRAMEPACKED_PREV_RENDERER	L"FramePackedPrevRenderer"
 #define IDS_RS_FRAMEPACKED_PREV_MVC		L"FramePackedPrevMvc"
 #define IDS_RS_STEREO3D_SWAPLEFTRIGHT		L"Stereo3DSwapLeftRight"
+#define IDS_RS_STEREO3D_SOURCE				L"Stereo3DSource"
+#define IDS_RS_STEREO3D_KEEPSOURCE			L"Stereo3DKeepSource"
 #define IDS_RS_SHADERLIST					L"ShaderList"
 #define IDS_RS_SHADERLISTSCREENSPACE		L"ShaderListScreenSpace"
 #define IDS_RS_SHADERS11POSTSCALE			L"Shaders11PostScale"

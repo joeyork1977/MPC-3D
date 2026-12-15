@@ -48,6 +48,14 @@ enum {
 	STEREO3D_TopBottom_to_FramePacked, // left eye on top, 45/1080 gap, right eye below: reported size W x (2H + gap)
 };
 
+// layout of the source video for the four MPC-3D transforms above (Stereo3DSettings::iSourceLayout)
+enum {
+	STEREO3D_SRC_AUTO = 0, // a stacked frame (W x 2H, e.g. MVC) is top/bottom with the left eye on top, otherwise 2D
+	STEREO3D_SRC_2D,       // 2D: the whole frame goes to both eyes
+	STEREO3D_SRC_SBS,      // side by side, left eye = left half
+	STEREO3D_SRC_TB,       // top-bottom, left eye = top half
+};
+
 enum :int {
 	RESIZER_NEAREST = 0,
 	RESIZER_BILINEAR,
@@ -109,6 +117,8 @@ struct Stereo3DSettings {
 	int   iMode      = SUBPIC_STEREO_NONE;
 	int   iTransform = STEREO3D_AsIs; // not saved
 	bool  bSwapLR    = false;         // not saved
+	int   iSourceLayout = STEREO3D_SRC_AUTO; // not saved
+	bool  bSourceSwap   = false;      // not saved: right eye first in the source (explicit SBS/TB only)
 };
 
 struct ExtraRendererSettings {

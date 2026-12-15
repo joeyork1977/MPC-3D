@@ -478,6 +478,16 @@ private:
 	bool IsFramePackedCustom() const;
 	void UpdateFramePackedCustomDispMode();
 
+	// Stereo 3D source layout (side by side / top-bottom file) for the MPC-3D output modes (renderer: Stereo3DSettings::iSourceLayout)
+	int  m_iStereo3DDetected = 0;          // STEREO3D_SRC_*: layout found in the opened file (stream property, else file name)
+	bool m_bStereo3DDetectedSwap = false;  // the detected layout has the right eye first
+	bool m_bStereo3DReopen = false;        // the file is reopened by the player (renderer switch): keep the manual choice
+	void DetectStereo3DSource();           // after the graph is built, plain files only
+	void FillStereo3DSource(Stereo3DSettings& sets) const; // iSourceLayout / bSourceSwap from the setting, the detection and Swap Left/Right
+	bool IsMPC3DOutputActive() const;      // one of the four MPC-3D output modes is in use
+	void ShowStereo3DSourceOSD(bool bAlways);
+	void ApplyStereo3DSource(bool bOSD);   // fill, push to the renderer, refresh the layout and the picture
+
 	// MPC-3D: menu drawn inside the frame packed 3D picture (popup menus can't be shown in exclusive fullscreen)
 	struct Menu3DEntry {
 		UINT  id = 0;
@@ -1062,6 +1072,8 @@ public:
 	afx_msg void OnViewStereo3DMode(UINT nID);
 	afx_msg void OnUpdateViewSwapLeftRight(CCmdUI* pCmdUI);
 	afx_msg void OnViewSwapLeftRight();
+	afx_msg void OnUpdateViewStereo3DSource(CCmdUI* pCmdUI);
+	afx_msg void OnViewStereo3DSource(UINT nID);
 	afx_msg void OnViewOntop(UINT nID);
 	afx_msg void OnUpdateViewOntop(CCmdUI* pCmdUI);
 	afx_msg void OnViewOptions();

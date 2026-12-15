@@ -341,6 +341,8 @@ BEGIN_MESSAGE_MAP(CMainFrame, CFrameWnd)
 	ON_UPDATE_COMMAND_UI_RANGE(ID_STEREO3D_AUTO, ID_STEREO3D_FRAMEPACKED_CUSTOM, OnUpdateViewStereo3DMode)
 	ON_UPDATE_COMMAND_UI(ID_STEREO3D_SWAP_LEFTRIGHT, OnUpdateViewSwapLeftRight)
 	ON_COMMAND(ID_STEREO3D_SWAP_LEFTRIGHT, OnViewSwapLeftRight)
+	ON_COMMAND_RANGE(ID_STEREO3D_SOURCE_AUTO, ID_STEREO3D_SOURCE_TB, OnViewStereo3DSource)
+	ON_UPDATE_COMMAND_UI_RANGE(ID_STEREO3D_SOURCE_AUTO, ID_STEREO3D_SOURCE_TB, OnUpdateViewStereo3DSource)
 	ON_COMMAND_RANGE(ID_ONTOP_NEVER, ID_ONTOP_WHILEPLAYINGVIDEO, OnViewOntop)
 	ON_UPDATE_COMMAND_UI_RANGE(ID_ONTOP_NEVER, ID_ONTOP_WHILEPLAYINGVIDEO, OnUpdateViewOntop)
 	ON_COMMAND(ID_VIEW_OPTIONS, OnViewOptions)
@@ -4657,11 +4659,14 @@ void CMainFrame::OnFilePostOpenMedia(std::unique_ptr<OpenMediaData>& pOMD)
 		pEFC->Flt_GetInt("decode_mode_mvc", &bMvcActive);
 	}
 
+	DetectStereo3DSource();
 	rs.Stereo3DSets.iTransform = GetStereo3DTransform(s.iStereo3DMode, bMvcActive);
 	rs.Stereo3DSets.bSwapLR = s.bStereo3DSwapLR;
+	FillStereo3DSource(rs.Stereo3DSets);
 	if (m_pCAP) {
 		m_pCAP->SetStereo3DSettings(&rs.Stereo3DSets);
 	}
+	ShowStereo3DSourceOSD(false);
 
 	if (OpenDeviceData *pDeviceData = dynamic_cast<OpenDeviceData*>(m_lastOMD.get())) {
 		m_wndCaptureBar.m_capdlg.SetVideoInput(pDeviceData->vinput);
@@ -8359,6 +8364,7 @@ void CMainFrame::OnViewStereo3DMode(UINT nID)
 
 	rs.Stereo3DSets.iTransform = GetStereo3DTransform(s.iStereo3DMode, bMvcActive);
 	rs.Stereo3DSets.bSwapLR = s.bStereo3DSwapLR;
+	FillStereo3DSource(rs.Stereo3DSets);
 	if (m_pCAP) {
 		m_pCAP->SetStereo3DSettings(&rs.Stereo3DSets);
 	}
@@ -8395,6 +8401,7 @@ void CMainFrame::OnViewSwapLeftRight()
 
 	s.bStereo3DSwapLR = !s.bStereo3DSwapLR;
 	s.m_VRSettings.Stereo3DSets.bSwapLR = s.bStereo3DSwapLR;
+	FillStereo3DSource(s.m_VRSettings.Stereo3DSets); // the eye order of a side by side / top-bottom source follows Swap Left/Right
 
 	IFilterGraph* pFG = m_pGB;
 	if (pFG) {
@@ -8410,6 +8417,183 @@ void CMainFrame::OnViewSwapLeftRight()
 		m_pCAP->SetStereo3DSettings(&s.m_VRSettings.Stereo3DSets);
 	}
 	m_wndView.Invalidate(); // the idle logo's depth follows the eye order
+}
+
+// ---- 3D source layout of the video: Auto / 2D / side by side / top-bottom ----
+
+// layout from the words of a file name (only whole words: bounded by anything but letters and digits)
+static int Stereo3DSourceFromFileName(const CStringW& path)
+{
+	CStringW name = path;
+	const int pos = std::max(name.ReverseFind(L'\\'), name.ReverseFind(L'/'));
+	if (pos >= 0) {
+		name = name.Mid(pos + 1);
+	}
+	name.MakeUpper();
+
+	static const struct { LPCWSTR word; int layout; } words[] = {
+		{ L"SBS", STEREO3D_SRC_SBS }, { L"HSBS", STEREO3D_SRC_SBS }, { L"H-SBS", STEREO3D_SRC_SBS }, { L"HALF-SBS", STEREO3D_SRC_SBS },
+		{ L"HALFSBS", STEREO3D_SRC_SBS }, { L"FSBS", STEREO3D_SRC_SBS }, { L"FULL-SBS", STEREO3D_SRC_SBS }, { L"FULLSBS", STEREO3D_SRC_SBS },
+		{ L"OU", STEREO3D_SRC_TB }, { L"HOU", STEREO3D_SRC_TB }, { L"H-OU", STEREO3D_SRC_TB }, { L"HALF-OU", STEREO3D_SRC_TB },
+		{ L"HALFOU", STEREO3D_SRC_TB }, { L"FOU", STEREO3D_SRC_TB }, { L"FULL-OU", STEREO3D_SRC_TB },
+		{ L"TAB", STEREO3D_SRC_TB }, { L"HTAB", STEREO3D_SRC_TB }, { L"H-TAB", STEREO3D_SRC_TB }, { L"HALF-TAB", STEREO3D_SRC_TB },
+		{ L"FTAB", STEREO3D_SRC_TB }, { L"TB", STEREO3D_SRC_TB }, { L"HTB", STEREO3D_SRC_TB },
+		{ L"OVERUNDER", STEREO3D_SRC_TB }, { L"OVER-UNDER", STEREO3D_SRC_TB }, { L"TOP-BOTTOM", STEREO3D_SRC_TB }, { L"TOPBOTTOM", STEREO3D_SRC_TB },
+	};
+
+	int bestPos = INT_MAX;
+	int layout = STEREO3D_SRC_AUTO;
+	for (const auto& w : words) {
+		const int len = (int)wcslen(w.word);
+		for (int from = 0; from < name.GetLength();) {
+			const int i = name.Find(w.word, from);
+			if (i < 0) {
+				break;
+			}
+			from = i + 1;
+			const bool bStart = (i == 0) || !iswalnum(name[i - 1]);
+			const bool bEnd = (i + len >= name.GetLength()) || !iswalnum(name[i + len]);
+			if (bStart && bEnd) {
+				if (i < bestPos) {
+					bestPos = i;
+					layout = w.layout;
+				}
+				break;
+			}
+		}
+	}
+
+	return layout;
+}
+
+// plain files only (not discs): the splitter's STEREOSCOPIC3DMODE property, else the file name
+void CMainFrame::DetectStereo3DSource()
+{
+	m_iStereo3DDetected = STEREO3D_SRC_AUTO;
+	m_bStereo3DDetectedSwap = false;
+
+	if (GetPlaybackMode() != PM_FILE || m_pBDNav || m_bIsBDPlay || !m_pGB) {
+		return;
+	}
+	auto pFileData = dynamic_cast<const OpenFileData*>(m_lastOMD.get());
+	if (!pFileData) {
+		return;
+	}
+	const CStringW path = pFileData->fi;
+	if (path.IsEmpty() || IsBDStartFile(CString(path)) || IsBDPlsFile(CString(path))) {
+		return;
+	}
+
+	bool bMvc = false;
+	BeginEnumFilters(m_pGB, pEF, pBF) {
+		if (m_iStereo3DDetected != STEREO3D_SRC_AUTO || bMvc) {
+			continue;
+		}
+		CComQIPtr<IPropertyBag> pPB = pBF.p;
+		CComVariant var;
+		if (pPB && SUCCEEDED(pPB->Read(L"STEREOSCOPIC3DMODE", &var, nullptr)) && var.vt == VT_BSTR) {
+			CStringW mode(var.bstrVal);
+			mode.MakeLower();
+			if (mode == L"sbs_lr" || mode == L"sbs_rl") {
+				m_iStereo3DDetected = STEREO3D_SRC_SBS;
+				m_bStereo3DDetectedSwap = (mode == L"sbs_rl");
+			} else if (mode == L"tb_lr" || mode == L"tb_rl") {
+				m_iStereo3DDetected = STEREO3D_SRC_TB;
+				m_bStereo3DDetectedSwap = (mode == L"tb_rl");
+			} else if (mode == L"mvc_lr" || mode == L"mvc_rl") {
+				bMvc = true; // MVC: the decoder does it
+			}
+		}
+	}
+	EndEnumFilters
+
+	if (m_iStereo3DDetected == STEREO3D_SRC_AUTO && !bMvc) {
+		m_iStereo3DDetected = Stereo3DSourceFromFileName(path);
+	}
+}
+
+void CMainFrame::FillStereo3DSource(Stereo3DSettings& sets) const
+{
+	const CAppSettings& s = AfxGetAppSettings();
+
+	const bool bManual = s.iStereo3DSource != STEREO3D_SRC_AUTO;
+	const int layout = bManual ? s.iStereo3DSource : m_iStereo3DDetected;
+
+	sets.iSourceLayout = layout;
+	// the right eye first in the file (detected) and Swap Left/Right; only for an explicit side by side / top-bottom layout
+	// (Auto, i.e. an MVC stacked frame, is swapped by the decoder)
+	const bool bRightFirst = !bManual && m_bStereo3DDetectedSwap;
+	sets.bSourceSwap = (layout == STEREO3D_SRC_SBS || layout == STEREO3D_SRC_TB) && (bRightFirst != s.bStereo3DSwapLR);
+}
+
+bool CMainFrame::IsMPC3DOutputActive() const
+{
+	const int t = AfxGetAppSettings().m_VRSettings.Stereo3DSets.iTransform;
+	return t == STEREO3D_TopBottom_to_NV3D || t == STEREO3D_TopBottom_to_SBS_Full
+		   || t == STEREO3D_TopBottom_to_SBS_Half || t == STEREO3D_TopBottom_to_FramePacked;
+}
+
+void CMainFrame::ShowStereo3DSourceOSD(bool bAlways)
+{
+	if (!IsMPC3DOutputActive()) {
+		return;
+	}
+
+	const int layout = AfxGetAppSettings().m_VRSettings.Stereo3DSets.iSourceLayout;
+	if (layout == STEREO3D_SRC_AUTO && !bAlways) {
+		return;
+	}
+
+	const UINT id = layout == STEREO3D_SRC_SBS ? IDS_STEREO3D_SOURCE_SBS
+					: layout == STEREO3D_SRC_TB ? IDS_STEREO3D_SOURCE_TB
+					: layout == STEREO3D_SRC_2D ? IDS_STEREO3D_SOURCE_2D
+					: IDS_STEREO3D_SOURCE_AUTO;
+	m_OSD.DisplayMessage(OSD_TOPLEFT, ResStr(id), 3000);
+}
+
+void CMainFrame::ApplyStereo3DSource(bool bOSD)
+{
+	CAppSettings& s = AfxGetAppSettings();
+	CRenderersSettings& rs = s.m_VRSettings;
+
+	FillStereo3DSource(rs.Stereo3DSets);
+	if (m_pCAP) {
+		m_pCAP->SetStereo3DSettings(&rs.Stereo3DSets);
+	}
+
+	if (m_eMediaLoadState == MLS_LOADED) {
+		MoveVideoWindow(); // the per-eye size depends on the layout
+	}
+	if (bOSD) {
+		ShowStereo3DSourceOSD(true);
+	}
+
+	m_wndView.Invalidate();
+	RepaintVideo();
+}
+
+void CMainFrame::OnUpdateViewStereo3DSource(CCmdUI* pCmdUI)
+{
+	const int layout = pCmdUI->m_nID - ID_STEREO3D_SOURCE_AUTO; // STEREO3D_SRC_*
+	SetMenuRadioCheck(pCmdUI, AfxGetAppSettings().iStereo3DSource == layout);
+
+	if (layout == STEREO3D_SRC_AUTO) {
+		// show what Auto found in the file
+		if (m_iStereo3DDetected == STEREO3D_SRC_SBS) {
+			pCmdUI->SetText(ResStr(IDS_STEREO3D_SOURCE_AUTO_SBS));
+		} else if (m_iStereo3DDetected == STEREO3D_SRC_TB) {
+			pCmdUI->SetText(ResStr(IDS_STEREO3D_SOURCE_AUTO_TB));
+		}
+	}
+}
+
+void CMainFrame::OnViewStereo3DSource(UINT nID)
+{
+	const int layout = nID - ID_STEREO3D_SOURCE_AUTO;
+	ASSERT(layout >= STEREO3D_SRC_AUTO && layout <= STEREO3D_SRC_TB);
+
+	AfxGetAppSettings().iStereo3DSource = layout;
+	ApplyStereo3DSource(true); // does not change the renderer or decoder: the output modes do that
 }
 
 void CMainFrame::OnViewOntop(UINT nID)
@@ -18464,6 +18648,16 @@ void CMainFrame::OpenMedia(std::unique_ptr<OpenMediaData> pOMD)
 
 	CAppSettings& s = AfxGetAppSettings();
 
+	// a new file or disc: the 3D source layout goes back to Auto (unless a manual one is kept). Not for a reopen of the
+	// same file nor for the next playlist of a Blu-ray disc.
+	if (!m_bStereo3DReopen && !m_bBDNavSwitch) {
+		if (!s.bStereo3DKeepSource) {
+			s.iStereo3DSource = STEREO3D_SRC_AUTO;
+		}
+		m_iStereo3DDetected = STEREO3D_SRC_AUTO;
+		m_bStereo3DDetectedSwap = false;
+	}
+
 	bool bDirectShow = pFileData && pFileData->fi.Valid() && s.GetFileEngine(pFileData->fi) == DirectShow;
 	bool bUseThread  = m_pGraphThread && s.fEnableWorkerThreadForOpening && (bDirectShow || !pFileData) && !pDeviceData;
 
@@ -18475,6 +18669,7 @@ void CMainFrame::OpenMedia(std::unique_ptr<OpenMediaData> pOMD)
 		// same for side by side / frame packed (custom resolution): the video size reported to the window layout depends on it
 		s.m_VRSettings.Stereo3DSets.iTransform = GetStereo3DTransform(s.iStereo3DMode, FALSE);
 	}
+	FillStereo3DSource(s.m_VRSettings.Stereo3DSets); // no stale layout of the previous file before the new one is detected
 
 	// create d3dfs window if launching in fullscreen and d3dfs is enabled
 	if (m_bNV3DKeepFS && IsD3DFullScreenMode()) {
@@ -22458,7 +22653,9 @@ void CMainFrame::ReopenCurrentAt(REFERENCE_TIME rtPos)
 		return;
 	}
 
+	m_bStereo3DReopen = true; // same file again: keep the manual source layout
 	OpenCurPlaylistItem(rtPos, FALSE);
+	m_bStereo3DReopen = false;
 }
 
 void CMainFrame::ApplyBDOverlay()

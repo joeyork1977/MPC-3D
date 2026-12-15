@@ -16,11 +16,11 @@ MPC-3D is based on [MPC-BE](https://github.com/Aleksoid1978/MPC-BE) 1.9.3. It pl
 - 3D Blu-ray as a decrypted `.iso`, a disc folder, or a disc. Disc menus work, both HDMV menus and Java (BD-J) menus, through libbluray.
 - MVC 3D video in MKV, for example full 3D rips made with MakeMKV. You get the same 3D output, but no menus.
 - Full top-bottom files (1920x2160, one eye above the other). These are treated as 3D.
+- Side-by-side and top-bottom files, half or full (for example `Half-SBS`, `HSBS`, `Half-OU` files): each half becomes one eye in the 3D output modes. See [3D source layout](#3d-source-layout).
 
 Notes:
 
 - The `.iso` must already be decrypted. MPC-3D does not remove AACS or BD+ copy protection.
-- Half side-by-side and half top-bottom files (both eyes squeezed into 1920x1080) play as they are. Set your TV or projector to its own SBS or TB 3D mode for them, as with any player.
 - By default, Blu-rays open with the disc menu. You can change this so the main movie plays directly. See [Settings specific to MPC-3D](#settings-specific-to-mpc-3d).
 
 ## 3D output modes
@@ -38,6 +38,7 @@ Right-click the picture and choose **Stereo 3D Mode**. The menu lists these entr
 9. **Side by side, full (3840x1080)**
 10. **Side by side, half (1920x1080)**
 11. Swap Left/Right
+12. Source: Auto, Source: 2D, Source: side by side, Source: top-bottom (see [3D source layout](#3d-source-layout))
 
 Auto through OverUnder are MPC-BE's own modes. The four modes added by MPC-3D are the ones in bold, numbers 7 to 10.
 
@@ -54,7 +55,7 @@ What the modes have in common:
 
 - When you choose a frame-packed or side-by-side mode, the player switches itself to the EVR (custom presenter) renderer and the MVC 3D decoder. It shows the message "3D: switched to the EVR (CP) renderer and the MVC 3D decoder". When you leave those modes, your previous choice is restored.
 - Disc menus, subtitles and on-screen messages are drawn once per eye. Subtitles use the disc's per-frame 3D depth, so they appear in front of the picture. The idle logo is also drawn once per eye, with depth.
-- **Swap Left/Right** swaps the eyes. The on-screen message shows the eye order.
+- **Swap Left/Right** swaps the eyes.
 
 ### Frame packed (NVIDIA 3D Vision)
 
@@ -72,6 +73,18 @@ What the modes have in common:
 - You must create that display mode once. See [One-time setup](#one-time-setup-for-each-frame-packed-mode).
 - Important: this works only with displays that switch to 3D from the 1920x2205 timing alone. Many projectors do. Displays that need the HDMI 3D flag stay in 2D and show only the top 1080 lines (the left eye). The LG OLED E6 used for testing is one of these. Use the NVIDIA mode or the SBS/OverUnder modes for such displays.
 - The idea comes from users running MPC-BE with a custom 1920x2205 mode on projectors.
+
+### 3D source layout
+
+The four MPC-3D modes need to know how the two eyes are stored in the video:
+
+- **3D Blu-ray and MVC files:** found automatically.
+- **Side-by-side and top-bottom files:** found from the file's own 3D tag (MKV files often have one), otherwise from the file name: `SBS`, `HSBS`, `Half-SBS`, `OU`, `HOU`, `Half-OU`, `TAB`, `TB` and similar words. Half formats (both eyes squeezed into one 1920x1080 picture) and full formats (3840x1080 or 1920x2160) both work.
+- **Anything else** plays as 2D in both eyes.
+
+If the guess is wrong or missing, right-click and choose **Stereo 3D Mode**, then **Source: 2D**, **Source: side by side** or **Source: top-bottom**. **Source: Auto** goes back to the automatic choice and shows what was found, for example "Source: Auto (side by side)". A source picked by hand applies to the current file only, unless you turn on the setting below.
+
+Compared with your TV's own SBS or TB mode, this gives you automatic 3D switching in the frame-packed modes, and subtitles drawn by the player appear correctly in each eye. The picture quality is the same: a half format has half the resolution per eye either way.
 
 ## Requirements
 
@@ -154,10 +167,11 @@ Normal Windows menus cannot appear in exclusive full screen. Use the on-screen 3
 
 ## Settings specific to MPC-3D
 
-Go to Options, then **Playback**, then the **DVD-Video** page. MPC-3D adds two settings there:
+Go to Options, then **Playback**, then the **DVD-Video** page. MPC-3D adds three settings there:
 
 - **Blu-ray: show the disc menu (otherwise play the main movie)**. On by default.
 - **Blu-ray: let MPC-3D choose the subtitles (else follow the disc)**. Off by default, so the disc menu's own subtitle choice is followed.
+- **3D: keep a source layout picked by hand for the next files**. Off by default, so a **Source** choice applies to the current file only. Turn it on for a folder of untagged side-by-side files, for example.
 
 Other changes from MPC-BE:
 
@@ -171,6 +185,9 @@ Finish every page of the 3D Vision setup wizard. Make sure the player is in full
 
 **The NVIDIA overlay says "1920x1080@60Hz not 3D compatible".**
 Please report it as an issue.
+
+**A side-by-side or top-bottom file shows both halves in each eye, or a 2D file is split in half.**
+The source layout was not found or was guessed wrong. Choose the right **Source** in the **Stereo 3D Mode** menu.
 
 **The custom mode shows only the top picture, or stays 2D.**
 Your display needs the HDMI 3D flag, which the custom mode cannot send. Use the NVIDIA mode, or use the SBS or OverUnder modes with the TV's own 3D setting.

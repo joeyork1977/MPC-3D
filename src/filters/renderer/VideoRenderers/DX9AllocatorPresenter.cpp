@@ -1619,15 +1619,12 @@ STDMETHODIMP_(bool) CDX9AllocatorPresenter::Paint(bool fAll)
 	CRect rSrcPri(CPoint(0, 0), m_windowRect.Size());
 	CRect rDstPri(m_windowRect);
 
-	if ((bSBS && IsSBSStacked()) || (bFP && IsFramePackedCustomStacked())) {
-		// per eye: W x H, the left eye is the top half of the native frame (the stacked test is shared with NV3D)
-		rSrcVid.bottom = m_nativeVideoSize.cy / 2;
-	}
-
-	if (bNV3D && IsNV3DStacked()) {
-		// per eye: W x H (the left eye is the top half of the native frame). m_videoRect/m_windowRect are per eye as well
-		// (the player uses GetVideoSize/GetVideoSizeAR, which report one eye), so the same rects are used for both eyes.
-		rSrcVid.bottom = m_nativeVideoSize.cy / 2;
+	// source rects of the eyes from the source layout (2D, side by side, top-bottom): the whole frame, halves, or swapped halves.
+	// m_videoRect/m_windowRect are per eye (the player uses GetVideoSize/GetVideoSizeAR, which report one eye).
+	CRect rSrcEye[2];
+	GetEyeSrcRects(rSrcEye);
+	if (bNV3D) {
+		rSrcVid = rSrcEye[0]; // NV3D windowed: only the left eye is shown as normal 2D
 	}
 
 	// subtitles, OSD bitmap and statistics. The render target must be set (the back buffer) and the rects are in its pixels.
@@ -1673,25 +1670,20 @@ STDMETHODIMP_(bool) CDX9AllocatorPresenter::Paint(bool fAll)
 		// diagnostics: one line whenever the NV3D state of the presenters changes
 		static int s_lastNV3DState = -1;
 		static const void* s_lastPresenter = nullptr; // also log the first frame of every renderer
-		const int state = (bNV3D ? 1 : 0) | (bNV3DStereo ? 2 : 0) | (m_pD3D9Ex ? 4 : 0) | (IsNV3DStacked() ? 8 : 0) | (bSBS ? 16 : 0) | (IsSBSStacked() ? 32 : 0) | (bFP ? 64 : 0) | (IsFramePackedCustomStacked() ? 128 : 0);
+		const int state = (bNV3D ? 1 : 0) | (bNV3DStereo ? 2 : 0) | (m_pD3D9Ex ? 4 : 0) | (IsStereoSource() ? 8 : 0) | (bSBS ? 16 : 0) | (bFP ? 64 : 0) | (EffectiveSourceLayout() << 8) | (m_Stereo3DSets.bSourceSwap ? 1024 : 0);
 		if (state != s_lastNV3DState || s_lastPresenter != this) {
 			s_lastNV3DState = state;
 			s_lastPresenter = this;
 			D3DSURFACE_DESC bbd = {};
 			pBackBuffer->GetDesc(&bbd);
-			DLog(L"CDX9AllocatorPresenter::Paint() NV3D=%d stereo=%d SBS=%d FP=%d 9Ex=%d stacked=%d transform=%d fullscreen=%d video %dx%d backbuffer %ux%u",
-				 bNV3D, bNV3DStereo, bSBS, bFP, !!m_pD3D9Ex, IsNV3DStacked() || IsSBSStacked() || IsFramePackedCustomStacked(), m_Stereo3DSets.iTransform, m_bIsFullscreen,
+			DLog(L"CDX9AllocatorPresenter::Paint() NV3D=%d stereo=%d SBS=%d FP=%d 9Ex=%d stereoSource=%d layout=%d (setting %d) swap=%d transform=%d fullscreen=%d video %dx%d backbuffer %ux%u",
+				 bNV3D, bNV3DStereo, bSBS, bFP, !!m_pD3D9Ex, IsStereoSource(), EffectiveSourceLayout(), m_Stereo3DSets.iSourceLayout, m_Stereo3DSets.bSourceSwap, m_Stereo3DSets.iTransform, m_bIsFullscreen,
 				 m_nativeVideoSize.cx, m_nativeVideoSize.cy, bbd.Width, bbd.Height);
 		}
 	}
 
 	if (bNV3DStereo) {
 		const int xSubOffset = GetStereoSubtitlesOffset(m_rtNow);
-		const CRect rSrcEye[2] = {
-			rSrcVid, // left eye: top half (2D frame: all of it)
-			IsNV3DStacked() ? CRect(0, rSrcVid.bottom, m_nativeVideoSize.cx, rSrcVid.bottom * 2) : rSrcVid // right eye: bottom half
-		};
-
 		for (int eye = 0; eye < 2; eye++) {
 			// each eye is drawn into the back buffer (eye sized, so the video rect needs no offset) and then copied
 			// to its half of m_pNV3DSurface. The eye offset of the subtitles is the same as for SUBPIC_STEREO_SIDEBYSIDE.
@@ -1715,12 +1707,7 @@ STDMETHODIMP_(bool) CDX9AllocatorPresenter::Paint(bool fAll)
 		NV3DPresent(pBackBuffer);
 	} else if (bSBS) {
 		const int xSubOffset = GetStereoSubtitlesOffset(m_rtNow);
-		// eye 0 (left) = top half of the frame, eye 1 (right) = bottom half; "Swap eyes" is done by the MVC decoder.
-		// A 2D frame goes to both halves.
-		const CRect rSrcEye[2] = {
-			rSrcVid,
-			IsSBSStacked() ? CRect(0, rSrcVid.bottom, m_nativeVideoSize.cx, rSrcVid.bottom * 2) : rSrcVid
-		};
+		// eye 0 (left) / eye 1 (right) source rects: see GetEyeSrcRects (a 2D frame goes to both halves)
 		const int xMidVid = rDstVid.left + rDstVid.Width() / 2;
 		const int xMidWnd = rSrcPri.left + rSrcPri.Width() / 2;
 		const CRect rDstEye[2] = { CRect(rDstVid.left, rDstVid.top, xMidVid, rDstVid.bottom), CRect(xMidVid, rDstVid.top, rDstVid.right, rDstVid.bottom) };
@@ -1747,12 +1734,7 @@ STDMETHODIMP_(bool) CDX9AllocatorPresenter::Paint(bool fAll)
 		}
 	} else if (bFP) {
 		const int xSubOffset = GetStereoSubtitlesOffset(m_rtNow);
-		// eye 0 (left) = top half of the frame, eye 1 (right) = bottom half; "Swap eyes" is done by the MVC decoder.
-		// A 2D frame goes to both eyes.
-		const CRect rSrcEye[2] = {
-			rSrcVid,
-			IsFramePackedCustomStacked() ? CRect(0, rSrcVid.bottom, m_nativeVideoSize.cx, rSrcVid.bottom * 2) : rSrcVid
-		};
+		// eye 0 (left) / eye 1 (right) source rects: see GetEyeSrcRects (a 2D frame goes to both eyes)
 		// the video rect is 1080 : 45 : 1080 (eye, gap, eye); the gap stays black from the Clear above.
 		// At 2205 lines this is exactly lines 0..1080 and 1125..2205.
 		const int hVid = rDstVid.Height();

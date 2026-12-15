@@ -319,12 +319,13 @@ BEGIN
     CONTROL         "Audió",IDC_RADIO4,"Button",BS_AUTORADIOBUTTON,10,86,65,8
     CONTROL         "Feliratok",IDC_RADIO5,"Button",BS_AUTORADIOBUTTON,10,98,65,8
     LISTBOX         IDC_LIST1,79,74,208,66,WS_VSCROLL | WS_GROUP | WS_TABSTOP
-    GROUPBOX        "További beállítások",IDC_STATIC,5,140,286,64
+    GROUPBOX        "További beállítások",IDC_STATIC,5,140,286,76
     CONTROL         "Engedélyezze a zárt feliratokat a 'Line 21 Decoder'",IDC_CHECK2,
                     "Button",BS_AUTOCHECKBOX | WS_TABSTOP,10,152,278,9
     CONTROL         "Indítsa visszajátszást a Főcímből",IDC_CHECK3,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,10,164,220,9
     CONTROL         "Blu-ray: lemezmenü megjelenítése (különben a főfilm lejátszása)",IDC_CHECK_BD_MENU,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,10,176,278,9
     CONTROL         "Blu-ray: let MPC-3D choose the subtitles (else follow the disc)",IDC_CHECK_BD_PLAYER_SUBS,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,10,188,278,9
+    CONTROL         "3D: keep a source layout picked by hand for the next files",IDC_CHECK_STEREO3D_KEEP_SOURCE,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,10,200,278,9
 END
 
 IDD_PPAGEPLAYBACK DIALOGEX 0, 0, 296, 264
@@ -1737,6 +1738,11 @@ BEGIN
             MENUITEM "Side by side, half (1920x1080)", ID_STEREO3D_SBS_HALF
             MENUITEM SEPARATOR
             MENUITEM "Felcserélés Bal/Jobb",             ID_STEREO3D_SWAP_LEFTRIGHT
+            MENUITEM SEPARATOR
+            MENUITEM "Source: Auto",              ID_STEREO3D_SOURCE_AUTO
+            MENUITEM "Source: 2D",                ID_STEREO3D_SOURCE_2D
+            MENUITEM "Source: side by side",      ID_STEREO3D_SOURCE_SBS
+            MENUITEM "Source: top-bottom",        ID_STEREO3D_SOURCE_TB
         END
         MENUITEM SEPARATOR
         POPUP "Legfelül"
@@ -1921,6 +1927,11 @@ BEGIN
             MENUITEM "Side by side, half (1920x1080)", ID_STEREO3D_SBS_HALF
             MENUITEM SEPARATOR
             MENUITEM "Felcserélés Bal/Jobb",             ID_STEREO3D_SWAP_LEFTRIGHT
+            MENUITEM SEPARATOR
+            MENUITEM "Source: Auto",              ID_STEREO3D_SOURCE_AUTO
+            MENUITEM "Source: 2D",                ID_STEREO3D_SOURCE_2D
+            MENUITEM "Source: side by side",      ID_STEREO3D_SOURCE_SBS
+            MENUITEM "Source: top-bottom",        ID_STEREO3D_SOURCE_TB
         END
         MENUITEM SEPARATOR
         MENUITEM "&Tulajdonságok",              ID_FILE_PROPERTIES
@@ -2014,6 +2025,11 @@ BEGIN
                 MENUITEM "Side by side, half (1920x1080)", ID_STEREO3D_SBS_HALF
                 MENUITEM SEPARATOR
                 MENUITEM "Felcserélés Bal/Jobb",             ID_STEREO3D_SWAP_LEFTRIGHT
+                MENUITEM SEPARATOR
+                MENUITEM "Source: Auto",              ID_STEREO3D_SOURCE_AUTO
+                MENUITEM "Source: 2D",                ID_STEREO3D_SOURCE_2D
+                MENUITEM "Source: side by side",      ID_STEREO3D_SOURCE_SBS
+                MENUITEM "Source: top-bottom",        ID_STEREO3D_SOURCE_TB
             END
             MENUITEM SEPARATOR
             POPUP "Legfelül"
@@ -2096,6 +2112,11 @@ BEGIN
             MENUITEM "Side by side, half (1920x1080)", ID_STEREO3D_SBS_HALF
             MENUITEM SEPARATOR
             MENUITEM "Felcserélés Bal/Jobb",             ID_STEREO3D_SWAP_LEFTRIGHT
+            MENUITEM SEPARATOR
+            MENUITEM "Source: Auto",              ID_STEREO3D_SOURCE_AUTO
+            MENUITEM "Source: 2D",                ID_STEREO3D_SOURCE_2D
+            MENUITEM "Source: side by side",      ID_STEREO3D_SOURCE_SBS
+            MENUITEM "Source: top-bottom",        ID_STEREO3D_SOURCE_TB
         END
         MENUITEM SEPARATOR
         MENUITEM "Tulajdonságok",               ID_FILE_PROPERTIES
@@ -2992,6 +3013,12 @@ BEGIN
     IDS_FRAMEPACKED_DISPLAY_MODE_FORMAT "Csomagolt képkockás 3D: 1920x1080 @ %s Hz"
     IDS_FRAMEPACKED_DISPLAY_MODE_FAILED "Csomagolt képkockás 3D: az 1920x1080 megjelenítési mód beállítása sikertelen"
     IDS_MENU3D_EMPTY "(üres)"
+    IDS_STEREO3D_SOURCE_SBS "3D source: side by side"
+    IDS_STEREO3D_SOURCE_TB "3D source: top-bottom"
+    IDS_STEREO3D_SOURCE_2D "3D source: 2D"
+    IDS_STEREO3D_SOURCE_AUTO_SBS "Source: Auto (side by side)"
+    IDS_STEREO3D_SOURCE_AUTO_TB "Source: Auto (top-bottom)"
+    IDS_STEREO3D_SOURCE_AUTO "Source: Auto"
 END
 
 STRINGTABLE

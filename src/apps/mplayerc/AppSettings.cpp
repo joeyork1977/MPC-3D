@@ -752,6 +752,8 @@ void CAppSettings::ResetSettings()
 
 	iStereo3DMode = STEREO3D_AUTO;
 	bStereo3DSwapLR = false;
+	iStereo3DSource = STEREO3D_SRC_AUTO;
+	bStereo3DKeepSource = false;
 	iFramePackedPrevRenderer = -1;
 	bFramePackedPrevMvc = false;
 
@@ -1413,6 +1415,11 @@ void CAppSettings::LoadSettings(bool bForce/* = false*/)
 
 	profile.ReadInt(IDS_R_SETTINGS, IDS_RS_STEREO3D_MODE, iStereo3DMode, STEREO3D_AUTO, STEREO3D_FRAMEPACKED_CUSTOM);
 	profile.ReadBool(IDS_R_SETTINGS, IDS_RS_STEREO3D_SWAPLEFTRIGHT, bStereo3DSwapLR);
+	profile.ReadBool(IDS_R_SETTINGS, IDS_RS_STEREO3D_KEEPSOURCE, bStereo3DKeepSource);
+	profile.ReadInt(IDS_R_SETTINGS, IDS_RS_STEREO3D_SOURCE, iStereo3DSource, STEREO3D_SRC_AUTO, STEREO3D_SRC_TB);
+	if (!bStereo3DKeepSource) {
+		iStereo3DSource = STEREO3D_SRC_AUTO;
+	}
 	profile.ReadInt(IDS_R_SETTINGS, IDS_RS_FRAMEPACKED_PREV_RENDERER, iFramePackedPrevRenderer);
 	profile.ReadBool(IDS_R_SETTINGS, IDS_RS_FRAMEPACKED_PREV_MVC, bFramePackedPrevMvc);
 
@@ -1798,6 +1805,8 @@ void CAppSettings::SaveSettings()
 
 	profile.WriteInt(IDS_R_SETTINGS, IDS_RS_STEREO3D_MODE, iStereo3DMode);
 	profile.WriteBool(IDS_R_SETTINGS, IDS_RS_STEREO3D_SWAPLEFTRIGHT, bStereo3DSwapLR);
+	profile.WriteBool(IDS_R_SETTINGS, IDS_RS_STEREO3D_KEEPSOURCE, bStereo3DKeepSource);
+	profile.WriteInt(IDS_R_SETTINGS, IDS_RS_STEREO3D_SOURCE, bStereo3DKeepSource ? iStereo3DSource : STEREO3D_SRC_AUTO);
 	profile.WriteInt(IDS_R_SETTINGS, IDS_RS_FRAMEPACKED_PREV_RENDERER, iFramePackedPrevRenderer);
 	profile.WriteBool(IDS_R_SETTINGS, IDS_RS_FRAMEPACKED_PREV_MVC, bFramePackedPrevMvc);
 

@@ -629,6 +629,9 @@ public:
 	int				iFramePackedPrevRenderer;
 	bool			bFramePackedPrevMvc;
 	bool			bStereo3DSwapLR;
+	// 3D source layout of the video for the MPC-3D output modes: 0 Auto, 1 2D, 2 side by side, 3 top-bottom (STEREO3D_SRC_*), picked by hand
+	int				iStereo3DSource;
+	bool			bStereo3DKeepSource; // keep the layout picked by hand for the next files (otherwise Auto after opening a new file)
 
 	// Fullscreen
 	bool			fLaunchfullscreen;

@@ -1482,7 +1482,7 @@ HRESULT CDX9RenderingEngine::Resize(IDirect3DTexture9* pTexture, const CRect& sr
 
 		// check intermediate texture
 		UINT texWidth = std::min<UINT>(w2, m_Caps.MaxTextureWidth);
-		UINT texHeight = std::min<UINT>((IsNV3DStacked() || IsSBSStacked() || IsFramePackedCustomStacked()) ? m_nativeVideoSize.cy / 2 : m_nativeVideoSize.cy, m_Caps.MaxTextureHeight); // NV3D/SBS: one eye (top or bottom half) is resized
+		UINT texHeight = std::min<UINT>(EffectiveSourceLayout() == STEREO3D_SRC_TB ? m_nativeVideoSize.cy / 2 : m_nativeVideoSize.cy, m_Caps.MaxTextureHeight); // MPC-3D: the height of one eye is resized
 		D3DSURFACE_DESC desc;
 
 		if (m_pResizeTexture && m_pResizeTexture->GetLevelDesc(0, &desc) == D3D_OK) {
@@ -2315,32 +2315,72 @@ HRESULT CDX9RenderingEngine::InitCorrectionPass(const AM_MEDIA_TYPE& input_mt)
 	return hr;
 }
 
+int CDX9RenderingEngine::EffectiveSourceLayout() const
+{
+	if (!IsMPC3DTransform()) {
+		return STEREO3D_SRC_2D;
+	}
+
+	switch (m_Stereo3DSets.iSourceLayout) {
+		case STEREO3D_SRC_2D:
+		case STEREO3D_SRC_SBS:
+		case STEREO3D_SRC_TB:
+			return m_Stereo3DSets.iSourceLayout;
+		default: // STEREO3D_SRC_AUTO
+			return IsStackedFrame() ? STEREO3D_SRC_TB : STEREO3D_SRC_2D;
+	}
+}
+
+void CDX9RenderingEngine::GetEyeSrcRects(CRect r[2]) const
+{
+	const int cx = m_nativeVideoSize.cx;
+	const int cy = m_nativeVideoSize.cy;
+
+	switch (EffectiveSourceLayout()) {
+		case STEREO3D_SRC_TB:
+			r[0].SetRect(0, 0, cx, cy / 2);
+			r[1].SetRect(0, cy / 2, cx, (cy / 2) * 2);
+			break;
+		case STEREO3D_SRC_SBS:
+			r[0].SetRect(0, 0, cx / 2, cy);
+			r[1].SetRect(cx / 2, 0, (cx / 2) * 2, cy);
+			break;
+		default:
+			r[0].SetRect(0, 0, cx, cy);
+			r[1] = r[0];
+			return;
+	}
+
+	// "right eye first" of the source: only for a layout picked or detected explicitly (Auto/MVC is swapped by the decoder)
+	if (m_Stereo3DSets.bSourceSwap && m_Stereo3DSets.iSourceLayout != STEREO3D_SRC_AUTO) {
+		std::swap(r[0], r[1]);
+	}
+}
+
 // IAllocatorPresenter
 
 STDMETHODIMP_(SIZE) CDX9RenderingEngine::GetVideoSize()
 {
 	SIZE size = __super::GetVideoSize();
 
-	if (IsNV3DStacked()) {
-		// the native frame is W x 2H (both eyes), report the size of one eye
-		size.cy /= 2;
+	if (IsMPC3DTransform()) {
+		// one eye of the frame: the full top-bottom frame is W x 2H, the full side by side frame 2W x H;
+		// half formats keep the native size (each half is stretched back to the frame shape)
+		const int layout = EffectiveSourceLayout();
+		if (layout == STEREO3D_SRC_TB && IsStackedFrame()) {
+			size.cy /= 2;
+		} else if (layout == STEREO3D_SRC_SBS && IsFullSBSFrame()) {
+			size.cx /= 2;
+		}
 	}
 
-	if (IsSBSMode()) {
-		// one eye is W x H (the frame is W x 2H, or a 2D frame W x H); full SBS shows two of them side by side
-		if (IsSBSStacked()) {
-			size.cy /= 2;
-		}
-		if (m_Stereo3DSets.iTransform == STEREO3D_TopBottom_to_SBS_Full) {
-			size.cx *= 2;
-		}
+	if (IsSBSMode() && m_Stereo3DSets.iTransform == STEREO3D_TopBottom_to_SBS_Full) {
+		// full SBS shows two eyes side by side
+		size.cx *= 2;
 	}
 
 	if (IsFramePackedCustom()) {
-		// one eye is W x H (stacked W x 2H frame, or a 2D frame W x H); the picture is eye, gap of 45/1080 of H, eye
-		if (IsFramePackedCustomStacked()) {
-			size.cy /= 2;
-		}
+		// the picture is eye, gap of 45/1080 of H, eye
 		size.cy = size.cy * 2 + (LONG)std::lround(size.cy * 45.0 / 1080.0);
 	}
 
@@ -2355,26 +2395,23 @@ STDMETHODIMP_(SIZE) CDX9RenderingEngine::GetVideoSizeAR()
 {
 	SIZE size = __super::GetVideoSizeAR();
 
-	if (IsNV3DStacked()) {
-		// size.cx is already the display width of one eye (the frame is stacked vertically), the height is of both eyes
-		size.cy /= 2;
+	if (IsMPC3DTransform()) {
+		// for a stacked (full top-bottom) frame size.cx is already the display width of one eye, only the height is of both eyes;
+		// a full side by side frame is two eyes wide. Half formats keep the size.
+		const int layout = EffectiveSourceLayout();
+		if (layout == STEREO3D_SRC_TB && IsStackedFrame()) {
+			size.cy /= 2;
+		} else if (layout == STEREO3D_SRC_SBS && IsFullSBSFrame()) {
+			size.cx /= 2;
+		}
 	}
 
-	if (IsSBSMode()) {
-		// same as NV3D: for a stacked frame size.cx is the display width of one eye, only the height has to be halved
-		if (IsSBSStacked()) {
-			size.cy /= 2;
-		}
-		if (m_Stereo3DSets.iTransform == STEREO3D_TopBottom_to_SBS_Full) {
-			size.cx *= 2;
-		}
+	if (IsSBSMode() && m_Stereo3DSets.iTransform == STEREO3D_TopBottom_to_SBS_Full) {
+		size.cx *= 2;
 	}
 
 	if (IsFramePackedCustom()) {
-		// size.cx is the display width of one eye (for a stacked frame too), size.cy the height of one eye or of both
-		if (IsFramePackedCustomStacked()) {
-			size.cy /= 2;
-		}
+		// size.cx is the display width of one eye, size.cy its height: eye, gap of 45/1080 of H, eye
 		size.cy = size.cy * 2 + (LONG)std::lround(size.cy * 45.0 / 1080.0);
 	}
 

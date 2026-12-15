@@ -137,20 +137,26 @@ namespace DSObjects
 		HRESULT RenderVideo(IDirect3DSurface9* pRenderTarget, const CRect& srcRect, const CRect& destRect);
 		HRESULT Stereo3DTransform(IDirect3DSurface9* pRenderTarget, const CRect& destRect);
 
-		// STEREO3D_TopBottom_to_NV3D: the native frame is W x 2H, left eye = top half, right eye = bottom half.
-		// a stacked frame (W x 2H) is taller than it is wide (about); a 2D frame is not
+		// a stacked frame (W x 2H, e.g. MVC decoded to top-bottom) is taller than it is wide (about); a 2D frame is not.
+		// Also the "full top-bottom" test: the eye is H/2 high, a half top-bottom frame keeps H.
 		bool IsStackedFrame() const { return m_nativeVideoSize.cy * 10 >= m_nativeVideoSize.cx * 9; }
+		// "full side by side" (e.g. 3840x1080): the eye is W/2 wide, a half side by side frame keeps W
+		bool IsFullSBSFrame() const { return m_nativeVideoSize.cx * 10 >= m_nativeVideoSize.cy * 25; }
 		bool IsNV3DMode() const { return m_Stereo3DSets.iTransform == STEREO3D_TopBottom_to_NV3D; }
-		// NV3D with a stacked 3D frame (MVC decoded to top-bottom, W x 2H). A 2D frame (e.g. a Blu-ray intro or menu)
-		// is not stacked: it is shown to both eyes as it is.
-		bool IsNV3DStacked() const { return IsNV3DMode() && IsStackedFrame(); }
-		// STEREO3D_TopBottom_to_SBS_Full/Half: both eyes side by side, from a stacked frame (same rule as NV3D) or a 2D frame
+		// STEREO3D_TopBottom_to_SBS_Full/Half: both eyes side by side
 		bool IsSBSMode() const { return m_Stereo3DSets.iTransform == STEREO3D_TopBottom_to_SBS_Full || m_Stereo3DSets.iTransform == STEREO3D_TopBottom_to_SBS_Half; }
-		bool IsSBSStacked() const { return IsSBSMode() && IsStackedFrame(); }
-		// STEREO3D_TopBottom_to_FramePacked: HDMI frame packing layout, left eye on top, 45/1080 gap, right eye below
-		// (stacked frame W x 2H, or a 2D frame W x H shown in both eyes). The gap is always round(H * 45 / 1080).
+		// STEREO3D_TopBottom_to_FramePacked: HDMI frame packing layout, left eye on top, 45/1080 gap, right eye below.
+		// The gap is always round(H * 45 / 1080).
 		bool IsFramePackedCustom() const { return m_Stereo3DSets.iTransform == STEREO3D_TopBottom_to_FramePacked; }
-		bool IsFramePackedCustomStacked() const { return IsFramePackedCustom() && IsStackedFrame(); }
+		// the four MPC-3D output transforms: they draw one picture per eye from the source layout below
+		bool IsMPC3DTransform() const { return IsNV3DMode() || IsSBSMode() || IsFramePackedCustom(); }
+		// the single place that decides the source layout of the four transforms: STEREO3D_SRC_2D / _SBS / _TB.
+		// Auto: a stacked frame is top-bottom (left eye on top, the MVC decoder does the eye swap), otherwise 2D.
+		int EffectiveSourceLayout() const;
+		// the effective layout holds two eyes (not 2D) and one of the four transforms is active
+		bool IsStereoSource() const { return IsMPC3DTransform() && EffectiveSourceLayout() != STEREO3D_SRC_2D; }
+		// source rects of the left (0) and right (1) eye in the native frame (2D: the whole frame for both)
+		void GetEyeSrcRects(CRect r[2]) const;
 		// copies the finished eye image (the whole pBackBuffer) into the left (eye 0) or right (eye 1) half of m_pNV3DSurface
 		HRESULT NV3DCopyEye(IDirect3DSurface9* pBackBuffer, int eye);
 		// writes the NV3D signature into the last row of m_pNV3DSurface and StretchRect's it to pBackBuffer
