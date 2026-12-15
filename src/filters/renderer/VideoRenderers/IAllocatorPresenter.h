@@ -58,6 +58,14 @@ enum {
 	STEREO3D_SRC_TB,       // top-bottom, left eye = top half
 };
 
+// how picture subtitles are drawn per eye for an explicit SBS/TB source (Stereo3DSettings::iSubtitleMode)
+enum {
+	STEREO3D_SUBS_AUTO = 0, // decided for each subtitle picture by the renderer: one of the three below
+	STEREO3D_SUBS_SPLIT,    // each eye its own half of the subtitle picture
+	STEREO3D_SUBS_LEFT,     // the half of the left eye in both eyes
+	STEREO3D_SUBS_WHOLE,    // the whole subtitle picture in each eye
+};
+
 enum :int {
 	RESIZER_NEAREST = 0,
 	RESIZER_BILINEAR,
@@ -122,7 +130,9 @@ struct Stereo3DSettings {
 	// Set by the player for every file and every change of the 3D menu (CMainFrame::FillStereo3DSource).
 	int   iSourceLayout = STEREO3D_SRC_AUTO; // not saved
 	bool  bSourceSwap   = false;      // not saved: right eye first in the source (explicit SBS/TB only)
-	bool  bSubtitleSplit = false;     // not saved: picture subtitles are authored in the layout of the video (SBS/TB): each eye shows its half
+	// Picture subtitles of an explicit SBS/TB source (STEREO3D_SUBS_*, for MVC / stacked frames they are always drawn whole as before).
+	int   iSubtitleMode  = STEREO3D_SUBS_WHOLE; // not saved here: how a picture subtitle is drawn per eye
+	int   iSubtitleDepth = 0;         // total disparity in pixels of a 1920 wide eye picture, in front of the screen when positive (modes left copy / whole)
 };
 
 struct ExtraRendererSettings {

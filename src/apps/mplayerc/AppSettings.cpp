@@ -367,6 +367,9 @@ void CAppSettings::CreateCommands()
 	// subtitle size
 	addcmd(ID_SUB_SIZE_DEC,				IDS_SUB_SIZE_DEC);
 	addcmd(ID_SUB_SIZE_INC,				IDS_SUB_SIZE_INC);
+	// 3D subtitle depth (MPC-3D, side by side / top-bottom files)
+	addcmd(ID_STEREO3D_SUBS_DEPTH_INC,	IDS_AG_STEREO3D_SUBS_DEPTH_INC,	VK_UP,   FCONTROL|FALT);
+	addcmd(ID_STEREO3D_SUBS_DEPTH_DEC,	IDS_AG_STEREO3D_SUBS_DEPTH_DEC,	VK_DOWN, FCONTROL|FALT);
 	//
 	addcmd(ID_SUB_COPYTOCLIPBOARD,		IDS_SUB_COPYTOCLIPBOARD);
 
@@ -756,6 +759,7 @@ void CAppSettings::ResetSettings()
 	// MPC-3D: Auto source and subtitle layout; no renderer / decoder setting saved for restoring after frame packed 3D
 	iStereo3DSource = STEREO3D_SRC_AUTO;
 	iStereo3DSubtitles = 0;
+	iStereo3DSubtitleDepth = 0;
 	bStereo3DKeepSource = false;
 	iFramePackedPrevRenderer = -1;
 	bFramePackedPrevMvc = false;
@@ -1422,7 +1426,8 @@ void CAppSettings::LoadSettings(bool bForce/* = false*/)
 	// MPC-3D: the hand-picked source / subtitle layout only survives a restart when "keep" is on; otherwise every start is Auto
 	profile.ReadBool(IDS_R_SETTINGS, IDS_RS_STEREO3D_KEEPSOURCE, bStereo3DKeepSource);
 	profile.ReadInt(IDS_R_SETTINGS, IDS_RS_STEREO3D_SOURCE, iStereo3DSource, STEREO3D_SRC_AUTO, STEREO3D_SRC_TB);
-	profile.ReadInt(IDS_R_SETTINGS, IDS_RS_STEREO3D_SUBTITLES, iStereo3DSubtitles, 0, 2);
+	profile.ReadInt(IDS_R_SETTINGS, IDS_RS_STEREO3D_SUBTITLEMODE, iStereo3DSubtitles, 0, 3);
+	profile.ReadInt(IDS_R_SETTINGS, IDS_RS_STEREO3D_SUBTITLEDEPTH, iStereo3DSubtitleDepth, -20, 60);
 	if (!bStereo3DKeepSource) {
 		iStereo3DSource = STEREO3D_SRC_AUTO;
 		iStereo3DSubtitles = 0;
@@ -1818,7 +1823,8 @@ void CAppSettings::SaveSettings()
 	profile.WriteBool(IDS_R_SETTINGS, IDS_RS_STEREO3D_KEEPSOURCE, bStereo3DKeepSource);
 	// MPC-3D: Auto is stored when the hand-picked layout is not to be kept
 	profile.WriteInt(IDS_R_SETTINGS, IDS_RS_STEREO3D_SOURCE, bStereo3DKeepSource ? iStereo3DSource : STEREO3D_SRC_AUTO);
-	profile.WriteInt(IDS_R_SETTINGS, IDS_RS_STEREO3D_SUBTITLES, bStereo3DKeepSource ? iStereo3DSubtitles : 0);
+	profile.WriteInt(IDS_R_SETTINGS, IDS_RS_STEREO3D_SUBTITLEMODE, bStereo3DKeepSource ? iStereo3DSubtitles : 0);
+	profile.WriteInt(IDS_R_SETTINGS, IDS_RS_STEREO3D_SUBTITLEDEPTH, iStereo3DSubtitleDepth);
 	profile.WriteInt(IDS_R_SETTINGS, IDS_RS_FRAMEPACKED_PREV_RENDERER, iFramePackedPrevRenderer);
 	profile.WriteBool(IDS_R_SETTINGS, IDS_RS_FRAMEPACKED_PREV_MVC, bFramePackedPrevMvc);
 

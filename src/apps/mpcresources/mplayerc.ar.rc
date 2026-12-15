@@ -1737,14 +1737,20 @@ BEGIN
             MENUITEM SEPARATOR
             MENUITEM "تبديل اليسار/اليمين",             ID_STEREO3D_SWAP_LEFTRIGHT
             MENUITEM SEPARATOR
-            MENUITEM "Source: Auto",              ID_STEREO3D_SOURCE_AUTO
-            MENUITEM "Source: 2D",                ID_STEREO3D_SOURCE_2D
-            MENUITEM "Source: side by side",      ID_STEREO3D_SOURCE_SBS
-            MENUITEM "Source: top-bottom",        ID_STEREO3D_SOURCE_TB
+            POPUP "File layout (if not detected)"
+            BEGIN
+                MENUITEM "Auto",                        ID_STEREO3D_SOURCE_AUTO
+                MENUITEM "2D",                          ID_STEREO3D_SOURCE_2D
+                MENUITEM "Side by side",                ID_STEREO3D_SOURCE_SBS
+                MENUITEM "Top-bottom",                  ID_STEREO3D_SOURCE_TB
+            END
             MENUITEM SEPARATOR
             MENUITEM "Subtitles: Auto",           ID_STEREO3D_SUBS_AUTO
-            MENUITEM "Subtitles: 2D",             ID_STEREO3D_SUBS_2D
-            MENUITEM "Subtitles: same layout as video", ID_STEREO3D_SUBS_SPLIT
+            MENUITEM "Subtitles: split per eye",  ID_STEREO3D_SUBS_SPLIT
+            MENUITEM "Subtitles: left copy in both eyes", ID_STEREO3D_SUBS_LEFT
+            MENUITEM "Subtitles: whole in both eyes", ID_STEREO3D_SUBS_WHOLE
+            MENUITEM "3D subtitle depth +",       ID_STEREO3D_SUBS_DEPTH_INC
+            MENUITEM "3D subtitle depth -",       ID_STEREO3D_SUBS_DEPTH_DEC
         END
         MENUITEM SEPARATOR
         POPUP "&دائماً مرئي"
@@ -1930,14 +1936,20 @@ BEGIN
             MENUITEM SEPARATOR
             MENUITEM "مبادلة اليسار/اليمين",             ID_STEREO3D_SWAP_LEFTRIGHT
             MENUITEM SEPARATOR
-            MENUITEM "Source: Auto",              ID_STEREO3D_SOURCE_AUTO
-            MENUITEM "Source: 2D",                ID_STEREO3D_SOURCE_2D
-            MENUITEM "Source: side by side",      ID_STEREO3D_SOURCE_SBS
-            MENUITEM "Source: top-bottom",        ID_STEREO3D_SOURCE_TB
+            POPUP "File layout (if not detected)"
+            BEGIN
+                MENUITEM "Auto",                        ID_STEREO3D_SOURCE_AUTO
+                MENUITEM "2D",                          ID_STEREO3D_SOURCE_2D
+                MENUITEM "Side by side",                ID_STEREO3D_SOURCE_SBS
+                MENUITEM "Top-bottom",                  ID_STEREO3D_SOURCE_TB
+            END
             MENUITEM SEPARATOR
             MENUITEM "Subtitles: Auto",           ID_STEREO3D_SUBS_AUTO
-            MENUITEM "Subtitles: 2D",             ID_STEREO3D_SUBS_2D
-            MENUITEM "Subtitles: same layout as video", ID_STEREO3D_SUBS_SPLIT
+            MENUITEM "Subtitles: split per eye",  ID_STEREO3D_SUBS_SPLIT
+            MENUITEM "Subtitles: left copy in both eyes", ID_STEREO3D_SUBS_LEFT
+            MENUITEM "Subtitles: whole in both eyes", ID_STEREO3D_SUBS_WHOLE
+            MENUITEM "3D subtitle depth +",       ID_STEREO3D_SUBS_DEPTH_INC
+            MENUITEM "3D subtitle depth -",       ID_STEREO3D_SUBS_DEPTH_DEC
         END
         MENUITEM SEPARATOR
         MENUITEM "&خصائص",                 ID_FILE_PROPERTIES
@@ -2032,14 +2044,20 @@ BEGIN
                 MENUITEM SEPARATOR
                 MENUITEM "مبادلة اليسار/اليمين",             ID_STEREO3D_SWAP_LEFTRIGHT
                 MENUITEM SEPARATOR
-                MENUITEM "Source: Auto",              ID_STEREO3D_SOURCE_AUTO
-                MENUITEM "Source: 2D",                ID_STEREO3D_SOURCE_2D
-                MENUITEM "Source: side by side",      ID_STEREO3D_SOURCE_SBS
-                MENUITEM "Source: top-bottom",        ID_STEREO3D_SOURCE_TB
+                POPUP "File layout (if not detected)"
+                BEGIN
+                    MENUITEM "Auto",                        ID_STEREO3D_SOURCE_AUTO
+                    MENUITEM "2D",                          ID_STEREO3D_SOURCE_2D
+                    MENUITEM "Side by side",                ID_STEREO3D_SOURCE_SBS
+                    MENUITEM "Top-bottom",                  ID_STEREO3D_SOURCE_TB
+                END
                 MENUITEM SEPARATOR
                 MENUITEM "Subtitles: Auto",           ID_STEREO3D_SUBS_AUTO
-                MENUITEM "Subtitles: 2D",             ID_STEREO3D_SUBS_2D
-                MENUITEM "Subtitles: same layout as video", ID_STEREO3D_SUBS_SPLIT
+                MENUITEM "Subtitles: split per eye",  ID_STEREO3D_SUBS_SPLIT
+                MENUITEM "Subtitles: left copy in both eyes", ID_STEREO3D_SUBS_LEFT
+                MENUITEM "Subtitles: whole in both eyes", ID_STEREO3D_SUBS_WHOLE
+                MENUITEM "3D subtitle depth +",       ID_STEREO3D_SUBS_DEPTH_INC
+                MENUITEM "3D subtitle depth -",       ID_STEREO3D_SUBS_DEPTH_DEC
             END
             MENUITEM SEPARATOR
             POPUP "&دائماً في المقدمة"
@@ -2123,14 +2141,20 @@ BEGIN
             MENUITEM SEPARATOR
             MENUITEM "مبادلة اليسار/اليمين",             ID_STEREO3D_SWAP_LEFTRIGHT
             MENUITEM SEPARATOR
-            MENUITEM "Source: Auto",              ID_STEREO3D_SOURCE_AUTO
-            MENUITEM "Source: 2D",                ID_STEREO3D_SOURCE_2D
-            MENUITEM "Source: side by side",      ID_STEREO3D_SOURCE_SBS
-            MENUITEM "Source: top-bottom",        ID_STEREO3D_SOURCE_TB
+            POPUP "File layout (if not detected)"
+            BEGIN
+                MENUITEM "Auto",                        ID_STEREO3D_SOURCE_AUTO
+                MENUITEM "2D",                          ID_STEREO3D_SOURCE_2D
+                MENUITEM "Side by side",                ID_STEREO3D_SOURCE_SBS
+                MENUITEM "Top-bottom",                  ID_STEREO3D_SOURCE_TB
+            END
             MENUITEM SEPARATOR
             MENUITEM "Subtitles: Auto",           ID_STEREO3D_SUBS_AUTO
-            MENUITEM "Subtitles: 2D",             ID_STEREO3D_SUBS_2D
-            MENUITEM "Subtitles: same layout as video", ID_STEREO3D_SUBS_SPLIT
+            MENUITEM "Subtitles: split per eye",  ID_STEREO3D_SUBS_SPLIT
+            MENUITEM "Subtitles: left copy in both eyes", ID_STEREO3D_SUBS_LEFT
+            MENUITEM "Subtitles: whole in both eyes", ID_STEREO3D_SUBS_WHOLE
+            MENUITEM "3D subtitle depth +",       ID_STEREO3D_SUBS_DEPTH_INC
+            MENUITEM "3D subtitle depth -",       ID_STEREO3D_SUBS_DEPTH_DEC
         END
         MENUITEM SEPARATOR
         MENUITEM "خ&صائص",                 ID_FILE_PROPERTIES
@@ -3031,14 +3055,19 @@ BEGIN
     IDS_STEREO3D_SOURCE_SBS "3D source: side by side"
     IDS_STEREO3D_SOURCE_TB "3D source: top-bottom"
     IDS_STEREO3D_SOURCE_2D "3D source: 2D"
-    IDS_STEREO3D_SOURCE_AUTO_SBS "Source: Auto (side by side)"
-    IDS_STEREO3D_SOURCE_AUTO_TB "Source: Auto (top-bottom)"
+    IDS_STEREO3D_SOURCE_AUTO_SBS "Auto (side by side)"
+    IDS_STEREO3D_SOURCE_AUTO_TB "Auto (top-bottom)"
     IDS_STEREO3D_SOURCE_AUTO "Source: Auto"
-    IDS_STEREO3D_SUBS_AUTO_2D "Subtitles: Auto (2D)"
-    IDS_STEREO3D_SUBS_AUTO_SPLIT "Subtitles: Auto (same layout as video)"
+    IDS_STEREO3D_SUBS_AUTO_WHOLE "Subtitles: Auto (whole in both eyes)"
+    IDS_STEREO3D_SUBS_AUTO_PICTURE "Subtitles: Auto (decided for each subtitle picture)"
     IDS_STEREO3D_SUBS_OSD_AUTO "3D subtitles: Auto"
-    IDS_STEREO3D_SUBS_OSD_2D "3D subtitles: 2D"
-    IDS_STEREO3D_SUBS_OSD_SPLIT "3D subtitles: same layout as the video"
+    IDS_STEREO3D_SUBS_OSD_WHOLE "3D subtitles: whole in both eyes"
+    IDS_STEREO3D_SUBS_OSD_SPLIT "3D subtitles: split per eye"
+    IDS_STEREO3D_SUBS_OSD_LEFT "3D subtitles: left copy in both eyes"
+    IDS_STEREO3D_SUBS_DEPTH_OSD "3D subtitle depth: %d"
+    IDS_STEREO3D_SUBS_DEPTH_OSD_ZERO "3D subtitle depth: 0 (at screen level)"
+    IDS_AG_STEREO3D_SUBS_DEPTH_INC "3D subtitle depth +"
+    IDS_AG_STEREO3D_SUBS_DEPTH_DEC "3D subtitle depth -"
 END
 
 STRINGTABLE

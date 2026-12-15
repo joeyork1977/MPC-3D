@@ -2336,6 +2336,95 @@ int CDX9RenderingEngine::EffectiveSourceLayout() const
 	}
 }
 
+// Decides from the ink boxes of a subtitle picture which of the three ways to draw it suits: STEREO3D_SUBS_SPLIT when it has a
+// copy in each half of the frame, side by side or top-bottom, that line up; _LEFT when there are two copies that do not line up
+// (the right one is then not made for the right eye); _WHOLE when it is flat. -1: nothing to judge from (no ink).
+// bTB: the halves are above / below one another, otherwise left / right. "Along" is the axis the frame is cut on, "across" the other.
+static int StereoInkVerdict(const SubPicStereoInk& ink, const bool bTB)
+{
+	const CRect (&box)[2] = bTB ? ink.tb : ink.sbs;
+	if (box[0].IsRectNull() && box[1].IsRectNull()) {
+		return -1;
+	}
+	// ink in one half only: one picture over the whole frame
+	if (box[0].IsRectNull() || box[1].IsRectNull()) {
+		return STEREO3D_SUBS_WHOLE;
+	}
+	// one line running through the centre line: ink touches it from both sides. A strip around the centre is not used,
+	// because top-bottom subtitles sit at the bottom of each half, so the upper copy is normally just above the centre.
+	const int mid = bTB ? ink.canvas.cy / 2 : ink.canvas.cx / 2;
+	if ((bTB ? box[0].bottom : box[0].right) >= mid - 1 && (bTB ? box[1].top : box[1].left) <= mid + 1) {
+		return STEREO3D_SUBS_WHOLE;
+	}
+
+	auto lo = [bTB](const CRect& r) { return double(bTB ? r.top : r.left); };
+	auto hi = [bTB](const CRect& r) { return double(bTB ? r.bottom : r.right); };
+	auto clo = [bTB](const CRect& r) { return double(bTB ? r.left : r.top); };
+	auto chi = [bTB](const CRect& r) { return double(bTB ? r.right : r.bottom); };
+
+	const double alongSize = bTB ? ink.canvas.cy : ink.canvas.cx;
+	const double acrossSize = bTB ? ink.canvas.cx : ink.canvas.cy;
+
+	// two copies are about the same size
+	const double wa = hi(box[0]) - lo(box[0]), wb = hi(box[1]) - lo(box[1]);
+	const double ha = chi(box[0]) - clo(box[0]), hb = chi(box[1]) - clo(box[1]);
+	if (std::abs(wa - wb) > 0.25 * std::max(wa, wb) || std::abs(ha - hb) > 0.25 * std::max(ha, hb)) {
+		return STEREO3D_SUBS_WHOLE;
+	}
+
+	// and in about the same place of their half. Far apart (more than 20% of a half along, or 10% of the frame across) they are
+	// not two copies of one line but two parts of a flat one, e.g. the words either side of a gap at the centre. Close but not
+	// in place (more than 6% of a half along, where depth shifts copies, or 3% across) the copies are badly made: use the left one.
+	const double acrossA = (clo(box[0]) + chi(box[0])) / 2, acrossB = (clo(box[1]) + chi(box[1])) / 2;
+	const double alongA = (lo(box[0]) + hi(box[0])) / 2, alongB = (lo(box[1]) + hi(box[1])) / 2 - alongSize / 2;
+	const double dAcross = std::abs(acrossA - acrossB), dAlong = std::abs(alongA - alongB);
+	if (dAlong > 0.20 * (alongSize / 2) || dAcross > 0.10 * acrossSize) {
+		return STEREO3D_SUBS_WHOLE;
+	}
+	if (dAlong > 0.06 * (alongSize / 2) || dAcross > 0.03 * acrossSize) {
+		return STEREO3D_SUBS_LEFT;
+	}
+
+	return STEREO3D_SUBS_SPLIT;
+}
+
+int CDX9RenderingEngine::ResolveSubtitleMode(ISubPic* pSubPic)
+{
+	if (m_Stereo3DSets.iSubtitleMode != STEREO3D_SUBS_AUTO) {
+		return m_Stereo3DSets.iSubtitleMode;
+	}
+	if (!pSubPic) {
+		return m_nSubtitleVerdict;
+	}
+
+	// Paint runs for every frame: the verdict is only looked for when the subtitle picture is a different one
+	CRect rcDirty;
+	pSubPic->GetDirtyRect(&rcDirty);
+	const REFERENCE_TIME rtStart = pSubPic->GetStart();
+	const REFERENCE_TIME rtStop = pSubPic->GetStop();
+	const int layout = EffectiveSourceLayout();
+	if (pSubPic == m_pVerdictSubPic && rtStart == m_rtVerdictStart && rtStop == m_rtVerdictStop
+			&& rcDirty == m_rcVerdictDirty && layout == m_nVerdictLayout) {
+		return m_nSubtitleVerdict;
+	}
+	m_pVerdictSubPic = pSubPic;
+	m_rtVerdictStart = rtStart;
+	m_rtVerdictStop = rtStop;
+	m_rcVerdictDirty = rcDirty;
+	m_nVerdictLayout = layout;
+
+	// a picture without measurement (e.g. not rendered by the subtitle queue) or without ink keeps the previous verdict
+	SubPicStereoInk ink;
+	const int verdict = pSubPic->GetStereoInk(ink) ? StereoInkVerdict(ink, layout == STEREO3D_SRC_TB) : -1;
+	if (verdict > 0 && verdict != m_nSubtitleVerdict) {
+		DLog(L"CDX9RenderingEngine::ResolveSubtitleMode() subtitle picture %I64d: mode %d -> %d (layout %d, frame %dx%d)",
+			 rtStart, m_nSubtitleVerdict, verdict, layout, ink.canvas.cx, ink.canvas.cy);
+		m_nSubtitleVerdict = verdict;
+	}
+
+	return m_nSubtitleVerdict;
+}
+
 // Source rect of each eye in the native frame. Halves use (n / 2) * 2 so both eyes get the same size with an odd frame size.
 void CDX9RenderingEngine::GetEyeSrcRects(CRect r[2]) const
 {

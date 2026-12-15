@@ -131,6 +131,9 @@ HRESULT CSubPicQueueImpl::RenderTo(ISubPic* pSubPic, REFERENCE_TIME rtStart, REF
 		}
 		hr = pSubPicProvider->Render(spd, rtRender, fps, r);
 
+		// MPC-3D: where the picture subtitle has ink (needs the virtual texture size set before, see the callers)
+		pSubPic->AnalyzeStereoInk(spd, r, SUCCEEDED(hr) && pSubPicProvider->GetType() != ST_TEXT);
+
 		pSubPic->SetStart(rtStart);
 		pSubPic->SetStop(rtStop);
 
@@ -572,6 +575,10 @@ DWORD CSubPicQueue::ThreadProc()
 							rtStopReal = rtStop;
 						}
 
+						if (SUCCEEDED(hr2)) {
+							pStatic->SetVirtualTextureSize(virtualSize, virtualTopLeft); // before the render: the ink analysis needs it
+						}
+
 						HRESULT hr;
 						if (bIsAnimated) {
 							// 3/4 is a magic number we use to avoid reusing the wrong frame due to slight
@@ -758,12 +765,19 @@ STDMETHODIMP_(bool) CSubPicQueueNoThread::LookupSubPic(REFERENCE_TIME rtNow, boo
 
 					if (m_pAllocator->IsDynamicWriteOnly()) {
 						CComPtr<ISubPic> pStatic;
-						if (SUCCEEDED(m_pAllocator->GetStatic(&pStatic))
-								&& SUCCEEDED(RenderTo(pStatic, rtStart, rtStop, fps, bAnimated))
-								&& SUCCEEDED(pStatic->CopyTo(pSubPic))) {
-							ppSubPic = pSubPic;
+						if (SUCCEEDED(m_pAllocator->GetStatic(&pStatic))) {
+							if (SUCCEEDED(hr)) {
+								pStatic->SetVirtualTextureSize(virtualSize, virtualTopLeft); // before the render: the ink analysis needs it
+							}
+							if (SUCCEEDED(RenderTo(pStatic, rtStart, rtStop, fps, bAnimated))
+									&& SUCCEEDED(pStatic->CopyTo(pSubPic))) {
+								ppSubPic = pSubPic;
+							}
 						}
 					} else {
+						if (SUCCEEDED(hr)) {
+							pSubPic->SetVirtualTextureSize(virtualSize, virtualTopLeft); // before the render: the ink analysis needs it
+						}
 						if (SUCCEEDED(RenderTo(pSubPic, rtStart, rtStop, fps, bAnimated))) {
 							ppSubPic = pSubPic;
 						}

@@ -79,6 +79,8 @@ protected:
 
 	void InitMaxSubtitleTextureSize(const int maxWidth, const CSize& desktopSize);
 	HRESULT AlphaBltSubPic(const CRect& windowRect, const CRect& videoRect, int xOffsetInPixels = 0);
+	bool    LookupCurrentSubPic(CComPtr<ISubPic>& pSubPic); // the subtitle picture to draw now, if any
+	HRESULT AlphaBltSubPic(ISubPic* pSubPic, const CRect& windowRect, const CRect& videoRect, int xOffsetInPixels, bool bStretch = false);
 	HRESULT AlphaBlt(const CRect& windowRect, const CRect& videoRect, ISubPic* pSubPic, SubPicDesc* pTarget = nullptr, int xOffsetInPixels = 0, const BOOL bUseSpecialCase = TRUE);
 
 public:

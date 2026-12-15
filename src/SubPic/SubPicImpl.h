@@ -38,6 +38,7 @@ protected:
 	CPoint			m_virtualTextureTopLeft;
 	SUBTITLE_TYPE	m_eSubtitleType = SUBTITLE_TYPE::ST_TEXT;
 	bool			m_bInvAlpha = false;
+	SubPicStereoInk	m_stereoInk;
 
 	/*
 
@@ -114,6 +115,10 @@ public:
 	STDMETHODIMP GetType(SUBTITLE_TYPE* pSubtitleType);
 
 	STDMETHODIMP_(void) SetInverseAlpha(bool bInverted);
+
+	STDMETHODIMP_(void) AnalyzeStereoInk(const SubPicDesc& spd, const RECT& rcRendered, bool bAnalyze);
+	STDMETHODIMP_(bool) GetStereoInk(SubPicStereoInk& ink) const { ink = m_stereoInk; return m_stereoInk.bValid; }
+	STDMETHODIMP_(void) SetStereoInk(const SubPicStereoInk& ink) { m_stereoInk = ink; }
 
 	STDMETHODIMP_(bool) IsNeedAlloc() { return false; }
 };

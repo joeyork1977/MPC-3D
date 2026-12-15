@@ -92,6 +92,7 @@ STDMETHODIMP CSubPicImpl::CopyTo(ISubPic* pSubPic)
 	pSubPic->SetSize(m_size, m_vidrect);
 	pSubPic->SetVirtualTextureSize(m_virtualTextureSize, m_virtualTextureTopLeft);
 	pSubPic->SetInverseAlpha(m_bInvAlpha);
+	pSubPic->SetStereoInk(m_stereoInk); // measured on the system memory copy, the renderer reads it from the one it draws
 
 	return S_OK;
 }
@@ -228,6 +229,104 @@ STDMETHODIMP CSubPicImpl::SetVirtualTextureSize (const SIZE pSize, const POINT p
 	m_virtualTextureTopLeft.SetPoint(pTopLeft.x, pTopLeft.y);
 
 	return S_OK;
+}
+
+// One pass over the rendered area of a system memory subtitle picture, on the subtitle thread (a GPU readback is not needed).
+// Per row only the first and last ink pixel of each side of the centre are looked for, as only bounding boxes are wanted.
+// The centre lines are those of the virtual texture: the frame the subtitle is authored for, which is the video frame.
+STDMETHODIMP_(void) CSubPicImpl::AnalyzeStereoInk(const SubPicDesc& spd, const RECT& rcRendered, bool bAnalyze)
+{
+	m_stereoInk = SubPicStereoInk();
+
+	if (!bAnalyze || !g_bSubPicStereoInk || !spd.bits || spd.bpp != 32 || spd.pitch <= 0) {
+		return;
+	}
+
+	const bool bVirtual = m_virtualTextureSize.cx > 0 && m_virtualTextureSize.cy > 0;
+	const CSize canvas = bVirtual ? m_virtualTextureSize : CSize(spd.w, spd.h);
+	const CPoint tl = bVirtual ? m_virtualTextureTopLeft : CPoint(0, 0);
+	if (canvas.cx < 2 || canvas.cy < 2) {
+		return;
+	}
+
+	CRect rc;
+	if (!rc.IntersectRect(CRect(rcRendered), CRect(0, 0, spd.w, spd.h)) || rc.IsRectEmpty()) {
+		return;
+	}
+
+	// centre lines and the +-2% strips around them, in texture coordinates
+	const int xm = canvas.cx / 2 - tl.x;
+	const int ym = canvas.cy / 2 - tl.y;
+	const int sx = std::max<int>(1, canvas.cx * 2 / 100);
+	const int sy = std::max<int>(1, canvas.cy * 2 / 100);
+	const int xs = std::clamp(xm, (int)rc.left, (int)rc.right);
+
+	// a normal alpha channel is 0 for nothing; with the inverse alpha the surface is cleared to opaque and 255 is nothing
+	const bool bInv = m_bInvAlpha;
+	auto isInk = [bInv](const BYTE* p) {
+		return bInv ? p[3] > 32 : p[3] < 223;
+	};
+	auto span = [&isInk](const BYTE* row, int x0, int x1, int& first, int& last) {
+		if (x0 >= x1) {
+			return false;
+		}
+		int a = x0;
+		while (a < x1 && !isInk(row + a * 4)) {
+			a++;
+		}
+		if (a == x1) {
+			return false;
+		}
+		int b = x1 - 1;
+		while (b > a && !isInk(row + b * 4)) {
+			b--;
+		}
+		first = a;
+		last = b;
+		return true;
+	};
+	auto grow = [](CRect& r, int l, int t, int rt, int b) {
+		if (r.IsRectNull()) {
+			r.SetRect(l, t, rt + 1, b + 1);
+		} else {
+			r.left = std::min<LONG>(r.left, l);
+			r.top = std::min<LONG>(r.top, t);
+			r.right = std::max<LONG>(r.right, rt + 1);
+			r.bottom = std::max<LONG>(r.bottom, b + 1);
+		}
+	};
+
+	SubPicStereoInk ink;
+	ink.canvas = canvas;
+	for (int y = rc.top; y < rc.bottom; y++) {
+		const BYTE* row = spd.bits + (size_t)y * spd.pitch;
+		int f[2] = {}, l[2] = {};
+		const bool in[2] = { span(row, rc.left, xs, f[0], l[0]), span(row, xs, rc.right, f[1], l[1]) };
+		if (!in[0] && !in[1]) {
+			continue;
+		}
+
+		const int yc = y + tl.y; // canvas coordinates from here on
+		for (int i = 0; i < 2; i++) {
+			if (in[i]) {
+				grow(ink.sbs[i], f[i] + tl.x, yc, l[i] + tl.x, yc);
+			}
+		}
+		if (!ink.bSbsCentre) {
+			int a, b;
+			ink.bSbsCentre = span(row, std::max<int>(rc.left, xm - sx), std::min<int>(rc.right, xm + sx), a, b);
+		}
+
+		const int first = in[0] ? f[0] : f[1];
+		const int last = in[1] ? l[1] : l[0];
+		grow(ink.tb[y < ym ? 0 : 1], first + tl.x, yc, last + tl.x, yc);
+		if (yc >= canvas.cy / 2 - sy && yc < canvas.cy / 2 + sy) {
+			ink.bTbCentre = true;
+		}
+	}
+
+	ink.bValid = true;
+	m_stereoInk = ink;
 }
 
 STDMETHODIMP CSubPicImpl::SetType(SUBTITLE_TYPE subtitleType)

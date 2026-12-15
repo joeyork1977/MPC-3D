@@ -495,6 +495,7 @@ private:
 	void DetectStereo3DSource();           // after the graph is built, plain files only
 	void FillStereo3DSource(Stereo3DSettings& sets) const; // iSourceLayout / bSourceSwap from the setting, the detection and Swap Left/Right
 	bool IsMPC3DOutputActive() const;      // one of the four MPC-3D output modes is in use
+	bool IsMPC3DModeSelected() const;      // one of the four MPC-3D modes is selected and applies to the current file
 	void ShowStereo3DSourceOSD(bool bAlways);
 	void ApplyStereo3DSubtitles(bool bOSD); // after the subtitle layout choice: fill, push, repaint
 	void ApplyStereo3DSource(bool bOSD);   // fill, push to the renderer, refresh the layout and the picture
@@ -1092,7 +1093,9 @@ public:
 	afx_msg void OnUpdateViewStereo3DSource(CCmdUI* pCmdUI);
 	afx_msg void OnViewStereo3DSource(UINT nID);
 	afx_msg void OnUpdateViewStereo3DSubtitles(CCmdUI* pCmdUI);
+	afx_msg void OnUpdateViewStereo3DSubtitleDepth(CCmdUI* pCmdUI);
 	afx_msg void OnViewStereo3DSubtitles(UINT nID);
+	afx_msg void OnViewStereo3DSubtitleDepth(UINT nID);
 	afx_msg void OnViewOntop(UINT nID);
 	afx_msg void OnUpdateViewOntop(CCmdUI* pCmdUI);
 	afx_msg void OnViewOptions();

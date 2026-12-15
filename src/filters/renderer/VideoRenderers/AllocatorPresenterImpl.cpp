@@ -89,12 +89,27 @@ void CAllocatorPresenterImpl::InitMaxSubtitleTextureSize(const int maxWidth, con
 	}
 }
 
+bool CAllocatorPresenterImpl::LookupCurrentSubPic(CComPtr<ISubPic>& pSubPic)
+{
+	return m_pSubPicQueue && m_pSubPicQueue->LookupSubPic(m_rtNow, !IsRendering(), pSubPic);
+}
+
 HRESULT CAllocatorPresenterImpl::AlphaBltSubPic(const CRect& windowRect, const CRect& videoRect, int xOffsetInPixels/* = 0*/)
 {
-	if (m_pSubPicQueue) {
-		CComPtr<ISubPic> pSubPic;
-		if (m_pSubPicQueue->LookupSubPic(m_rtNow, !IsRendering(), pSubPic)) {
+	CComPtr<ISubPic> pSubPic;
+	if (LookupCurrentSubPic(pSubPic)) {
+		return AlphaBltSubPic(pSubPic, windowRect, videoRect, xOffsetInPixels);
+	}
 
+	return E_FAIL;
+}
+
+// bStretch: the subtitle picture fills the video rect whatever its shape (MPC-3D: the rect is the frame of a 3D video
+// or two eyes of it, and the subtitle was authored for the whole frame), instead of fitting it with its own aspect ratio.
+HRESULT CAllocatorPresenterImpl::AlphaBltSubPic(ISubPic* pSubPic, const CRect& windowRect, const CRect& videoRect, int xOffsetInPixels, bool bStretch/* = false*/)
+{
+	if (pSubPic) {
+		{
 			CRect rcWindow(windowRect);
 			CRect rcVideo(videoRect);
 
@@ -122,7 +137,7 @@ HRESULT CAllocatorPresenterImpl::AlphaBltSubPic(const CRect& windowRect, const C
 
 			}
 
-			return AlphaBlt(rcWindow, rcVideo, pSubPic, nullptr, xOffsetInPixels, m_Stereo3DSets.iMode == SUBPIC_STEREO_NONE && m_Stereo3DSets.iTransform != STEREO3D_HalfOverUnder_to_Interlace);
+			return AlphaBlt(rcWindow, rcVideo, pSubPic, nullptr, xOffsetInPixels, !bStretch && m_Stereo3DSets.iMode == SUBPIC_STEREO_NONE && m_Stereo3DSets.iTransform != STEREO3D_HalfOverUnder_to_Interlace);
 		}
 	}
 
@@ -401,6 +416,9 @@ STDMETHODIMP_(void) CAllocatorPresenterImpl::SetStereo3DSettings(Stereo3DSetting
 {
 	if (pStereo3DSets) {
 		m_Stereo3DSets = *pStereo3DSets;
+		// the subtitle queue measures picture subtitles only when the renderer will ask (explicit SBS/TB source, Auto mode)
+		g_bSubPicStereoInk = (m_Stereo3DSets.iSourceLayout == STEREO3D_SRC_SBS || m_Stereo3DSets.iSourceLayout == STEREO3D_SRC_TB)
+							 && m_Stereo3DSets.iSubtitleMode == STEREO3D_SUBS_AUTO;
 	}
 }
 

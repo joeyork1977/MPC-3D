@@ -1643,53 +1643,76 @@ STDMETHODIMP_(bool) CDX9AllocatorPresenter::Paint(bool fAll)
 	// subtitles, OSD bitmap and statistics. The render target must be set (the back buffer) and the rects are in its pixels.
 	// rcWnd/rcVid: the window and video rect the overlays are mapped to (SBS: the half of the window / video rect of one eye)
 	// eye: 0 left, 1 right. pClip: the scissor rect that is in force (nullptr: scissor test off), restored after the subtitles.
-	auto DrawOverlays = [&](const int xSubtitlesOffset, const CRect& rcWnd, const CRect& rcVid, const int eye, const CRect* pClip) {
+	auto DrawOverlays = [&](const int xSubtitlesOffset, const CRect& rcWnd, const CRect& rcVid, const int eye, const CRect* pClip, const bool bStereoEye) {
 		// paint subtitles on the backbuffer
-		if (m_bEnableSubPic) {
-			if (IsSubtitleSplit()) {
-				// picture subtitles in the layout of the video: the subtitle picture is mapped to a virtual video rect of twice
-				// the size, the real one being the half of the eye (the other half is outside it), and clipped to the real video rect.
-				CRect rcSubWnd(rcWnd);
-				CRect rcSubVid(rcVid);
-				const bool bSecondHalf = EyeSrcHalf(eye) != 0;
-				if (EffectiveSourceLayout() == STEREO3D_SRC_TB) {
-					if (bSecondHalf) {
-						rcSubVid.top -= rcVid.Height();
-						rcSubWnd.top -= rcWnd.Height();
-					} else {
-						rcSubVid.bottom += rcVid.Height();
-						rcSubWnd.bottom += rcWnd.Height();
-					}
-				} else {
-					if (bSecondHalf) {
-						rcSubVid.left -= rcVid.Width();
-						rcSubWnd.left -= rcWnd.Width();
-					} else {
-						rcSubVid.right += rcVid.Width();
-						rcSubWnd.right += rcWnd.Width();
-					}
-				}
-
-				CRect rcClip(pClip ? *pClip : rcWnd);
-				rcClip.IntersectRect(rcClip, rcVid);
-				rcClip.IntersectRect(rcClip, rSrcPri); // inside the back buffer
-				if (!rcClip.IsRectEmpty()) {
-					const RECT rcScissor = rcClip;
-					m_pDevice9->SetRenderState(D3DRS_SCISSORTESTENABLE, TRUE);
-					m_pDevice9->SetScissorRect(&rcScissor);
-
-					AlphaBltSubPic(rcSubWnd, rcSubVid, xSubtitlesOffset);
-
-					// back to the state of the caller
-					if (pClip) {
-						const RECT rcPrev = *pClip;
-						m_pDevice9->SetScissorRect(&rcPrev);
-					} else {
-						m_pDevice9->SetRenderState(D3DRS_SCISSORTESTENABLE, FALSE);
-					}
-				}
+		CComPtr<ISubPic> pSubPic;
+		if (m_bEnableSubPic && LookupCurrentSubPic(pSubPic)) {
+			if (!IsSBSTBSource()) {
+				// 2D, MVC and stacked frames: one picture drawn whole, with the depth offset of the disc
+				AlphaBltSubPic(pSubPic, rcWnd, rcVid, xSubtitlesOffset);
 			} else {
-				AlphaBltSubPic(rcWnd, rcVid, xSubtitlesOffset);
+				// side by side / top-bottom file: the mode says which part of the subtitle picture this eye shows.
+				// The offset of MVC discs (a default of 4 when a file has none) is not a depth for these files, the setting is.
+				const int mode = ResolveSubtitleMode(pSubPic);
+
+				// disparity of the setting, scaled from a 1920 wide eye to this one; the left eye moves right, the right eye left
+				// (positive: in front of the screen). Not for the split mode: its copies carry their own depth.
+				const int dx = (bStereoEye && mode != STEREO3D_SUBS_SPLIT)
+							   ? (eye ? -1 : 1) * MulDiv(m_Stereo3DSets.iSubtitleDepth, rcVid.Width(), 2 * 1920) : 0;
+
+				if (mode == STEREO3D_SUBS_WHOLE) {
+					CRect rcSubWnd(rcWnd);
+					CRect rcSubVid(rcVid);
+					rcSubWnd.OffsetRect(dx, 0);
+					rcSubVid.OffsetRect(dx, 0);
+					AlphaBltSubPic(pSubPic, rcSubWnd, rcSubVid, 0);
+				} else {
+					// the subtitle picture is mapped to a virtual video rect of twice the size, the real one being the half of the eye
+					// (the other half is outside it), and clipped to the real video rect. The picture is stretched to the whole frame
+					// like the video is, not fitted by its own aspect ratio. Split: this eye's half; left copy: the half of the left eye
+					// for both eyes, placed as the split places it for the left eye.
+					CRect rcSubWnd(rcWnd);
+					CRect rcSubVid(rcVid);
+					const bool bSecondHalf = EyeSrcHalf(mode == STEREO3D_SUBS_LEFT ? 0 : eye) != 0;
+					if (EffectiveSourceLayout() == STEREO3D_SRC_TB) {
+						if (bSecondHalf) {
+							rcSubVid.top -= rcVid.Height();
+							rcSubWnd.top -= rcWnd.Height();
+						} else {
+							rcSubVid.bottom += rcVid.Height();
+							rcSubWnd.bottom += rcWnd.Height();
+						}
+					} else {
+						if (bSecondHalf) {
+							rcSubVid.left -= rcVid.Width();
+							rcSubWnd.left -= rcWnd.Width();
+						} else {
+							rcSubVid.right += rcVid.Width();
+							rcSubWnd.right += rcWnd.Width();
+						}
+					}
+					rcSubWnd.OffsetRect(dx, 0);
+					rcSubVid.OffsetRect(dx, 0);
+
+					CRect rcClip(pClip ? *pClip : rcWnd);
+					rcClip.IntersectRect(rcClip, rcVid);
+					rcClip.IntersectRect(rcClip, rSrcPri); // inside the back buffer
+					if (!rcClip.IsRectEmpty()) {
+						const RECT rcScissor = rcClip;
+						m_pDevice9->SetRenderState(D3DRS_SCISSORTESTENABLE, TRUE);
+						m_pDevice9->SetScissorRect(&rcScissor);
+
+						AlphaBltSubPic(pSubPic, rcSubWnd, rcSubVid, 0, true);
+
+						// back to the state of the caller
+						if (pClip) {
+							const RECT rcPrev = *pClip;
+							m_pDevice9->SetScissorRect(&rcPrev);
+						} else {
+							m_pDevice9->SetRenderState(D3DRS_SCISSORTESTENABLE, FALSE);
+						}
+					}
+				}
 			}
 		}
 
@@ -1753,7 +1776,7 @@ STDMETHODIMP_(bool) CDX9AllocatorPresenter::Paint(bool fAll)
 
 			m_pDevice9->SetRenderTarget(0, pBackBuffer);
 			// left eye shifted right, right eye shifted left for a positive offset: the subtitle is in front of the screen
-			DrawOverlays(eye ? -xSubOffset : xSubOffset, rSrcPri, rDstVid, eye, nullptr);
+			DrawOverlays(eye ? -xSubOffset : xSubOffset, rSrcPri, rDstVid, eye, nullptr, true);
 			if (m_ExtraSets.iDisplayStats) {
 				DrawStats();
 			}
@@ -1782,7 +1805,7 @@ STDMETHODIMP_(bool) CDX9AllocatorPresenter::Paint(bool fAll)
 
 			m_pDevice9->SetRenderTarget(0, pBackBuffer);
 			// left eye shifted right, right eye shifted left for a positive offset: the subtitle is in front of the screen
-			DrawOverlays(eye ? -xSubOffset : xSubOffset, rWndEye[eye], rDstEye[eye], eye, &rWndEye[eye]);
+			DrawOverlays(eye ? -xSubOffset : xSubOffset, rWndEye[eye], rDstEye[eye], eye, &rWndEye[eye], true);
 		}
 		m_pDevice9->SetRenderState(D3DRS_SCISSORTESTENABLE, FALSE);
 
@@ -1813,7 +1836,7 @@ STDMETHODIMP_(bool) CDX9AllocatorPresenter::Paint(bool fAll)
 
 			m_pDevice9->SetRenderTarget(0, pBackBuffer);
 			// left eye shifted right, right eye shifted left for a positive offset: the subtitle is in front of the screen
-			DrawOverlays(eye ? -xSubOffset : xSubOffset, rWndEye[eye], rDstEye[eye], eye, &rWndEye[eye]);
+			DrawOverlays(eye ? -xSubOffset : xSubOffset, rWndEye[eye], rDstEye[eye], eye, &rWndEye[eye], true);
 		}
 		m_pDevice9->SetRenderState(D3DRS_SCISSORTESTENABLE, FALSE);
 
@@ -1831,7 +1854,7 @@ STDMETHODIMP_(bool) CDX9AllocatorPresenter::Paint(bool fAll)
 
 		// windowed NV3D shows one eye in 2D: the offsets are consumed but not applied
 		const int xSubOffset = GetStereoSubtitlesOffset(m_rtNow);
-		DrawOverlays(bNV3D ? 0 : xSubOffset, rSrcPri, rDstVid, 0, nullptr); // windowed NV3D: the left eye
+		DrawOverlays(bNV3D ? 0 : xSubOffset, rSrcPri, rDstVid, 0, nullptr, false); // windowed NV3D: the left eye, no depth
 
 		if (bStereo3DTransform) {
 			Stereo3DTransform(pBackBuffer, rDstVid);

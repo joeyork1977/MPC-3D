@@ -38,8 +38,8 @@ Right-click the picture and choose **Stereo 3D Mode**. The menu lists these entr
 9. **Side by side, full (3840x1080)**
 10. **Side by side, half (1920x1080)**
 11. Swap Left/Right
-12. Source: Auto, Source: 2D, Source: side by side, Source: top-bottom (see [3D source layout](#3d-source-layout))
-13. Subtitles: Auto, Subtitles: 2D, Subtitles: same layout as video (see [3D source layout](#3d-source-layout))
+12. File layout (if not detected): Auto, 2D, Side by side, Top-bottom (see [3D source layout](#3d-source-layout))
+13. Subtitles: Auto, split per eye, left copy in both eyes, whole in both eyes; 3D subtitle depth + / - (see [3D source layout](#3d-source-layout))
 
 Auto through OverUnder are MPC-BE's own modes. The four modes added by MPC-3D are the ones in bold, numbers 7 to 10.
 
@@ -84,9 +84,11 @@ The four MPC-3D modes need to know how the two eyes are stored in the video:
 - **Side-by-side and top-bottom files:** found from the file's own 3D tag (MKV files often have one), otherwise from the file name: `SBS`, `HSBS`, `Half-SBS`, `OU`, `HOU`, `Half-OU`, `TAB`, `TB` and similar words. Half formats (both eyes squeezed into one 1920x1080 picture) and full formats (3840x1080 or 1920x2160) both work.
 - **Anything else** plays as 2D in both eyes.
 
-If the guess is wrong or missing, right-click and choose **Stereo 3D Mode**, then **Source: 2D**, **Source: side by side** or **Source: top-bottom**. **Source: Auto** goes back to the automatic choice and shows what was found, for example "Source: Auto (side by side)". A source picked by hand applies to the current file only, unless you turn on the setting below.
+If the guess is wrong or missing (some files have only "3D" in their name), right-click and choose **Stereo 3D Mode**, **File layout (if not detected)**, then **2D**, **Side by side** or **Top-bottom**. This says what the file *is*, it does not convert anything. **Auto** goes back to the automatic choice and shows what was found, for example "Auto (side by side)". A layout picked by hand applies to the current file only, unless you turn on the setting below. The file layout and subtitle items are greyed out unless one of the four MPC-3D modes is in use.
 
-Subtitles in these files come in two kinds. Picture subtitles (Blu-ray PGS, DVD VobSub) in a side-by-side or top-bottom file are usually made in the same layout as the video, with one copy of each line per half; MPC-3D gives each eye its own half. Text subtitles (`.srt`, `.ass`) are plain 2D and are drawn whole in each eye. If a subtitle shows twice in each eye, or is cut in half, choose **Subtitles: same layout as video** or **Subtitles: 2D** in the **Stereo 3D Mode** menu. 3D Blu-ray and MVC subtitles are never split.
+With a normal 3D TV, a side-by-side or top-bottom file can also be played in 2D with the TV's own SBS or OU mode; the picture is the same. The MPC-3D modes add automatic 3D switching (frame packed), subtitles and on-screen messages drawn correctly in each eye, and conversion for displays that take only one layout (use full side by side to keep all the detail).
+
+Picture subtitles (Blu-ray PGS, DVD VobSub) in a side-by-side or top-bottom file are made either in the layout of the video, with one copy of each line per half, or flat, one copy over the whole frame, sometimes both in the same file. With **Subtitles: Auto** MPC-3D looks at each subtitle picture once: two copies that line up are split per eye; two copies that do not line up use the left copy in both eyes; a flat one is drawn whole in each eye. You can force one of the three in the **Stereo 3D Mode** menu: **split per eye**, **left copy in both eyes**, **whole in both eyes**. Text subtitles (`.srt`, `.ass`) are flat and are drawn whole. **3D subtitle depth** (Ctrl+Alt+Up / Down, steps of 2 pixels, 0 = at screen level, positive = in front of it) moves the flat or left-copy subtitle in depth; it does not apply to split copies. 3D Blu-ray and MVC subtitles are never split and keep the disc's depth.
 
 Compared with your TV's own SBS or TB mode, this gives you automatic 3D switching in the frame-packed modes, and subtitles drawn by the player appear correctly in each eye. The picture quality is the same: a half format has half the resolution per eye either way.
 
@@ -175,7 +177,7 @@ Go to Options, then **Playback**, then the **DVD-Video** page. MPC-3D adds three
 
 - **Blu-ray: show the disc menu (otherwise play the main movie)**. On by default.
 - **Blu-ray: let MPC-3D choose the subtitles (else follow the disc)**. Off by default, so the disc menu's own subtitle choice is followed.
-- **3D: keep a source layout or subtitle layout picked by hand for the next files**. Off by default, so a **Source** or **Subtitles** choice applies to the current file only. Turn it on for a folder of untagged side-by-side files, for example.
+- **3D: keep a source layout or subtitle layout picked by hand for the next files**. Off by default, so a **File layout** or **Subtitles** choice applies to the current file only. Turn it on for a folder of untagged side-by-side files, for example.
 
 Other changes from MPC-BE:
 
@@ -191,10 +193,10 @@ Finish every page of the 3D Vision setup wizard. Make sure the player is in full
 Please report it as an issue.
 
 **A side-by-side or top-bottom file shows both halves in each eye, or a 2D file is split in half.**
-The source layout was not found or was guessed wrong. Choose the right **Source** in the **Stereo 3D Mode** menu.
+The layout was not found or was guessed wrong. Choose the right one under **Stereo 3D Mode**, **File layout (if not detected)**.
 
 **Subtitles appear twice in each eye, or cut in half.**
-Choose **Subtitles: same layout as video** (twice) or **Subtitles: 2D** (cut in half) in the **Stereo 3D Mode** menu.
+Choose **Subtitles: whole in both eyes** (cut in half), **left copy in both eyes** (twice, copies out of line) or **split per eye** (twice) in the **Stereo 3D Mode** menu.
 
 **The custom mode shows only the top picture, or stays 2D.**
 Your display needs the HDMI 3D flag, which the custom mode cannot send. Use the NVIDIA mode, or use the SBS or OverUnder modes with the TV's own 3D setting.

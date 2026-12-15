@@ -343,8 +343,10 @@ BEGIN_MESSAGE_MAP(CMainFrame, CFrameWnd)
 	ON_COMMAND(ID_STEREO3D_SWAP_LEFTRIGHT, OnViewSwapLeftRight)
 	ON_COMMAND_RANGE(ID_STEREO3D_SOURCE_AUTO, ID_STEREO3D_SOURCE_TB, OnViewStereo3DSource)
 	ON_UPDATE_COMMAND_UI_RANGE(ID_STEREO3D_SOURCE_AUTO, ID_STEREO3D_SOURCE_TB, OnUpdateViewStereo3DSource)
-	ON_COMMAND_RANGE(ID_STEREO3D_SUBS_AUTO, ID_STEREO3D_SUBS_SPLIT, OnViewStereo3DSubtitles)
-	ON_UPDATE_COMMAND_UI_RANGE(ID_STEREO3D_SUBS_AUTO, ID_STEREO3D_SUBS_SPLIT, OnUpdateViewStereo3DSubtitles)
+	ON_COMMAND_RANGE(ID_STEREO3D_SUBS_AUTO, ID_STEREO3D_SUBS_WHOLE, OnViewStereo3DSubtitles)
+	ON_UPDATE_COMMAND_UI_RANGE(ID_STEREO3D_SUBS_AUTO, ID_STEREO3D_SUBS_WHOLE, OnUpdateViewStereo3DSubtitles)
+	ON_COMMAND_RANGE(ID_STEREO3D_SUBS_DEPTH_INC, ID_STEREO3D_SUBS_DEPTH_DEC, OnViewStereo3DSubtitleDepth)
+	ON_UPDATE_COMMAND_UI_RANGE(ID_STEREO3D_SUBS_DEPTH_INC, ID_STEREO3D_SUBS_DEPTH_DEC, OnUpdateViewStereo3DSubtitleDepth)
 	ON_COMMAND_RANGE(ID_ONTOP_NEVER, ID_ONTOP_WHILEPLAYINGVIDEO, OnViewOntop)
 	ON_UPDATE_COMMAND_UI_RANGE(ID_ONTOP_NEVER, ID_ONTOP_WHILEPLAYINGVIDEO, OnUpdateViewOntop)
 	ON_COMMAND(ID_VIEW_OPTIONS, OnViewOptions)
@@ -8546,7 +8548,7 @@ void CMainFrame::DetectStereo3DSource()
 }
 
 // Copies the source layout part of the Stereo 3D state into the renderer settings: layout (manual choice, else what was
-// detected in the file), eye order and whether picture subtitles are split per eye. Call after any of these inputs changes,
+// detected in the file), eye order and the subtitle mode and depth. Call after any of these inputs changes,
 // then push the settings with SetStereo3DSettings().
 void CMainFrame::FillStereo3DSource(Stereo3DSettings& sets) const
 {
@@ -8561,9 +8563,11 @@ void CMainFrame::FillStereo3DSource(Stereo3DSettings& sets) const
 	const bool bRightFirst = !bManual && m_bStereo3DDetectedSwap;
 	sets.bSourceSwap = (layout == STEREO3D_SRC_SBS || layout == STEREO3D_SRC_TB) && (bRightFirst != s.bStereo3DSwapLR);
 
-	// picture subtitles authored in the layout of the video: 2 = always, 1 = never, Auto = picture-based subtitle stream.
-	// Auto not for an MVC / stacked frame (layout Auto): its subtitles are 2D with depth offsets.
-	sets.bSubtitleSplit = s.iStereo3DSubtitles == 2 || (s.iStereo3DSubtitles == 0 && m_bSubtitlePictureBased && layout != STEREO3D_SRC_AUTO);
+	// picture subtitles of a side by side / top-bottom file: Auto lets the renderer decide for each subtitle picture, but text
+	// subtitles are flat (whole in both eyes). The renderer ignores both for an MVC / stacked frame (layout Auto): its
+	// subtitles stay 2D with the depth offsets of the disc.
+	sets.iSubtitleMode = (s.iStereo3DSubtitles == STEREO3D_SUBS_AUTO && !m_bSubtitlePictureBased) ? STEREO3D_SUBS_WHOLE : s.iStereo3DSubtitles;
+	sets.iSubtitleDepth = s.iStereo3DSubtitleDepth;
 }
 
 // True when the renderer transform is one of the four MPC-3D outputs (frame packed NV, side by side full / half,
@@ -8617,10 +8621,19 @@ void CMainFrame::ApplyStereo3DSource(bool bOSD)
 	RepaintVideo();
 }
 
+// The file layout and 3D subtitle items only do something in the four MPC-3D modes, and not for a file the frame packed
+// modes step aside for (it is shown as it is). Elsewhere they are greyed out rather than hidden, so the feature stays visible.
+bool CMainFrame::IsMPC3DModeSelected() const
+{
+	const int mode = AfxGetAppSettings().iStereo3DMode;
+	return CAppSettings::Stereo3DNeedsEvrMvc(mode) && !m_bFPStepAside;
+}
+
 void CMainFrame::OnUpdateViewStereo3DSource(CCmdUI* pCmdUI)
 {
 	const int layout = pCmdUI->m_nID - ID_STEREO3D_SOURCE_AUTO; // STEREO3D_SRC_*
 	SetMenuRadioCheck(pCmdUI, AfxGetAppSettings().iStereo3DSource == layout);
+	pCmdUI->Enable(IsMPC3DModeSelected());
 
 	if (layout == STEREO3D_SRC_AUTO) {
 		// show what Auto found in the file
@@ -8641,7 +8654,8 @@ void CMainFrame::OnViewStereo3DSource(UINT nID)
 	ApplyStereo3DSource(true); // does not change the renderer or decoder: the output modes do that
 }
 
-// subtitle layout: Auto / 2D / same layout as the video (picture-based subtitles are usually authored in the layout of the video)
+// subtitle mode: Auto / split per eye / left copy in both eyes / whole in both eyes (picture subtitles are made either in the
+// layout of the video or flat, see the renderer)
 void CMainFrame::ApplyStereo3DSubtitles(bool bOSD)
 {
 	CAppSettings& s = AfxGetAppSettings();
@@ -8652,8 +8666,9 @@ void CMainFrame::ApplyStereo3DSubtitles(bool bOSD)
 		m_pCAP->SetStereo3DSettings(&rs.Stereo3DSets);
 	}
 	if (bOSD && IsMPC3DOutputActive()) {
-		const UINT id = s.iStereo3DSubtitles == 2 ? IDS_STEREO3D_SUBS_OSD_SPLIT
-						: s.iStereo3DSubtitles == 1 ? IDS_STEREO3D_SUBS_OSD_2D
+		const UINT id = s.iStereo3DSubtitles == STEREO3D_SUBS_SPLIT ? IDS_STEREO3D_SUBS_OSD_SPLIT
+						: s.iStereo3DSubtitles == STEREO3D_SUBS_LEFT ? IDS_STEREO3D_SUBS_OSD_LEFT
+						: s.iStereo3DSubtitles == STEREO3D_SUBS_WHOLE ? IDS_STEREO3D_SUBS_OSD_WHOLE
 						: IDS_STEREO3D_SUBS_OSD_AUTO;
 		m_OSD.DisplayMessage(OSD_TOPLEFT, ResStr(id), 3000);
 	}
@@ -8664,22 +8679,46 @@ void CMainFrame::ApplyStereo3DSubtitles(bool bOSD)
 
 void CMainFrame::OnUpdateViewStereo3DSubtitles(CCmdUI* pCmdUI)
 {
-	const int mode = pCmdUI->m_nID - ID_STEREO3D_SUBS_AUTO; // 0 Auto, 1 2D, 2 same layout as the video
+	const int mode = pCmdUI->m_nID - ID_STEREO3D_SUBS_AUTO; // STEREO3D_SUBS_*
 	SetMenuRadioCheck(pCmdUI, AfxGetAppSettings().iStereo3DSubtitles == mode);
+	pCmdUI->Enable(IsMPC3DModeSelected());
 
-	if (mode == 0) {
+	if (mode == STEREO3D_SUBS_AUTO) {
 		// show what Auto does for the current subtitle stream
-		pCmdUI->SetText(ResStr(m_bSubtitlePictureBased ? IDS_STEREO3D_SUBS_AUTO_SPLIT : IDS_STEREO3D_SUBS_AUTO_2D));
+		pCmdUI->SetText(ResStr(m_bSubtitlePictureBased ? IDS_STEREO3D_SUBS_AUTO_PICTURE : IDS_STEREO3D_SUBS_AUTO_WHOLE));
 	}
 }
 
 void CMainFrame::OnViewStereo3DSubtitles(UINT nID)
 {
 	const int mode = nID - ID_STEREO3D_SUBS_AUTO;
-	ASSERT(mode >= 0 && mode <= 2);
+	ASSERT(mode >= STEREO3D_SUBS_AUTO && mode <= STEREO3D_SUBS_WHOLE);
 
 	AfxGetAppSettings().iStereo3DSubtitles = mode;
 	ApplyStereo3DSubtitles(true);
+}
+
+void CMainFrame::OnUpdateViewStereo3DSubtitleDepth(CCmdUI* pCmdUI)
+{
+	pCmdUI->Enable(IsMPC3DModeSelected());
+}
+
+// Keys / menu: 3D subtitle depth in steps of 2 pixels (1 per eye on a 1920 wide picture). Always saved, and shown on the
+// OSD whatever the output is, as the depth only takes effect in the MPC-3D outputs for side by side / top-bottom files.
+void CMainFrame::OnViewStereo3DSubtitleDepth(UINT nID)
+{
+	CAppSettings& s = AfxGetAppSettings();
+
+	s.iStereo3DSubtitleDepth = std::clamp(s.iStereo3DSubtitleDepth + (nID == ID_STEREO3D_SUBS_DEPTH_INC ? 2 : -2), -20, 60);
+	ApplyStereo3DSubtitles(false);
+
+	CString str;
+	if (s.iStereo3DSubtitleDepth == 0) {
+		str = ResStr(IDS_STEREO3D_SUBS_DEPTH_OSD_ZERO);
+	} else {
+		str.Format(ResStr(IDS_STEREO3D_SUBS_DEPTH_OSD), s.iStereo3DSubtitleDepth);
+	}
+	m_OSD.DisplayMessage(OSD_TOPLEFT, str, 3000);
 }
 
 void CMainFrame::OnViewOntop(UINT nID)

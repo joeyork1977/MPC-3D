@@ -155,10 +155,21 @@ namespace DSObjects
 		int EffectiveSourceLayout() const;
 		// the effective layout holds two eyes (not 2D) and one of the four transforms is active
 		bool IsStereoSource() const { return IsMPC3DTransform() && EffectiveSourceLayout() != STEREO3D_SRC_2D; }
-		// picture subtitles in the layout of the video: each eye draws only its half of the subtitle picture
-		bool IsSubtitleSplit() const { return m_Stereo3DSets.bSubtitleSplit && IsStereoSource(); }
+		// an explicit side by side / top-bottom file (picked or detected), not MVC / a stacked frame: its picture subtitles
+		// are split per eye, drawn from one copy or whole; the subtitles of the others stay 2D with the offsets of the disc
+		bool IsSBSTBSource() const { return IsStereoSource() && (m_Stereo3DSets.iSourceLayout == STEREO3D_SRC_SBS || m_Stereo3DSets.iSourceLayout == STEREO3D_SRC_TB); }
+		// STEREO3D_SUBS_SPLIT / _LEFT / _WHOLE to draw the given picture subtitle with: the setting, and for Auto the verdict
+		// from where the picture has ink (see SubPicStereoInk), found once per subtitle picture and kept until the next one
+		int ResolveSubtitleMode(ISubPic* pSubPic);
 		// which half of the source (0 = top / left, 1 = bottom / right) the eye shows: the same rule as GetEyeSrcRects
 		int EyeSrcHalf(int eye) const { return (m_Stereo3DSets.bSourceSwap && m_Stereo3DSets.iSourceLayout != STEREO3D_SRC_AUTO) ? 1 - eye : eye; }
+		// verdict of the last analysed subtitle picture and what it was found for (the picture, its times and area, the layout)
+		int            m_nSubtitleVerdict = STEREO3D_SUBS_SPLIT; // until a picture says otherwise: the copies are made for the halves
+		const ISubPic* m_pVerdictSubPic = nullptr;
+		REFERENCE_TIME m_rtVerdictStart = -1;
+		REFERENCE_TIME m_rtVerdictStop = -1;
+		CRect          m_rcVerdictDirty;
+		int            m_nVerdictLayout = 0;
 		// source rects of the left (0) and right (1) eye in the native frame (2D: the whole frame for both)
 		void GetEyeSrcRects(CRect r[2]) const;
 		// copies the finished eye image (the whole pBackBuffer) into the left (eye 0) or right (eye 1) half of m_pNV3DSurface

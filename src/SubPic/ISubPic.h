@@ -21,6 +21,7 @@
 
 #pragma once
 
+#include <atomic>
 #include "CoordGeom.h"
 
 enum SUBTITLE_TYPE {
@@ -34,6 +35,22 @@ enum SUBTITLE_TYPE {
 
 // flag for display only forced subtitles (PGS/VOBSUB/RTS)
 inline bool g_bForcedSubtitle = false;
+
+// MPC-3D: set by the renderer while a side by side / top-bottom file is shown; only then the subtitle renderer
+// measures where picture subtitles have ink (see SubPicStereoInk), so other files pay nothing for it.
+inline std::atomic<bool> g_bSubPicStereoInk = false;
+
+// MPC-3D: where a picture subtitle has ink, in the frame it is authored for (the virtual texture), once per rendered subtitle.
+// The renderer decides from this whether the subtitle is made in the layout of a 3D video (a copy in each half) or flat.
+// Both ways to cut the frame are kept because the layout of the video is not known down here.
+struct SubPicStereoInk {
+	bool  bValid = false;
+	CSize canvas;             // the frame the boxes are in
+	CRect sbs[2];             // ink bounding box left / right of the vertical centre line (null rect: no ink)
+	CRect tb[2];              // ink bounding box above / below the horizontal centre line
+	bool  bSbsCentre = false; // ink within +-2% of the width around the vertical centre line
+	bool  bTbCentre = false;  // ink within +-2% of the height around the horizontal centre line
+};
 
 #pragma pack(push, 1)
 struct SubPicDesc {
@@ -97,6 +114,12 @@ public IUnknown {
 	STDMETHOD (GetType) (SUBTITLE_TYPE* pSubtitleType /*[out]*/) PURE;
 
 	STDMETHOD_(void, SetInverseAlpha)(bool bInverted) PURE;
+
+	// MPC-3D: called by the subtitle queue right after the subtitle was rendered into spd (rcRendered: its bounding box).
+	// bAnalyze false (text subtitles) clears the result.
+	STDMETHOD_(void, AnalyzeStereoInk)(const SubPicDesc& spd, const RECT& rcRendered, bool bAnalyze) PURE;
+	STDMETHOD_(bool, GetStereoInk)(SubPicStereoInk& ink) const PURE; // false: nothing measured
+	STDMETHOD_(void, SetStereoInk)(const SubPicStereoInk& ink) PURE;
 
 	STDMETHOD_(bool, IsNeedAlloc) () PURE;
 };
