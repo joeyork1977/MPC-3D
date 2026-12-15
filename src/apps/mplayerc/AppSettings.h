@@ -139,6 +139,7 @@ enum : int {
 	STEREO3D_ROWINTERLEAVED_2X,
 	STEREO3D_HALFOVERUNDER,
 	STEREO3D_OVERUNDER,
+	// MPC-3D: frame packed output through the NVIDIA 3D Vision driver (plain D3D9 exclusive fullscreen)
 	STEREO3D_FRAMEPACKED_NV,
 	STEREO3D_SBS_FULL,  // appended: ini values of the older modes stay valid
 	STEREO3D_SBS_HALF,
@@ -624,7 +625,8 @@ public:
 
 	int				iStereo3DMode;
 	bool			bFPStepAside = false; // runtime only (not saved): the frame packed mode steps aside for the current file (see CMainFrame::m_bFPStepAside)
-	// the modes drawn by our EVR (CP) renderer from the MVC decoder's top/bottom output
+	// the modes drawn by our EVR (CP) renderer from the video's eye layout: the MVC decoder's top/bottom output, or a side by side /
+	// top-bottom file
 	static bool Stereo3DNeedsEvrMvc(int mode) { return mode == STEREO3D_FRAMEPACKED_NV || mode == STEREO3D_SBS_FULL || mode == STEREO3D_SBS_HALF || mode == STEREO3D_FRAMEPACKED_CUSTOM; }
 	// renderer and MVC decoder setting from before Frame packed switched them (-1: nothing to restore)
 	int				iFramePackedPrevRenderer;

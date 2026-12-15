@@ -532,12 +532,14 @@ HRESULT CDX9RenderingEngine::Stereo3DTransform(IDirect3DSurface9* pRenderTarget,
 			m_pDevice9->SetPixelShader(nullptr);
 		}
 	}
-	// STEREO3D_TopBottom_to_NV3D is not handled here: CDX9AllocatorPresenter::Paint renders each eye separately
-	// (see NV3DCopyEye/NV3DPresent).
+	// The MPC-3D output transforms (NV3D, side by side, frame packed) are not handled here: CDX9AllocatorPresenter::Paint
+	// renders each eye separately (NV3D: see NV3DCopyEye / NV3DPresent).
 
 	return hr;
 }
 
+// Collects the two eye images for the NVIDIA stereo driver: the surface is two back buffers wide and one row taller,
+// left eye in the left half. The extra last row is where NV3DPresent writes the stereo signature.
 HRESULT CDX9RenderingEngine::NV3DCopyEye(IDirect3DSurface9* pBackBuffer, int eye)
 {
 	D3DSURFACE_DESC bb;
@@ -571,6 +573,8 @@ HRESULT CDX9RenderingEngine::NV3DCopyEye(IDirect3DSurface9* pBackBuffer, int eye
 	return m_pDevice9->StretchRect(pBackBuffer, &rcSrc, m_pNV3DSurface, &rcDst, D3DTEXF_NONE);
 }
 
+// Last step of an NV3D frame (plain D3D9 device, exclusive fullscreen): add the signature row and StretchRect the surface
+// to the back buffer. The driver recognises that blit and outputs frame packed 3D (HDMI 1080:45:1080) instead of a normal image.
 HRESULT CDX9RenderingEngine::NV3DPresent(IDirect3DSurface9* pBackBuffer)
 {
 	if (!m_pNV3DSurface) {
@@ -2315,6 +2319,7 @@ HRESULT CDX9RenderingEngine::InitCorrectionPass(const AM_MEDIA_TYPE& input_mt)
 	return hr;
 }
 
+// The source layout the four MPC-3D transforms really use (see the header). Anything but an MPC-3D transform is plain 2D.
 int CDX9RenderingEngine::EffectiveSourceLayout() const
 {
 	if (!IsMPC3DTransform()) {
@@ -2331,6 +2336,7 @@ int CDX9RenderingEngine::EffectiveSourceLayout() const
 	}
 }
 
+// Source rect of each eye in the native frame. Halves use (n / 2) * 2 so both eyes get the same size with an odd frame size.
 void CDX9RenderingEngine::GetEyeSrcRects(CRect r[2]) const
 {
 	const int cx = m_nativeVideoSize.cx;
@@ -2363,6 +2369,8 @@ STDMETHODIMP_(SIZE) CDX9RenderingEngine::GetVideoSize()
 {
 	SIZE size = __super::GetVideoSize();
 
+	// MPC-3D: the player lays the window out per eye, so report the size of one eye (and, for the side by side and frame packed
+	// outputs, the shape of the whole output).
 	if (IsMPC3DTransform()) {
 		// one eye of the frame: the full top-bottom frame is W x 2H, the full side by side frame 2W x H;
 		// half formats keep the native size (each half is stretched back to the frame shape)

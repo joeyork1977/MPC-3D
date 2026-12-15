@@ -88,6 +88,7 @@ public:
 	bool IsPopupAvailable() const { return m_bPopup; }
 	bool IsStill() const { return m_bStill; }
 	bool IsBDJ() const { return m_bBDJ; }
+	// Not while a hand-over is pending: the old menu would be drawn over the next playlist.
 	bool IsOverlayVisible() const { return m_bFrontVisible && !m_bHandover; }
 	bool IsHandoverPending() const { return m_bHandover; } // libbluray is already in the next playlist, the player not yet
 
@@ -118,6 +119,8 @@ private:
 	std::atomic_int  m_nCurrentPlaylist = -1;
 	std::atomic_bool m_bHandover = false;
 	enum class Pending { None, Open, Seek };
+	// Pending change that libbluray has made and the player has not yet followed: a new playlist (Open) or a seek.
+	// m_bHandover is set from the event until the player has taken over.
 	Pending  m_pending = Pending::None;
 	bool     m_bPendingNeedsData = false;     // the start time is known once data of the new position is read
 	bool     m_bPendingAtEnd = false;         // hand over only when the player reached the end (natural playlist end)

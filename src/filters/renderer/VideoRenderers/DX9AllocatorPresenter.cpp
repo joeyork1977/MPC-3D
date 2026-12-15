@@ -50,6 +50,7 @@ static const wchar_t g_szClassName[] = L"MPCVRWindow";
 
 // see NV3DKeepDeviceOnRelease() in AllocatorCommon.h
 namespace {
+	// Everything that has to stay alive together to hand a plain fullscreen 3D device from one renderer to the next.
 	struct KeptNV3DDevice {
 		CComPtr<IDirect3D9>       pD3D;
 		CComPtr<IDirect3DDevice9> pDevice;
@@ -58,10 +59,13 @@ namespace {
 		HWND                      hWnd = nullptr;
 		HMODULE                   hD3D9 = nullptr; // keeps d3d9.dll loaded while the device waits
 	};
+	// g_bKeepNV3DDevice is set by the player before it closes the graph; the destructor of the renderer released next
+	// consumes it (and clears it), so only one renderer ever parks a device.
 	CCritSec       g_KeptNV3DLock;
 	KeptNV3DDevice g_KeptNV3D;
 	bool           g_bKeepNV3DDevice = false;
 
+	// Ends the thread that owns the focus window of an exclusive fullscreen device.
 	void QuitFocusThread(CFocusThread* pFocusThread)
 	{
 		if (pFocusThread) {
@@ -80,6 +84,7 @@ void NV3DKeepDeviceOnRelease(bool bKeep)
 	g_bKeepNV3DDevice = bKeep;
 }
 
+// Frees a parked device nobody took over (the next renderer was not created, or does not use it).
 void NV3DReleaseKeptDevice()
 {
 	KeptNV3DDevice kept;
@@ -182,6 +187,8 @@ CDX9AllocatorPresenter::~CDX9AllocatorPresenter()
 
 	{
 		CAutoLock lock(&g_KeptNV3DLock);
+		// Park the plain fullscreen 3D device instead of releasing it, so the next section of a disc can take it over in CreateDevice():
+		// the display mode and the 3D Vision driver then never see a device change. Only for the plain NV3D device.
 		if (g_bKeepNV3DDevice && IsPlainD3D9Mode() && m_pDevice9 && !m_pD3D9Ex && m_FocusThread) {
 			g_bKeepNV3DDevice = false;
 			// unbind everything, so the resources of this renderer are really freed with it
@@ -637,6 +644,7 @@ HRESULT CDX9AllocatorPresenter::CreateDevice(CString &_Error)
 	m_bAlphaBitmapEnable = false;
 	m_pAlphaBitmapTexture.Release();
 	{
+		// The overlay texture is a D3DPOOL_DEFAULT resource and dies with the device; DrawMenuOverlay rebuilds it from m_OverlayData.
 		CAutoLock lock(&m_OverlayLock);
 		m_pOverlayTexture.Release();
 		m_bOverlayDirty = !m_OverlayData.empty();
@@ -677,6 +685,8 @@ HRESULT CDX9AllocatorPresenter::CreateDevice(CString &_Error)
 		}
 		DLogIf(bKeptDevice, L"    => taking over the 3D device of the previous renderer");
 	}
+	// A plain device and a 9Ex device cannot be turned into each other with Reset: drop the old device and create the other
+	// kind of D3D object.
 	bool bD3D9ModeChanged = false;
 	if (bPlainD3D9 == !!m_pD3D9Ex) {
 		DLog(L"    => D3D9 mode changed: %s", bPlainD3D9 ? L"9Ex -> plain" : L"plain -> 9Ex");
@@ -1593,9 +1603,12 @@ STDMETHODIMP_(bool) CDX9AllocatorPresenter::Paint(bool fAll)
 	}
 
 	HRESULT hr = S_OK;
-	// STEREO3D_TopBottom_to_NV3D: the frame is W x 2H, left eye = top half, right eye = bottom half.
+	// STEREO3D_TopBottom_to_NV3D: the eye images come from the source layout (see GetEyeSrcRects: the W x 2H stacked MVC frame,
+	// a top-bottom or side by side file, or a 2D frame used for both eyes).
 	// Exclusive fullscreen: both eyes are rendered one after another into the back buffer and copied to the halves of
 	// the NV3D surface. Windowed: NVIDIA can't do stereo, only the left eye is shown as normal 2D.
+	// Per-eye rendering: each of the three MPC-3D outputs renders the left and the right eye one after the other with the same
+	// shaders, scaling and overlays as a 2D frame would get, then puts them together (NV3D surface, side by side, frame packed).
 	const bool bNV3D = (IsNV3DMode() && !m_bPreviewMode && m_nativeVideoSize.cy >= 2);
 	const bool bNV3DStereo = bNV3D && m_bIsFullscreen;
 	// STEREO3D_TopBottom_to_SBS_Full/Half: both eyes are rendered into the left/right half of the video rect (any device, windowed or fullscreen)
@@ -2207,6 +2220,8 @@ STDMETHODIMP_(void) CDX9AllocatorPresenter::SetPosition(RECT w, RECT v)
 	}
 }
 
+// Takes the new 3D state under the render lock. Entering or leaving the NV3D transform needs the other kind of D3D9 device,
+// so a device re-creation is requested then.
 STDMETHODIMP_(void) CDX9AllocatorPresenter::SetStereo3DSettings(Stereo3DSettings* pStereo3DSets)
 {
 	if (pStereo3DSets) {
@@ -2906,6 +2921,7 @@ STDMETHODIMP CDX9AllocatorPresenter::GetD3DFullscreen(bool* pfEnabled)
 
 // IMPC3DOverlay
 
+// Main thread. The data is copied; the texture is built lazily by DrawMenuOverlay on the render thread.
 STDMETHODIMP CDX9AllocatorPresenter::SetOverlayARGB(const DWORD* pARGB, int width, int height)
 {
 	CAutoLock lock(&m_OverlayLock);
@@ -2920,6 +2936,7 @@ STDMETHODIMP CDX9AllocatorPresenter::SetOverlayARGB(const DWORD* pARGB, int widt
 	return S_OK;
 }
 
+// Draws the menu graphics over the video of one eye (called once per eye by Paint). The image covers the whole video frame.
 void CDX9AllocatorPresenter::DrawMenuOverlay(const CRect& rDstVid)
 {
 	CAutoLock lock(&m_OverlayLock);

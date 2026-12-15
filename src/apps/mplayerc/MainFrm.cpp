@@ -1055,6 +1055,7 @@ void CMainFrame::OnClose()
 	}
 
 	CloseMedia();
+	// MPC-3D: give the desktop display mode back (frame packed 3D changed it) before the window is gone
 	RestoreFramePackedDispMode();
 
 	ShowWindow(SW_HIDE);
@@ -1330,6 +1331,8 @@ BOOL CMainFrame::PreCreateWindow(CREATESTRUCT& cs)
 
 BOOL CMainFrame::PreTranslateMessage(MSG* pMsg)
 {
+	// MPC-3D: while the in-picture 3D menu is open, or a Blu-ray disc menu is really on screen (not behind a hand-over),
+	// keys and mouse go to it before the normal accelerators and mouse commands.
 	if (m_bMenu3D && HandleMenu3DMessage(pMsg)) {
 		return TRUE;
 	}
@@ -2585,6 +2588,8 @@ void CMainFrame::OnTimer(UINT_PTR nIDEvent)
 
 						m_pMS->GetDuration(&rtDur);
 						m_pMS->GetCurrentPosition(&rtNow);
+						// MPC-3D: the navigator paces libbluray by the player position. Not while a playlist is being opened: the position
+						// still belongs to the previous playlist then.
 						if (m_pBDNav && !m_bBDNavOpening) {
 							m_pBDNav->SetPlayerPosition(rtNow);
 						}
@@ -4626,6 +4631,8 @@ void CMainFrame::OnFilePostOpenMedia(std::unique_ptr<OpenMediaData>& pOMD)
 	ASSERT(m_eMediaLoadState == MLS_LOADING);
 	SetLoadState(MLS_LOADED);
 
+	// MPC-3D: the graph for a playlist asked for by the disc navigator is up (or the user opened the disc): hand control
+	// back to the navigator and apply what the disc says about subtitles and menu graphics.
 	if (m_pBDNav) {
 		m_bIsBDPlay = TRUE;
 		if (m_bBDNavOpening) {
@@ -4661,6 +4668,8 @@ void CMainFrame::OnFilePostOpenMedia(std::unique_ptr<OpenMediaData>& pOMD)
 		pEFC->Flt_GetInt("decode_mode_mvc", &bMvcActive);
 	}
 
+	// MPC-3D: the source layout (side by side / top-bottom) is detected now that the splitter exists, and the renderer
+	// transform and layout are pushed before the first frame is shown.
 	DetectStereo3DSource();
 	rs.Stereo3DSets.iTransform = GetStereo3DTransform(s.iStereo3DMode, bMvcActive);
 	rs.Stereo3DSets.bSwapLR = s.bStereo3DSwapLR;
@@ -8241,7 +8250,8 @@ void CMainFrame::OnViewAspectRatioNext()
 	OnViewAspectRatio(nID);
 }
 
-// maps the Stereo 3D menu mode to the MVC decoder output mode
+// Maps the Stereo 3D menu mode to the MVC decoder output mode. Every MPC-3D output mode takes the decoder's full
+// top/bottom frame (left eye on top, W x 2H); the renderer then re-arranges the eyes (side by side, frame packed).
 int CMainFrame::GetStereo3DMvcOutputMode(int iStereo3DMode)
 {
 	switch (iStereo3DMode) {
@@ -8258,7 +8268,8 @@ int CMainFrame::GetStereo3DMvcOutputMode(int iStereo3DMode)
 	return MVC_OUTPUT_Auto;
 }
 
-// maps the Stereo 3D menu mode to the renderer transform
+// Maps the Stereo 3D menu mode to the renderer transform. When a frame packed mode steps aside for this file
+// (m_bFPStepAside) the picture is shown as it is.
 int CMainFrame::GetStereo3DTransform(int iStereo3DMode, BOOL bMvcActive) const
 {
 	if (iStereo3DMode == STEREO3D_ROWINTERLEAVED || iStereo3DMode == STEREO3D_ROWINTERLEAVED_2X
@@ -8534,6 +8545,9 @@ void CMainFrame::DetectStereo3DSource()
 	}
 }
 
+// Copies the source layout part of the Stereo 3D state into the renderer settings: layout (manual choice, else what was
+// detected in the file), eye order and whether picture subtitles are split per eye. Call after any of these inputs changes,
+// then push the settings with SetStereo3DSettings().
 void CMainFrame::FillStereo3DSource(Stereo3DSettings& sets) const
 {
 	const CAppSettings& s = AfxGetAppSettings();
@@ -8552,6 +8566,8 @@ void CMainFrame::FillStereo3DSource(Stereo3DSettings& sets) const
 	sets.bSubtitleSplit = s.iStereo3DSubtitles == 2 || (s.iStereo3DSubtitles == 0 && m_bSubtitlePictureBased && layout != STEREO3D_SRC_AUTO);
 }
 
+// True when the renderer transform is one of the four MPC-3D outputs (frame packed NV, side by side full / half,
+// frame packed custom), as opposed to mono, interlaced or as-is.
 bool CMainFrame::IsMPC3DOutputActive() const
 {
 	const int t = AfxGetAppSettings().m_VRSettings.Stereo3DSets.iTransform;
@@ -8559,6 +8575,8 @@ bool CMainFrame::IsMPC3DOutputActive() const
 		   || t == STEREO3D_TopBottom_to_SBS_Half || t == STEREO3D_TopBottom_to_FramePacked;
 }
 
+// Names the source layout on the OSD. bAlways: the user picked it (also announce Auto / 2D); otherwise only after opening
+// a file, and only when the layout is not plain Auto.
 void CMainFrame::ShowStereo3DSourceOSD(bool bAlways)
 {
 	if (!IsMPC3DOutputActive()) {
@@ -8577,6 +8595,7 @@ void CMainFrame::ShowStereo3DSourceOSD(bool bAlways)
 	m_OSD.DisplayMessage(OSD_TOPLEFT, ResStr(id), 3000);
 }
 
+// Called after the source layout changed: updates the renderer, the window layout (the per-eye size depends on it) and the picture.
 void CMainFrame::ApplyStereo3DSource(bool bOSD)
 {
 	CAppSettings& s = AfxGetAppSettings();
@@ -11494,7 +11513,7 @@ CSize CMainFrame::GetVideoSize()
 		return ret;
 	}
 
-	// Frame packed 3D: the MVC decoder outputs one W x 2H frame (left eye on top), but the picture
+	// MPC-3D: frame packed 3D: the MVC decoder outputs one W x 2H frame (left eye on top), but the picture
 	// the user sees is one eye, W x H. Only halve if the size is still a stacked frame (taller than
 	// ~0.9 x width, e.g. 1920x2160); if the renderer already reports the per-eye size (1920x1080),
 	// it is not halved a second time.
@@ -11964,6 +11983,8 @@ void CMainFrame::AutoChangeMonitorMode()
 // Does the frame packed mode iMode step aside for this file? Only for a plain video file (not a disc: no Blu-ray / DVD
 // structure, no navigator, no stream or playlist of one), opened from a local or network path, whose frame rate is known and is
 // not about 23.976 / 24. An unknown frame rate frame packs as before. Reads the file with MediaInfo (the only side effect).
+// Why: HDMI frame packing is only defined for 1080p at 23.976 / 24 Hz, so the forced display mode is 23.976 / 24 Hz. A file at
+// another rate would then play at the wrong speed or with judder; it is shown normally instead.
 bool CMainFrame::ComputeFPStepAside(int iMode, const OpenFileData* pFileData, double& dFps)
 {
 	dFps = 0.0;
@@ -12002,6 +12023,7 @@ bool CMainFrame::ComputeFPStepAside(int iMode, const OpenFileData* pFileData, do
 	return bStepAside;
 }
 
+// Records the step-aside decision for the current file. The decoder output mode and renderer transform follow it.
 void CMainFrame::SetFPStepAside(bool bStepAside, double dFps)
 {
 	m_bFPStepAside = bStepAside;
@@ -12021,12 +12043,14 @@ void CMainFrame::ShowFPStepAsideOSD()
 	m_OSD.DisplayMessage(OSD_TOPLEFT, strOSD, 5000);
 }
 
+// "Frame packed (NVIDIA)" is selected AND in effect: the EVR (CP) renderer is in use and the mode has not stepped aside for this file.
 bool CMainFrame::IsFramePackedNV() const
 {
 	const CAppSettings& s = AfxGetAppSettings();
 	return !m_bFPStepAside && s.iStereo3DMode == STEREO3D_FRAMEPACKED_NV && s.m_VRSettings.iVideoRenderer == VIDRNDT_EVR_CP;
 }
 
+// Same for the custom 1920x2205 mode.
 bool CMainFrame::IsFramePackedCustom() const
 {
 	const CAppSettings& s = AfxGetAppSettings();
@@ -12110,6 +12134,8 @@ void CMainFrame::LeaveD3DFullscreenForDialog()
 	}
 }
 
+// Information dialogs for missing prerequisites. They are posted (not shown inline) so they appear from the message loop
+// after the open sequence, are shown once per run, and first leave exclusive D3D fullscreen where a dialog would be hidden.
 LRESULT CMainFrame::OnInfoNoJava(WPARAM wParam, LPARAM lParam)
 {
 	static bool bShown = false;
@@ -12179,6 +12205,8 @@ void CMainFrame::ShowFramePackedRendererWarning()
 	}
 }
 
+// Note: all display mode switching for frame packed 3D is done here and in RestoreFramePackedDispMode, not by the
+// player's "auto change fullscreen resolution" feature.
 // Forces 1920x1080 @ 23.976 Hz (reported as 23) or 24 Hz for the frame packed 3D mode.
 // "Frame packed (custom resolution)" uses the same code with 1920x2205 (23.976 Hz, else 24 Hz, else any rate) and does not
 // depend on the file's fps; with no such mode on the monitor nothing is switched and a how-to dialog is posted once.
@@ -12505,6 +12533,7 @@ void CMainFrame::MoveVideoWindow(bool bShowStats/* = false*/, bool bForcedSetVid
 			rVid.bottom = std::round(dBottom);
 		}
 
+		// MPC-3D: remembered for mapping the mouse position to the disc menu (GetBDNavMousePos)
 		m_rcBDVideo = rVid;
 		if (m_pCAP) {
 			m_pCAP->SetPosition(rWnd, rVid);
@@ -17695,7 +17724,8 @@ void CMainFrame::SetSubtitle(ISubStream* pSubStream, int iSubtitleSel/* = -1*/, 
 		m_pCurrentSubStream = pSubStream;
 	}
 
-	// picture-based subtitles (VobSub, PGS/DVB) are usually authored in the layout of a side by side / top-bottom video
+	// MPC-3D: picture-based subtitles (VobSub, PGS/DVB) are usually authored in the layout of a side by side / top-bottom video.
+	// The renderer needs to know, so each eye can show only its half of the subtitle picture.
 	bool bPictureBased = false;
 	if (pSubStream) {
 		CLSID clsid = GUID_NULL;
@@ -18815,7 +18845,7 @@ void CMainFrame::OpenMedia(std::unique_ptr<OpenMediaData> pOMD)
 
 	CAppSettings& s = AfxGetAppSettings();
 
-	// a new file or disc: the 3D source layout goes back to Auto (unless a manual one is kept). Not for a reopen of the
+	// MPC-3D: a new file or disc: the 3D source layout goes back to Auto (unless a manual one is kept). Not for a reopen of the
 	// same file nor for the next playlist of a Blu-ray disc.
 	if (!m_bStereo3DReopen && !m_bBDNavSwitch) {
 		if (!s.bStereo3DKeepSource) {
@@ -18830,7 +18860,7 @@ void CMainFrame::OpenMedia(std::unique_ptr<OpenMediaData> pOMD)
 	bool bDirectShow = pFileData && pFileData->fi.Valid() && s.GetFileEngine(pFileData->fi) == DirectShow;
 	bool bUseThread  = m_pGraphThread && s.fEnableWorkerThreadForOpening && (bDirectShow || !pFileData) && !pDeviceData;
 
-	// the frame packed modes step aside for a plain file that is not 23.976 / 24 fps: decided here, before the renderer
+	// MPC-3D: the frame packed modes step aside for a plain file that is not 23.976 / 24 fps: decided here, before the renderer
 	// creates its device and before the fullscreen window is chosen. (The Blu-ray navigator keeps the value: a disc never steps aside.)
 	if (!m_bBDNavSwitch) {
 		double dFps = 0.0;
@@ -18841,7 +18871,7 @@ void CMainFrame::OpenMedia(std::unique_ptr<OpenMediaData> pOMD)
 		}
 	}
 
-	// frame packed 3D does not depend on the video: tell the renderer before it creates its device (see FGFilter.cpp),
+	// MPC-3D: frame packed 3D does not depend on the video: tell the renderer before it creates its device (see FGFilter.cpp),
 	// so a start in fullscreen gets the plain 3D device at once instead of a 9Ex device that is replaced right after
 	if (m_bFPStepAside) {
 		s.m_VRSettings.Stereo3DSets.iTransform = STEREO3D_AsIs; // shown as it is (same as the Mono mode)
@@ -22221,6 +22251,8 @@ void CMainFrame::Stop()
 // right click / Backspace / Left go back, Esc closes. Items that open dialogs ("...") are left out:
 // dialogs can't be seen in exclusive fullscreen.
 
+// Opens the in-picture menu at the cursor. It is the first level of the normal context menu (m_popupMenu), so items and
+// commands stay the same as in the real popup.
 void CMainFrame::OpenMenu3D()
 {
 	CMenu* pMenu = m_popupMenu.GetSubMenu(0);
@@ -22236,6 +22268,8 @@ void CMainFrame::OpenMenu3D()
 	ShowMenu3DLevel(0);
 }
 
+// Builds the lines of the menu level on top of the stack and hands them to the OSD. nSel: the item to highlight.
+// Separators and items that would open a dialog are dropped (see the note above).
 void CMainFrame::ShowMenu3DLevel(int nSel)
 {
 	if (m_Menu3DStack.empty()) {
@@ -22298,6 +22332,7 @@ void CMainFrame::ShowMenu3DLevel(int nSel)
 	m_OSD.SetMenu3D(m_Menu3DTitleStack.back(), lines, m_nMenu3DSel, m_ptMenu3D);
 }
 
+// Closes the menu and removes it from the OSD.
 void CMainFrame::CloseMenu3D()
 {
 	m_bMenu3D = false;
@@ -22308,6 +22343,8 @@ void CMainFrame::CloseMenu3D()
 	m_OSD.ClearMenu3D();
 }
 
+// Called from PreTranslateMessage while the menu is open. Returns true when the message was consumed (all keys and
+// buttons are swallowed so the player does not act on them behind the menu).
 bool CMainFrame::HandleMenu3DMessage(const MSG* pMsg)
 {
 	// the menu lives only in frame packed D3D fullscreen
@@ -22429,6 +22466,7 @@ bool CMainFrame::HandleMenu3DMessage(const MSG* pMsg)
 	return true;
 }
 
+// Cursor position in client coordinates of the video window (the OSD bitmap has the size of that window).
 CPoint CMainFrame::GetMenu3DCursorPos()
 {
 	CPoint pt;
@@ -22442,6 +22480,7 @@ CPoint CMainFrame::GetMenu3DCursorPos()
 // Blu-ray disc menus (libbluray)
 
 // true if the file is a 64-bit (x64) PE image: libbluray in this player is 64-bit and cannot load a 32-bit jvm.dll
+// // ---- Java discovery for BD-J menus ----
 static bool IsX64PEImage(const CString& path)
 {
 	bool bX64 = false;
@@ -22619,6 +22658,8 @@ static CString FindJavaHome()
 	return CString();
 }
 
+// Starts libbluray navigation for the disc whose BDMV folder is given. Returns false (and the caller plays the main
+// movie as a plain playlist, without menus) when libbluray, the renderer, Java for BD-J or the disc is not usable.
 bool CMainFrame::StartBDNavigator(const CString& bdmvFolder)
 {
 	StopBDNavigator();
@@ -22686,6 +22727,7 @@ bool CMainFrame::StartBDNavigator(const CString& bdmvFolder)
 	return true;
 }
 
+// Ends the disc navigation and clears everything that depended on it: menu overlay, kept 3D device, disc subtitle state.
 void CMainFrame::StopBDNavigator()
 {
 	if (m_pBDNav) {
@@ -22780,6 +22822,8 @@ void CMainFrame::ApplyBDSubtitles()
 	SetSubtitleTrackIdx(idx); // also sets "Enabled"
 }
 
+// Main thread, answer to BDNAV_OPEN_PLAYLIST: opens playlist nPlaylist of the disc at rtStart with the normal player.
+// m_bBDNavSwitch tells the open / close code that this is a switch inside one disc (keep it mounted, keep the navigator).
 void CMainFrame::BDNavOpenPlaylist(int nPlaylist, REFERENCE_TIME rtStart)
 {
 	if (!m_pBDNav || nPlaylist < 0 || m_LastOpenBDPath.IsEmpty()) {
@@ -22823,6 +22867,8 @@ void CMainFrame::BDNavOpenPlaylist(int nPlaylist, REFERENCE_TIME rtStart)
 	}
 }
 
+// Reopens what is playing at rtPos, for changes that only take effect when the graph is rebuilt (renderer, decoder).
+// A disc with menus reopens its current playlist and keeps the navigator; a plain file keeps its manual 3D source layout.
 void CMainFrame::ReopenCurrentAt(REFERENCE_TIME rtPos)
 {
 	if (m_pBDNav && m_pBDNav->GetCurrentPlaylist() >= 0 && !m_LastOpenBDPath.IsEmpty()) {
@@ -22840,6 +22886,7 @@ void CMainFrame::ReopenCurrentAt(REFERENCE_TIME rtPos)
 	m_bStereo3DReopen = false;
 }
 
+// Pushes the current disc menu graphics (or none) to the renderer.
 void CMainFrame::ApplyBDOverlay()
 {
 	if (!m_pBDNav || !m_pCAP) {
@@ -22864,6 +22911,8 @@ void CMainFrame::ApplyBDOverlay()
 	RepaintVideo(m_bGraphEventComplete);
 }
 
+// Maps the mouse position in the video window to menu plane coordinates. In side by side and frame packed output the menu is
+// drawn in both eyes, so a position in either eye maps to the same menu point. False: the pointer is not over a menu image.
 bool CMainFrame::GetBDNavMousePos(CPoint& pt)
 {
 	const CPoint c = GetMenu3DCursorPos();
@@ -22905,6 +22954,8 @@ bool CMainFrame::GetBDNavMousePos(CPoint& pt)
 	return true;
 }
 
+// Forwards keys and mouse of the video window to the disc menu while it is visible. Returns true if consumed.
+// Only navigation keys and digits are sent; anything with Ctrl / Alt, and every other key, stays with the player.
 bool CMainFrame::HandleBDNavMessage(const MSG* pMsg)
 {
 	switch (pMsg->message) {
@@ -22957,6 +23008,7 @@ bool CMainFrame::HandleBDNavMessage(const MSG* pMsg)
 	return false;
 }
 
+// Handles the navigator's WM_BDNAV notifications (see BDNavigator.h) on the main thread.
 LRESULT CMainFrame::OnBDNav(WPARAM wParam, LPARAM lParam)
 {
 	DLog(L"CMainFrame::OnBDNav(%u, %d) state %d", (unsigned)wParam, (int)lParam, (int)m_eMediaLoadState);

@@ -151,6 +151,7 @@ STDMETHODIMP CEVRAllocatorPresenter::NonDelegatingQueryInterface(REFIID riid, vo
 		hr = m_pD3DManager->QueryInterface(__uuidof(IDirect3DDeviceManager9), (void**) ppv);
 	} else if (riid == __uuidof(ID3DFullscreenControl)) {
 		hr = GetInterface((ID3DFullscreenControl*)this, ppv);
+	// MPC-3D: the player pushes Blu-ray menu graphics through this interface (implemented by the DX9 base class)
 	} else if (riid == __uuidof(IMPC3DOverlay)) {
 		hr = GetInterface((IMPC3DOverlay*)this, ppv);
 	} else if (riid == __uuidof(IMediaSideData)) {

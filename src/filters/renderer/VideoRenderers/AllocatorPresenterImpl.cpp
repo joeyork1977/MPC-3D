@@ -271,6 +271,7 @@ int CAllocatorPresenterImpl::GetStereoSubtitlesOffset(REFERENCE_TIME rtNow)
 	if (m_Stereo3DSets.iMode != SUBPIC_STEREO_SIDEBYSIDE
 			&& m_Stereo3DSets.iMode != SUBPIC_STEREO_TOPANDBOTTOM
 			&& m_Stereo3DSets.iTransform != STEREO3D_HalfOverUnder_to_Interlace
+			// MPC-3D: the output transforms draw each eye with the subtitle offset themselves (Paint), so no shift is applied here.
 			&& m_Stereo3DSets.iTransform != STEREO3D_TopBottom_to_NV3D // NV3D and SBS: each eye is drawn with -/+ offset
 			&& m_Stereo3DSets.iTransform != STEREO3D_TopBottom_to_SBS_Full
 			&& m_Stereo3DSets.iTransform != STEREO3D_TopBottom_to_SBS_Half

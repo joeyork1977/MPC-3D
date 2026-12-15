@@ -518,11 +518,15 @@ private:
 	void ShowMenu3DLevel(int nSel);
 	void CloseMenu3D();
 	bool HandleMenu3DMessage(const MSG* pMsg);
+	// Asks the video decoder whether it is decoding MVC (two views) for this file.
 	bool IsStereo3DMvcActive();
+	// Forces the display mode of the frame packed outputs (1920x1080 or 1920x2205 at 23.976 / 24 Hz) and reports it in strOSD.
 	bool ApplyFramePackedDispMode(CString& strOSD, bool* pbChanged = nullptr);
 	void RestoreFramePackedDispMode();
 	void ShowFramePackedRendererWarning();
 	void LeaveD3DFullscreenForDialog();
+	// Display mode replaced by ApplyFramePackedDispMode: the desktop mode to give back (m_dmFPPrev on m_strFPMonitor).
+	// m_bFPDispModeChanged is true only while that replacement is in force.
 	bool		m_bFPDispModeChanged = false;
 	dispmode	m_dmFPPrev;
 	CString		m_strFPMonitor;
@@ -1077,6 +1081,8 @@ public:
 	afx_msg void OnViewAspectRatio(UINT nID);
 	afx_msg void OnUpdateViewAspectRatio(CCmdUI* pCmdUI);
 	afx_msg void OnViewAspectRatioNext();
+	// Stereo 3D menu mode -> MVC decoder output mode. FGManager.cpp keeps its own copy of this mapping for the first graph
+// build; change both together.
 	static int GetStereo3DMvcOutputMode(int iStereo3DMode);
 	int GetStereo3DTransform(int iStereo3DMode, BOOL bMvcActive) const;
 	afx_msg void OnUpdateViewStereo3DMode(CCmdUI* pCmdUI);
@@ -1380,6 +1386,7 @@ public:
 	BOOL m_bIsBDPlay;
 
 	// Blu-ray disc menus (libbluray)
+	// Set while a Blu-ray disc is played with libbluray navigation (menus); null for plain playlists and all other media.
 	std::unique_ptr<CBDNavigator> m_pBDNav;
 	bool   m_bBDNavSwitch  = false; // the navigator is replacing the playlist: keep the disc mounted and the navigator running
 	bool   m_bBDNavOpening = false; // a playlist asked for by the navigator is being opened

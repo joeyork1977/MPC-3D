@@ -42,9 +42,11 @@ enum {
 enum {
 	STEREO3D_AsIs = 0,
 	STEREO3D_HalfOverUnder_to_Interlace,
+	// The four MPC-3D output transforms. The names are historical: they take the eyes from the source layout below
+	// (a stacked MVC frame, a top-bottom or side by side file, or 2D), not only from a top/bottom frame.
 	STEREO3D_TopBottom_to_NV3D, // requires a plain (non-Ex) D3D9 device, see CDX9AllocatorPresenter::CreateDevice
-	STEREO3D_TopBottom_to_SBS_Full, // frame W x 2H (or 2D W x H) -> both eyes side by side, reported size 2W x H
-	STEREO3D_TopBottom_to_SBS_Half, // same, each eye squeezed to half the width, reported size W x H
+	STEREO3D_TopBottom_to_SBS_Full, // both eyes (from the source layout) side by side at full width, reported size 2W x H
+	STEREO3D_TopBottom_to_SBS_Half, // same, each eye squeezed to half the width, reported size W x H (for a TV in its own side by side mode)
 	STEREO3D_TopBottom_to_FramePacked, // left eye on top, 45/1080 gap, right eye below: reported size W x (2H + gap)
 };
 
@@ -117,6 +119,7 @@ struct Stereo3DSettings {
 	int   iMode      = SUBPIC_STEREO_NONE;
 	int   iTransform = STEREO3D_AsIs; // not saved
 	bool  bSwapLR    = false;         // not saved
+	// Set by the player for every file and every change of the 3D menu (CMainFrame::FillStereo3DSource).
 	int   iSourceLayout = STEREO3D_SRC_AUTO; // not saved
 	bool  bSourceSwap   = false;      // not saved: right eye first in the source (explicit SBS/TB only)
 	bool  bSubtitleSplit = false;     // not saved: picture subtitles are authored in the layout of the video (SBS/TB): each eye shows its half

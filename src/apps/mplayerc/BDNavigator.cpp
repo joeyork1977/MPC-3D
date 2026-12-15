@@ -29,6 +29,8 @@
 #define LIBBLURAY_DLL L"libbluray-4.dll"
 
 namespace {
+	// Run-time binding of the libbluray entry points we use. Load() is tried once; a failure is cached in
+	// "error" and shown to the user. Only the functions listed here are needed, so a libbluray build that lacks one is rejected.
 	struct LibBluray {
 		HMODULE hModule = nullptr;
 		bool    bTried  = false;
@@ -107,9 +109,11 @@ namespace {
 
 	LibBluray s_lib;
 
+	// REFERENCE_TIME (100 ns) <-> the 90 kHz ticks libbluray and the disc use
 	inline int64_t RtTo90k(REFERENCE_TIME rt) { return rt * 9 / 1000; }
 	inline REFERENCE_TIME Rt90kTo(uint64_t t) { return (REFERENCE_TIME)(t * 1000 / 9); }
 
+	// Palette entry of an HDMV graphics object to straight (not premultiplied) ARGB; T is the alpha.
 	inline DWORD YCrCbToARGB(const BD_PG_PALETTE_ENTRY& e)
 	{
 		// BT.709, limited range (HD graphics)
@@ -123,6 +127,8 @@ namespace {
 		return ((DWORD)e.T << 24) | (r << 16) | (g << 8) | b;
 	}
 
+	// Pacing of the shadow read: libbluray is only allowed to run this far ahead of the player (see ThreadProc),
+	// because its menu timing and BD-J animations follow the position it has read to.
 	const uint64_t kReadAhead = 2 * 90000; // keep libbluray at most 2 s ahead of the player
 	const size_t   kReadSize  = 6144 * 16;
 }
@@ -145,6 +151,8 @@ bool CBDNavigator::IsLibraryAvailable(CString& error)
 	return true;
 }
 
+// Starts the disc navigation (main thread). Fails with a user readable message if libbluray, the disc, AACS/BD+
+// or the Java runtime for BD-J is missing. On success the navigation thread runs and posts WM_BDNAV to hNotify.
 bool CBDNavigator::Open(HWND hNotify, const CString& discRoot, const Settings& settings, CString& error)
 {
 	Close();
@@ -179,6 +187,9 @@ bool CBDNavigator::Open(HWND hNotify, const CString& discRoot, const Settings& s
 		return false;
 	}
 
+	// What the disc sees as the player: language, region, no parental limit, and (3D) a Profile 5 player with a 3D capable
+	// 1080p display that prefers 3D, so 3D discs pick their MVC titles and 3D menus. UO restriction level 1 is far below
+	// "compliant": the disc's own user-operation prohibitions are mostly not enforced, so the keys and mouse always reach the menu.
 	// player settings
 	s_lib.set_player_setting_str(m_bd, BLURAY_PLAYER_SETTING_AUDIO_LANG, settings.strLanguage);
 	s_lib.set_player_setting_str(m_bd, BLURAY_PLAYER_SETTING_PG_LANG, settings.strLanguage);
@@ -205,9 +216,11 @@ bool CBDNavigator::Open(HWND hNotify, const CString& discRoot, const Settings& s
 		s_lib.set_player_setting_str(m_bd, BLURAY_PLAYER_CACHE_ROOT, WStrToUTF8(cache));
 	}
 
+	// Menu graphics arrive on the navigation thread: HDMV menus as RLE planes, BD-J as ARGB planes.
 	s_lib.register_overlay_proc(m_bd, this, OverlayProc);
 	s_lib.register_argb_overlay_proc(m_bd, this, ArgbOverlayProc, nullptr);
 
+	// Reset the hand-over state machine (see the members in the header) for the new disc.
 	m_hNotify = hNotify;
 	m_bStop = false;
 	m_bPlayerBusy = false;
@@ -233,6 +246,8 @@ bool CBDNavigator::Open(HWND hNotify, const CString& discRoot, const Settings& s
 	return true;
 }
 
+// Stops the navigation thread first (it may be inside libbluray), then closes the disc and drops the graphics.
+// Safe to call when not open and from the destructor.
 void CBDNavigator::Close()
 {
 	DLog(L"CBDNavigator::Close() start");
@@ -254,6 +269,7 @@ void CBDNavigator::Close()
 	m_bFrontVisible = false;
 }
 
+// Notifies the main window. PostMessage: never blocks the navigation thread, which must keep libbluray moving.
 void CBDNavigator::Post(WPARAM code, LPARAM value)
 {
 	DLog(L"CBDNavigator::Post(%u, %d) pending pl %d start %I64d", (unsigned)code, (int)value, m_nPendingPlaylist.load(), m_rtPendingStart.load());
@@ -262,6 +278,7 @@ void CBDNavigator::Post(WPARAM code, LPARAM value)
 	}
 }
 
+// Main thread. Lets the player map a disc subtitle stream number (STN order) to the PID the splitter exposes.
 bool CBDNavigator::GetPgStreamPid(int nPlaylist, int n, WORD& pid)
 {
 	std::lock_guard<std::mutex> lock(m_pgLock);
@@ -280,6 +297,8 @@ void CBDNavigator::SetPlayerPosition(REFERENCE_TIME rtPlaylistPos)
 	m_rtPlayer = rtPlaylistPos;
 }
 
+// The player finished opening what BDNAV_OPEN_PLAYLIST / BDNAV_SEEK asked for: from now on its position is the
+// reference again and the navigation thread may read further.
 void CBDNavigator::PlaylistOpened()
 {
 	DLog(L"CBDNavigator::PlaylistOpened() pl %d", m_nPendingPlaylist.load());
@@ -289,12 +308,14 @@ void CBDNavigator::PlaylistOpened()
 	m_bPlayerBusy = false;
 }
 
+// Lets a pending playlist change that waits for the natural end of the current playlist go ahead (see ThreadProc).
 void CBDNavigator::PlayerReachedEnd()
 {
 	DLog(L"CBDNavigator::PlayerReachedEnd()");
 	m_bPlayerAtEnd = true;
 }
 
+// Input goes to libbluray (-1: current time). m_nLastInput lets HandleEvent tell a user jump from a natural playlist end.
 void CBDNavigator::Key(unsigned key)
 {
 	DLog(L"CBDNavigator::Key(%u)", key);
@@ -304,6 +325,7 @@ void CBDNavigator::Key(unsigned key)
 	}
 }
 
+// Coordinates are in the 1920x1080 menu plane, not window pixels; negative means the pointer is off the picture.
 void CBDNavigator::MouseMove(int x, int y)
 {
 	if (m_bd && x >= 0 && y >= 0) {
@@ -335,6 +357,9 @@ void CBDNavigator::PopupMenu()
 
 // navigation thread
 
+// Navigation thread. Each round it (1) tells libbluray the player's current stream time, (2) completes a pending
+// playlist change by posting BDNAV_OPEN_PLAYLIST / BDNAV_SEEK, (3) reads the playlist only to drive the navigation
+// (the data is discarded: the splitter plays the real stream) and handles the events libbluray raises.
 void CBDNavigator::ThreadProc()
 {
 	SetThreadDescription(GetCurrentThread(), L"MPC-3D Blu-ray navigation");
@@ -344,6 +369,8 @@ void CBDNavigator::ThreadProc()
 	while (!m_bStop) {
 		const int64_t player90k = RtTo90k(m_rtPlayer);
 
+		// Clock: libbluray's own clock is the position it has read to, which runs ahead of the player. Setting the SCR
+		// to the player's position keeps menu timing and BD-J animation in step with what is on screen.
 		if (!m_bPlayerBusy && m_pending == Pending::None) {
 			const int64_t scr = PlaylistTimeToPts(player90k);
 			if (scr >= 0) {
@@ -351,6 +378,7 @@ void CBDNavigator::ThreadProc()
 			}
 		}
 
+		// Natural end of a playlist: the player has to play out the last frames of the old one before the new one is opened.
 		// a playlist change that waits for the player to reach the end of the current one
 		if (m_pending != Pending::None && !m_bPendingNeedsData && !m_bPosted && m_bPendingAtEnd && m_bPlayerAtEnd) {
 			m_bPosted = true;
@@ -365,6 +393,8 @@ void CBDNavigator::ThreadProc()
 			Post(BDNAV_OVERLAY);
 		}
 
+		// Read policy: while a change is pending only the data for its start time is needed; otherwise stay at most
+		// kReadAhead ahead of the player and not at all while the player is busy opening a playlist.
 		bool bRead;
 		if (m_pending != Pending::None) {
 			bRead = m_bPendingNeedsData;
@@ -418,6 +448,9 @@ void CBDNavigator::ThreadProc()
 	}
 }
 
+// Playlist time (90 kHz from the start of the playlist, which is what the player reports) to the clip PTS that
+// bd_set_scr() expects. The playlist's clip table is cached for the playlist the player has open; time past the end
+// of a clip is clamped to its out time. -1 if no playlist is known.
 int64_t CBDNavigator::PlaylistTimeToPts(int64_t t90k)
 {
 	const int nPlaylist = m_nCurrentPlaylist;
@@ -444,6 +477,7 @@ int64_t CBDNavigator::PlaylistTimeToPts(int64_t t90k)
 	return -1;
 }
 
+// Navigation thread. Turns libbluray events into WM_BDNAV messages and into the hand-over state (pending open/seek).
 void CBDNavigator::HandleEvent(const BD_EVENT& ev)
 {
 	if (ev.event != BD_EVENT_CHAPTER && ev.event != BD_EVENT_PLAYMARK && !(ev.event == BD_EVENT_STILL_TIME && m_bStill)) {
@@ -460,6 +494,8 @@ void CBDNavigator::HandleEvent(const BD_EVENT& ev)
 			Post(BDNAV_TITLE, ev.param);
 			break;
 
+		// The disc started another playlist. The player is still on the old one, so this becomes a pending hand-over:
+		// posted at once (jump by the program) or after the player reached the end (natural end), see ThreadProc.
 		case BD_EVENT_PLAYLIST: {
 			// natural end: libbluray read the old playlist up to its end and no key was pressed just before
 			const bool bRecentInput = GetTickCount64() - m_nLastInput < 2000;
@@ -497,6 +533,7 @@ void CBDNavigator::HandleEvent(const BD_EVENT& ev)
 			break;
 		}
 
+		// A seek inside the playlist (a chapter or mark jump); handled like a playlist change that keeps the playlist.
 		case BD_EVENT_SEEK:
 			if (m_pending == Pending::Open && m_bPendingNeedsData) {
 				break; // part of starting the new playlist (at a mark): the first data gives the start
@@ -551,6 +588,8 @@ void CBDNavigator::HandleEvent(const BD_EVENT& ev)
 	}
 }
 
+// Menu graphics: libbluray draws on up to two planes (PG, IG), once as HDMV RLE images and once as BD-J ARGB.
+// The callbacks run on the navigation thread (BD-J: JVM threads), the main thread reads the composed result.
 // menu graphics
 
 void CBDNavigator::OverlayProc(void* handle, const struct bd_overlay_s* ov)
@@ -563,6 +602,7 @@ void CBDNavigator::ArgbOverlayProc(void* handle, const struct bd_argb_overlay_s*
 	static_cast<CBDNavigator*>(handle)->OnArgbOverlay(ov);
 }
 
+// A plane is sized to its bottom right corner (x + w, y + h) because the disc only reports the areas it draws.
 static void ResizePlane(std::vector<DWORD>& pix, int& pw, int& ph, int w, int h)
 {
 	pw = w;
@@ -570,6 +610,7 @@ static void ResizePlane(std::vector<DWORD>& pix, int& pw, int& ph, int w, int h)
 	pix.assign((size_t)w * h, 0);
 }
 
+// HDMV graphics (PG, IG). Updates are only shown on FLUSH/HIDE (Publish), as libbluray draws a menu in several steps.
 void CBDNavigator::OnOverlay(const struct bd_overlay_s* ov)
 {
 	if (!ov) {
@@ -642,6 +683,7 @@ void CBDNavigator::OnOverlay(const struct bd_overlay_s* ov)
 	}
 }
 
+// BD-J graphics, already 32 bit ARGB (stride in pixels).
 void CBDNavigator::OnArgbOverlay(const struct bd_argb_overlay_s* ov)
 {
 	if (!ov) {
@@ -688,6 +730,8 @@ void CBDNavigator::OnArgbOverlay(const struct bd_argb_overlay_s* ov)
 	}
 }
 
+// Composites the four planes into m_front and tells the player (BDNAV_OVERLAY) when what is visible changed.
+// m_overlayLock must be held.
 void CBDNavigator::Publish()
 {
 	int w = 0, h = 0;
@@ -738,6 +782,7 @@ void CBDNavigator::Publish()
 	}
 }
 
+// Main thread: copy of the composited menu image, premultiplied ARGB, ready for IMPC3DOverlay::SetOverlayARGB.
 bool CBDNavigator::GetOverlay(std::vector<DWORD>& argb, int& width, int& height)
 {
 	std::lock_guard<std::mutex> lock(m_overlayLock);

@@ -519,6 +519,7 @@ void COSD::InvalidateBitmapOSD()
 
 	DrawMessage();
 	DrawDebug();
+	// MPC-3D: the 3D menu is part of the OSD bitmap
 	DrawMenu3D();
 
 	m_pMFVMB->SetAlphaBitmap(&m_MFVAlphaBitmap);
@@ -1186,6 +1187,8 @@ void COSD::EndTimer()
 
 // MPC-3D: menu inside the frame packed 3D picture (drawn into the OSD bitmap, so it appears in both eyes)
 
+// Shows (or updates) the menu: title, lines, highlighted line and the wanted top-left position (-1: centred).
+// Called on the main thread; the bitmap is redrawn at once.
 void COSD::SetMenu3D(const CString& title, const std::vector<OSDMenu3DLine>& lines, int nSel, CPoint pt)
 {
 	{
@@ -1199,6 +1202,7 @@ void COSD::SetMenu3D(const CString& title, const std::vector<OSDMenu3DLine>& lin
 	InvalidateBitmapOSD();
 }
 
+// Removes the menu. If nothing else is on the OSD the alpha bitmap is cleared and the video repainted.
 void COSD::ClearMenu3D()
 {
 	bool bHasOther = false;
@@ -1220,6 +1224,8 @@ void COSD::ClearMenu3D()
 	}
 }
 
+// Draws the menu box into the OSD bitmap (m_MemDC) and records the rect of each visible line for HitTestMenu3D.
+// Long menus show a window of lines that follows the selection. The OSD bitmap is drawn by the renderer in both eyes.
 void COSD::DrawMenu3D()
 {
 	if (!m_bMenu3DVisible || m_OSDMenu3DLines.empty()) {
@@ -1297,6 +1303,7 @@ void COSD::DrawMenu3D()
 	m_MemDC.SetTextColor(OSD_COLOR_TEXT);
 }
 
+// Line index under pt (video window client coordinates), -1 if none. Only lines that are drawn can be hit.
 int COSD::HitTestMenu3D(CPoint pt)
 {
 	CAutoLock Lock(&m_Lock);
@@ -1311,6 +1318,7 @@ int COSD::HitTestMenu3D(CPoint pt)
 	return -1;
 }
 
+// Moves only the highlight (mouse hover, Up / Down).
 void COSD::SetMenu3DSel(int nSel)
 {
 	{

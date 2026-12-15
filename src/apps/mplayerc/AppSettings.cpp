@@ -423,7 +423,8 @@ CAppSettings::~CAppSettings()
 
 bool CAppSettings::ExclusiveFSAllowed() const
 {
-	// the NVIDIA frame packed 3D mode only works in D3D exclusive fullscreen of the EVR-CP
+	// MPC-3D: the NVIDIA frame packed 3D mode only works in D3D exclusive fullscreen of the EVR-CP (not when it steps aside
+	// for the current file, which is then played like any other)
 	if (m_VRSettings.iVideoRenderer == VIDRNDT_EVR_CP && (m_VRSettings.bExclusiveFullscreen || (nCLSwitches & CLSW_D3DFULLSCREEN) || (iStereo3DMode == STEREO3D_FRAMEPACKED_NV && !bFPStepAside))) {
 		return true;
 	}
@@ -752,6 +753,7 @@ void CAppSettings::ResetSettings()
 
 	iStereo3DMode = STEREO3D_AUTO;
 	bStereo3DSwapLR = false;
+	// MPC-3D: Auto source and subtitle layout; no renderer / decoder setting saved for restoring after frame packed 3D
 	iStereo3DSource = STEREO3D_SRC_AUTO;
 	iStereo3DSubtitles = 0;
 	bStereo3DKeepSource = false;
@@ -805,6 +807,7 @@ void CAppSettings::ResetSettings()
 	m_DVBChannels.clear();
 
 	bStartMainTitle = false;
+	// MPC-3D: disc menus on, disc controls the subtitles
 	bBDShowMenu = true;
 	bBDPlayerSubtitles = false;
 	bNormalStartDVD = true;
@@ -1416,6 +1419,7 @@ void CAppSettings::LoadSettings(bool bForce/* = false*/)
 
 	profile.ReadInt(IDS_R_SETTINGS, IDS_RS_STEREO3D_MODE, iStereo3DMode, STEREO3D_AUTO, STEREO3D_FRAMEPACKED_CUSTOM);
 	profile.ReadBool(IDS_R_SETTINGS, IDS_RS_STEREO3D_SWAPLEFTRIGHT, bStereo3DSwapLR);
+	// MPC-3D: the hand-picked source / subtitle layout only survives a restart when "keep" is on; otherwise every start is Auto
 	profile.ReadBool(IDS_R_SETTINGS, IDS_RS_STEREO3D_KEEPSOURCE, bStereo3DKeepSource);
 	profile.ReadInt(IDS_R_SETTINGS, IDS_RS_STEREO3D_SOURCE, iStereo3DSource, STEREO3D_SRC_AUTO, STEREO3D_SRC_TB);
 	profile.ReadInt(IDS_R_SETTINGS, IDS_RS_STEREO3D_SUBTITLES, iStereo3DSubtitles, 0, 2);
@@ -1423,6 +1427,8 @@ void CAppSettings::LoadSettings(bool bForce/* = false*/)
 		iStereo3DSource = STEREO3D_SRC_AUTO;
 		iStereo3DSubtitles = 0;
 	}
+	// MPC-3D: renderer and MVC decoder setting from before a 3D output mode forced EVR (CP) + MVC; restored when the mode is left
+	// (CMainFrame::OnViewStereo3DMode)
 	profile.ReadInt(IDS_R_SETTINGS, IDS_RS_FRAMEPACKED_PREV_RENDERER, iFramePackedPrevRenderer);
 	profile.ReadBool(IDS_R_SETTINGS, IDS_RS_FRAMEPACKED_PREV_MVC, bFramePackedPrevMvc);
 
@@ -1590,7 +1596,8 @@ void CAppSettings::LoadSettings(bool bForce/* = false*/)
 		}
 	}
 
-	// Frame packed and side by side 3D work only with the EVR (CP) renderer and the MVC 3D decoder
+	// MPC-3D: frame packed and side by side 3D work only with the EVR (CP) renderer and the MVC 3D decoder, so force them here.
+	// The user's own choice is remembered once (also across a restart, it is saved) so it can be put back later.
 	if (Stereo3DNeedsEvrMvc(iStereo3DMode)) {
 		if (iFramePackedPrevRenderer < 0 && (m_VRSettings.iVideoRenderer != VIDRNDT_EVR_CP || !VideoFilters[VDEC_H264_MVC])) {
 			iFramePackedPrevRenderer = m_VRSettings.iVideoRenderer;
@@ -1809,6 +1816,7 @@ void CAppSettings::SaveSettings()
 	profile.WriteInt(IDS_R_SETTINGS, IDS_RS_STEREO3D_MODE, iStereo3DMode);
 	profile.WriteBool(IDS_R_SETTINGS, IDS_RS_STEREO3D_SWAPLEFTRIGHT, bStereo3DSwapLR);
 	profile.WriteBool(IDS_R_SETTINGS, IDS_RS_STEREO3D_KEEPSOURCE, bStereo3DKeepSource);
+	// MPC-3D: Auto is stored when the hand-picked layout is not to be kept
 	profile.WriteInt(IDS_R_SETTINGS, IDS_RS_STEREO3D_SOURCE, bStereo3DKeepSource ? iStereo3DSource : STEREO3D_SRC_AUTO);
 	profile.WriteInt(IDS_R_SETTINGS, IDS_RS_STEREO3D_SUBTITLES, bStereo3DKeepSource ? iStereo3DSubtitles : 0);
 	profile.WriteInt(IDS_R_SETTINGS, IDS_RS_FRAMEPACKED_PREV_RENDERER, iFramePackedPrevRenderer);
