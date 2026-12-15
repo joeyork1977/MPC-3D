@@ -2180,6 +2180,10 @@ void CEVRAllocatorPresenter::RenderThread()
 						} else if (m_nRenderState == Paused) {
 							if (bForcePaint) {
 								bStepForward = true;
+								// MPC-3D: paint the surface this sample was mixed into, as the playing branch does. Without it the previous
+								// current surface is shown, which after a device reset (surfaces re-created, handed out from the start again)
+								// is an empty one: a black picture with only the subtitles while paused.
+								pMFSample->GetUINT32(GUID_SURFACE_INDEX, &m_iCurSurface);
 								// Ensure that the renderer is properly updated after seeking when paused
 								SubPicSetTime();
 								Paint(false);

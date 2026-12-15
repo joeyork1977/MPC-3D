@@ -59,6 +59,7 @@ What the modes have in common:
 - When you choose a frame-packed or side-by-side mode, the player switches itself to the EVR (custom presenter) renderer and the MVC 3D decoder. It shows the message "3D: switched to the EVR (CP) renderer and the MVC 3D decoder". When you leave those modes, your previous choice is restored.
 - Disc menus, subtitles and on-screen messages are drawn once per eye. Subtitles use the disc's per-frame 3D depth, so they appear in front of the picture. The idle logo is also drawn once per eye, with depth.
 - **Swap Left/Right** swaps the eyes.
+- With more than one display, the frame-packed modes look after your other windows. When the display mode changes for full screen, the desktop of that display shrinks, and Windows moves maximized windows to another display. MPC-3D puts them back afterwards. Windows does not let it move the windows of programs running as administrator, so it tells you about those: when the player starts or moves to another display, when you choose one of these modes, and before full screen (with **Continue anyway** or **Cancel**, asked once per window).
 - The NVIDIA and custom frame-packed modes run the display at 23.976 or 24 Hz, as 3D Blu-ray does. A video file at another frame rate (25, 30, 50, 60 fps) would stutter at that rate, so for such a file these modes step aside: it is shown as it is, at your normal refresh rate, with a short message. Use your TV's own SBS or OU 3D mode for it. 3D Blu-ray discs and 23.976/24 fps files are frame packed as usual.
 
 ### Frame packed (NVIDIA 3D Vision)
@@ -196,6 +197,9 @@ Other changes from MPC-BE:
 - The MPC-BE online update check was removed.
 
 ## Troubleshooting
+
+**After full screen, a window is on my other display.**
+It belongs to a program running as administrator: Windows does not let MPC-3D move it back. Start that program normally, or keep it un-maximized or on another display while playing.
 
 **The TV does not switch to 3D in NVIDIA mode.**
 Finish every page of the 3D Vision setup wizard. Make sure the player is in full screen. If there is an AV receiver in the chain, check that it passes 3D.

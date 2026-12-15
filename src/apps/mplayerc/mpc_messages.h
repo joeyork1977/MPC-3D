@@ -41,6 +41,7 @@ enum : UINT {
 	WM_INFO_NO_FPCUSTOM,    // show the "frame packed (custom resolution) needs a 1920x2205 display mode" dialog
 	WM_RUN_ON_UI,           // runs a callback on the main thread: wParam = void (*)(LPARAM), lParam = its argument (posted by other threads)
 	WM_INFO_WINSTEREO,      // Windows stereo 3D status from the renderer, for the OSD: wParam = kind | rate * 1000 << 8, lParam = MAKELPARAM(width, height)
+	WM_WINSTEREO_FS,        // Windows stereo presenter: wParam 1 = about to change the display mode (fullscreen / 3D display mode on), 0 = left it. Sent on the main thread, else posted
 
 	SETPAGEFOCUS            = WM_APP + 252,
 	EDIT_BUTTON_LEFTCLICKED = WM_APP + 842,

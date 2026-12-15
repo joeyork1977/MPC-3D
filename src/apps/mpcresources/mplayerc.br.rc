@@ -3093,6 +3093,9 @@ BEGIN
     IDS_WINSTEREO_NOT_AVAILABLE "Windows stereo 3D is not available on this display: move the player to a display connected to graphics that offers Windows 3D display modes (AMD, Intel)"
     IDS_WINSTEREO_MODE_FORMAT "Windows stereo 3D: %dx%d @ %s Hz"
     IDS_WINSTEREO_SELECTED "3D: Frame packed (Windows stereo)"
+    IDS_WINSTEREO_ELEVATED  "These programs on this display are maximized and run as administrator: %s\n\nWhen frame-packed 3D switches the display mode, Windows moves their maximized windows to another display, and it does not let MPC-3D put windows of administrator programs back. To avoid this, start them normally (not as administrator), or move them to another display."
+    IDS_WINSTEREO_ELEVATED_CONTINUE "Continue anyway"
+    IDS_WINSTEREO_ELEVATED_CANCEL "Cancel"
 END
 
 STRINGTABLE

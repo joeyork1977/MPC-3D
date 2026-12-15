@@ -215,6 +215,7 @@ BEGIN_MESSAGE_MAP(CMainFrame, CFrameWnd)
 	ON_MESSAGE(WM_INFO_NO_3DVISION, OnInfoNo3DVision)
 	ON_MESSAGE(WM_INFO_NO_FPCUSTOM, OnInfoNoFramePackedCustom)
 	ON_MESSAGE(WM_INFO_WINSTEREO, OnInfoWinStereo)
+	ON_MESSAGE(WM_WINSTEREO_FS, OnWinStereoFS)
 	ON_MESSAGE(WM_RUN_ON_UI, OnRunOnUI)
 
 	ON_MESSAGE_VOID(WM_SAVESETTINGS, SaveAppSettings)
@@ -714,6 +715,12 @@ int CMainFrame::OnCreate(LPCREATESTRUCT lpCreateStruct)
 
 	CAppSettings& s = AfxGetAppSettings();
 
+	// started with frame packed NV / Windows stereo: the timer waits until the window is shown and placed, so the box comes after it
+	if (IsFramePackedDispModeSelected()) {
+		m_bElevatedCheckAlways = true;
+		SetTimer(TIMER_ELEVATED_CHECK, 1500, nullptr);
+	}
+
 	CMenuEx::SetMain(this);
 	CMenuEx::EnableHook(s.bUseDarkTheme && s.bDarkMenu);
 	CMenuEx::ScaleFont();
@@ -1064,6 +1071,9 @@ void CMainFrame::OnClose()
 	CloseMedia();
 	// MPC-3D: give the desktop display mode back (frame packed 3D changed it) before the window is gone
 	RestoreFramePackedDispMode();
+	KillTimer(TIMER_WINPOS_RESTORE);
+	m_bWinPosArmed = false;
+	m_WinPosKeeper.FlushOnExit(); // other applications' windows back to where they were (blocks only if a frame packed mode had moved them)
 
 	ShowWindow(SW_HIDE);
 
@@ -2047,6 +2057,24 @@ void CMainFrame::OnMove(int x, int y)
 
 	FlyBarSetPos();
 	OSDBarSetPos();
+
+	// Windows stereo: on another monitor (perhaps of another graphics adapter) the renderer must look again, also when paused
+	// (the same monitor change also starts the elevated programs check of the frame packed NV / Windows stereo modes)
+	const bool bWinStereoRepaint = IsFramePackedWin() && m_pCAP;
+	if ((bWinStereoRepaint || IsFramePackedDispModeSelected()) && !m_bFullScreen) {
+		const HMONITOR hMon = MonitorFromWindow(m_hWnd, MONITOR_DEFAULTTONEAREST);
+		if (hMon != m_hWinStereoLastMonitor) {
+			m_hWinStereoLastMonitor = hMon;
+			if (bWinStereoRepaint) {
+				SetTimer(TIMER_WINSTEREO_MONITOR, 700, nullptr); // after the 0.5 s between the renderer's checks
+			}
+			if (IsFramePackedDispModeSelected() && !m_bElevatedWarnShown) {
+				// debounced: every WM_MOVE of a drag restarts the timer, so it runs once the window has settled
+				m_nElevatedCheckTries = 0;
+				SetTimer(TIMER_ELEVATED_CHECK, 700, nullptr);
+			}
+		}
+	}
 }
 
 void CMainFrame::OnSizing(UINT nSide, LPRECT pRect)
@@ -2171,6 +2199,12 @@ void CMainFrame::OnSize(UINT nType, int cx, int cy)
 void CMainFrame::OnDisplayChange() // untested, not sure if it's working...
 {
 	DLog(L"CMainFrame::OnDisplayChange() : start");
+	if (m_bWinPosArmed) {
+		// the desktop mode was given back and is still changing: the restore waits for the last change
+		m_nWinPosPass = 0;
+		m_nWinPosWaitTicks = 0;
+		SetTimer(TIMER_WINPOS_RESTORE, 700, nullptr);
+	}
 	if (m_eMediaLoadState == MLS_LOADED && IsFramePackedNV()) {
 		// Frame packed 3D changes the display mode while the renderer re-creates its device on the graph thread.
 		// Waiting for the graph thread here (nested inside OnResetDevice's wait) deadlocked, so only queue a reset.
@@ -3089,6 +3123,46 @@ void CMainFrame::OnTimer(UINT_PTR nIDEvent)
 			OnPlayPlay();
 		}
 		break;
+		case TIMER_WINPOS_RESTORE:
+			OnWindowPositionTimer();
+			break;
+		case TIMER_WINSTEREO_MONITOR:
+			// the renderer checks its graphics adapter only while painting, and a paused video is not repainted when the window moves
+			KillTimer(TIMER_WINSTEREO_MONITOR);
+			RepaintVideo(true);
+			break;
+		case TIMER_ELEVATED_CHECK: {
+			KillTimer(TIMER_ELEVATED_CHECK);
+			if (m_bElevatedBoxOpen) {
+				break;
+			}
+			if ((!IsWindowVisible() || IsIconic() || (GetAsyncKeyState(VK_LBUTTON) & 0x8000)) && ++m_nElevatedCheckTries < 120) {
+				SetTimer(TIMER_ELEVATED_CHECK, 500, nullptr); // not shown yet (or minimized, or the window is still being dragged): the box must not come before the window
+				break;
+			}
+			const bool bAlways = m_bElevatedCheckAlways;
+			m_bElevatedCheckAlways = false;
+			CheckElevatedPrograms(!bAlways);
+		}
+		break;
+		case TIMER_PAUSED_REFRESH:
+			KillTimer(TIMER_PAUSED_REFRESH);
+			RefreshPausedPicture();
+			break;
+		case TIMER_NV3D_PAUSED_PAINT: {
+			// NVIDIA 3D Vision switches the TV to 3D only from a steady stream of presented frames; a video paused before (or while) the
+			// fullscreen starts presents almost none, and the TV shows the side-by-side picture in 2D. Present the paused frame 10 times a second.
+			bool bD3DFS = false;
+			if (m_pD3DFS) {
+				m_pD3DFS->GetD3DFullscreen(&bD3DFS);
+			}
+			if (!bD3DFS || !IsFramePackedNV() || m_eMediaLoadState != MLS_LOADED) {
+				KillTimer(TIMER_NV3D_PAUSED_PAINT);
+			} else if (GetMediaState() == State_Paused) {
+				RepaintVideo(true);
+			}
+			break;
+		}
 		case TIMER_BDNAV_RESUME:
 			KillTimer(TIMER_BDNAV_RESUME);
 			if (m_eMediaLoadState == MLS_LOADED && GetMediaState() != State_Running) {
@@ -3700,6 +3774,9 @@ LRESULT CMainFrame::OnResetDevice(WPARAM wParam, LPARAM lParam)
 
 	if (fs == State_Running) {
 		Run();
+	} else if (fs == State_Paused && GetPlaybackMode() == PM_FILE && !m_bAudioOnly) {
+		// the new device has empty video surfaces and a paused video sends no new picture: show it again once the burst of resets is over
+		SetTimer(TIMER_PAUSED_REFRESH, 600, nullptr);
 	}
 
 	if (m_pBDNav && IsFramePackedNV()) {
@@ -4741,7 +4818,9 @@ void CMainFrame::OnFilePostOpenMedia(std::unique_ptr<OpenMediaData>& pOMD)
 	m_bDelaySetOutputRect = false;
 
 	if (s.fLaunchfullscreen && !s.ExclusiveFSAllowed() && !m_bFullScreen && !m_bAudioOnly) {
+		m_bSkipElevatedFSCheck = true; // launch in fullscreen: the file is still being opened, no box now
 		ToggleFullscreen(true, true);
+		m_bSkipElevatedFSCheck = false;
 	}
 
 	if (m_bAudioOnly) {
@@ -8331,6 +8410,14 @@ void CMainFrame::OnViewStereo3DMode(UINT nID)
 	const int iNewMode = Stereo3DModeFromCommandID(nID);
 	ASSERT(iNewMode >= STEREO3D_AUTO && iNewMode <= STEREO3D_FRAMEPACKED_WIN);
 
+	// from any other mode to frame packed NV / Windows stereo: look for administrator programs (a timer, so it runs after the mode
+	// has been applied on every path below, also the ones that reopen the file)
+	if (!IsFramePackedDispModeSelected() && (iNewMode == STEREO3D_FRAMEPACKED_NV || iNewMode == STEREO3D_FRAMEPACKED_CUSTOM || iNewMode == STEREO3D_FRAMEPACKED_WIN)) {
+		m_bElevatedCheckAlways = true;
+		m_nElevatedCheckTries = 0;
+		SetTimer(TIMER_ELEVATED_CHECK, 700, nullptr);
+	}
+
 	// a plain file that is not 24 fps: the frame packed modes step aside (the mode itself is still changed and checked)
 	double dNewAsideFps = 0.0;
 	const bool bNewAside = m_eMediaLoadState == MLS_LOADED
@@ -11634,6 +11721,14 @@ void CMainFrame::ToggleFullscreen(bool fToNearest, bool fSwitchScreenResWhenHasT
 		return;
 	}
 
+	// frame packed 3D (custom resolution: the display mode is set here; Windows stereo: the renderer sets it once the window is fullscreen):
+	// administrator windows on the monitor would be moved by Windows. Ask first (nothing changed yet).
+	if (!m_bFullScreen && GetPlaybackMode() != PM_NONE && !m_bAudioOnly
+			&& ((IsFramePackedCustom() && fSwitchScreenResWhenHasTo) || IsFramePackedWin())
+			&& !ConfirmElevatedBeforeFullscreen()) {
+		return;
+	}
+
 	m_bFullScreenChangingMode = true;
 
 	CAppSettings& s = AfxGetAppSettings();
@@ -11868,6 +11963,11 @@ void CMainFrame::ToggleD3DFullscreen(bool fSwitchScreenResWhenHasTo)
 		bool bIsFullscreen = false;
 		m_pD3DFS->GetD3DFullscreen(&bIsFullscreen);
 
+		// frame packed 3D changes the display mode: administrator windows on this monitor get moved by Windows. Ask first (nothing changed yet).
+		if (!bIsFullscreen && (IsFramePackedNV() || IsFramePackedCustom()) && !ConfirmElevatedBeforeFullscreen()) {
+			return;
+		}
+
 		m_OSD.Stop();
 
 		if (bIsFullscreen) {
@@ -11953,6 +12053,9 @@ void CMainFrame::ToggleD3DFullscreen(bool fSwitchScreenResWhenHasTo)
 
 			if (bFramePacked && !strFramePackedOSD.IsEmpty()) {
 				m_OSD.DisplayMessage(OSD_TOPLEFT, strFramePackedOSD, 3000);
+			}
+			if (IsFramePackedNV()) {
+				SetTimer(TIMER_NV3D_PAUSED_PAINT, 100, nullptr); // runs for the whole fullscreen, paints only while paused
 			}
 		}
 
@@ -12129,6 +12232,159 @@ bool CMainFrame::IsFramePackedWin() const
 	return s.iStereo3DMode == STEREO3D_FRAMEPACKED_WIN && s.m_VRSettings.iVideoRenderer == VIDRNDT_EVR_CP;
 }
 
+// The selected mode is one of the three frame packed modes (NVIDIA 3D Vision, custom 1920x2205, Windows stereo), the ones that change
+// the display mode of the player's monitor, whatever the renderer or step aside say.
+bool CMainFrame::IsFramePackedDispModeSelected() const
+{
+	const int iMode = AfxGetAppSettings().iStereo3DMode;
+	return iMode == STEREO3D_FRAMEPACKED_NV || iMode == STEREO3D_FRAMEPACKED_CUSTOM || iMode == STEREO3D_FRAMEPACKED_WIN;
+}
+
+// Looks for programs running as administrator that have a window on the player's monitor and tells the user about them. Not in
+// fullscreen (the display mode has changed already, and a box would land on the 3D display), one box at a time.
+void CMainFrame::CheckElevatedPrograms(bool bOnlyIfNotShown)
+{
+	if (!IsFramePackedDispModeSelected() || m_bElevatedBoxOpen || (bOnlyIfNotShown && m_bElevatedWarnShown)) {
+		return;
+	}
+	if (GetSystemMetrics(SM_CMONITORS) < 2) {
+		return; // one display: Windows has nowhere to move the windows to, so there is nothing to warn about
+	}
+	bool bD3DFullscreen = false;
+	if (m_pD3DFS && IsD3DFullScreenMode()) {
+		m_pD3DFS->GetD3DFullscreen(&bD3DFullscreen);
+	}
+	if (m_bFullScreen || bD3DFullscreen || !IsWindowVisible() || IsIconic()) {
+		return;
+	}
+
+	std::vector<std::wstring> exeNames;
+	CWindowPositionKeeper::FindElevatedOnMonitor(MonitorFromWindow(m_hWnd, MONITOR_DEFAULTTONEAREST), exeNames);
+
+	CString strNames;
+	for (const auto& name : exeNames) {
+		if (!strNames.IsEmpty()) {
+			strNames.Append(L", ");
+		}
+		strNames.Append(name.c_str());
+	}
+	DLog(L"CMainFrame::CheckElevatedPrograms() : %u elevated program(s) on this monitor: %s", (UINT)exeNames.size(), strNames.GetString());
+
+	if (exeNames.empty()) {
+		return;
+	}
+
+	CString strMsg;
+	strMsg.Format(ResStr(IDS_WINSTEREO_ELEVATED), strNames.GetString());
+	m_bElevatedWarnShown = true;
+	m_bElevatedBoxOpen = true;
+	AfxMessageBox(strMsg, MB_ICONINFORMATION | MB_OK);
+	m_bElevatedBoxOpen = false;
+}
+
+// A renderer device reset while paused leaves the new video surfaces empty and the mixer with nothing to send (the picture is black,
+// a seek in the paused video does not bring it back). Stop, seek to the same position and pause again prerolls the frame anew.
+void CMainFrame::RefreshPausedPicture()
+{
+	if (!m_pMC || !m_pMS || m_eMediaLoadState != MLS_LOADED || m_bAudioOnly || m_pBDNav || GetPlaybackMode() != PM_FILE) {
+		return;
+	}
+	OAFilterState fs = State_Stopped;
+	REFERENCE_TIME rtPos = 0;
+	if (FAILED(m_pMC->GetState(0, &fs)) || fs != State_Paused || FAILED(m_pMS->GetCurrentPosition(&rtPos))) {
+		return;
+	}
+	DLog(L"CMainFrame::RefreshPausedPicture() : %I64d", rtPos);
+	m_pMC->Stop();
+	m_pMS->SetPositions(&rtPos, AM_SEEKING_AbsolutePositioning, nullptr, AM_SEEKING_NoPositioning);
+	m_pMC->Pause();
+	m_CMediaControls.UpdateButtons();
+}
+
+// Before the player goes fullscreen in one of the frame packed modes (the display mode of the monitor is about to change): maximized windows
+// of programs running as administrator on that monitor would be moved to another display by Windows, and the player cannot put them back.
+// Asks the user once per window; returns false when the user cancels (the caller then does not go fullscreen).
+bool CMainFrame::ConfirmElevatedBeforeFullscreen()
+{
+	if (m_bSkipElevatedFSCheck || m_bElevatedBoxOpen || !IsFramePackedDispModeSelected() || GetSystemMetrics(SM_CMONITORS) < 2) {
+		return true;
+	}
+
+	// the monitor that goes fullscreen: same selection as ApplyFramePackedDispMode() / CreateFullScreenWindow()
+	const CAppSettings& s = AfxGetAppSettings();
+	HMONITOR hm = nullptr;
+	if (s.iMonitor == 0 && !s.strFullScreenMonitor.IsEmpty() && s.strFullScreenMonitor != L"Current") {
+		CMonitors monitors;
+		for (int i = 0; i < monitors.GetCount(); i++) {
+			CMonitor monitor = monitors.GetMonitor(i);
+			if (monitor.IsMonitor()) {
+				CString str;
+				monitor.GetName(str);
+				if (s.strFullScreenMonitor == str) {
+					hm = monitor;
+					break;
+				}
+			}
+		}
+	}
+	if (!hm) {
+		hm = MonitorFromWindow(m_hWnd, MONITOR_DEFAULTTONEAREST);
+	}
+
+	std::vector<std::wstring> exeNames;
+	std::vector<HWND> wnds;
+	CWindowPositionKeeper::FindElevatedOnMonitor(hm, exeNames, &wnds, &m_AcceptedElevatedWnds);
+	if (exeNames.empty() || wnds.empty()) {
+		return true;
+	}
+
+	CString strNames;
+	for (const auto& name : exeNames) {
+		if (!strNames.IsEmpty()) {
+			strNames.Append(L", ");
+		}
+		strNames.Append(name.c_str());
+	}
+	DLog(L"CMainFrame::ConfirmElevatedBeforeFullscreen() : %u elevated window(s) on the fullscreen monitor: %s", (UINT)wnds.size(), strNames.GetString());
+
+	CString strMsg;
+	strMsg.Format(ResStr(IDS_WINSTEREO_ELEVATED), strNames.GetString());
+	const CString strContinue = ResStr(IDS_WINSTEREO_ELEVATED_CONTINUE);
+	const CString strCancel = ResStr(IDS_WINSTEREO_ELEVATED_CANCEL);
+
+	enum { BTN_CONTINUE = 1001, BTN_CANCEL = 1002 };
+	const TASKDIALOG_BUTTON buttons[] = {
+		{ BTN_CONTINUE, strContinue.GetString() },
+		{ BTN_CANCEL, strCancel.GetString() },
+	};
+	TASKDIALOGCONFIG tdc = { sizeof(tdc) };
+	tdc.hwndParent = m_hWnd;
+	tdc.dwFlags = TDF_ALLOW_DIALOG_CANCELLATION | TDF_POSITION_RELATIVE_TO_WINDOW;
+	tdc.pszWindowTitle = L"MPC-3D";
+	tdc.pszMainIcon = TD_WARNING_ICON;
+	tdc.pszContent = strMsg.GetString();
+	tdc.cButtons = (UINT)std::size(buttons);
+	tdc.pButtons = buttons;
+	tdc.nDefaultButton = BTN_CANCEL;
+
+	int nButton = 0;
+	m_bElevatedBoxOpen = true;
+	const HRESULT hr = TaskDialogIndirect(&tdc, &nButton, nullptr, nullptr);
+	if (FAILED(hr)) {
+		// no common controls v6: a plain box, OK = continue
+		nButton = AfxMessageBox(strMsg + L"\n\n" + strContinue + L": OK\n" + strCancel + L": Cancel", MB_ICONWARNING | MB_OKCANCEL | MB_DEFBUTTON2) == IDOK ? BTN_CONTINUE : BTN_CANCEL;
+	}
+	m_bElevatedBoxOpen = false;
+
+	if (nButton != BTN_CONTINUE) {
+		DLog(L"CMainFrame::ConfirmElevatedBeforeFullscreen() : cancelled");
+		return false;
+	}
+
+	m_AcceptedElevatedWnds.insert(m_AcceptedElevatedWnds.end(), wnds.begin(), wnds.end());
+	return true;
+}
+
 // Normal (non exclusive D3D) fullscreen only; ToggleD3DFullscreen does the D3D one. Switches to the 1920x2205 mode when the
 // custom resolution mode is on, gives the desktop mode back when it is not (mode changed away while fullscreen).
 void CMainFrame::UpdateFramePackedCustomDispMode()
@@ -12272,6 +12528,77 @@ LRESULT CMainFrame::OnRunOnUI(WPARAM wParam, LPARAM lParam)
 	return 0;
 }
 
+// Captures the positions of the other applications' windows just before a frame packed display mode change. The first capture of a
+// series is kept until the windows have been put back, so a mode change after a mode change does not record the moved windows.
+void CMainFrame::CaptureWindowPositions()
+{
+	KillTimer(TIMER_WINPOS_RESTORE); // a restore that is still waiting is overtaken by this new change
+	m_bWinPosArmed = false;
+	m_nWinPosPass = 0;
+	m_WinPosKeeper.Capture();
+}
+
+// The desktop mode has been given back (or the attempt failed): start the restore timer chain. Not while a frame packed mode is in force.
+void CMainFrame::ScheduleWindowPositionRestore()
+{
+	if (!m_WinPosKeeper.IsPending() || m_bFPDispModeChanged || m_bWinStereoFS) {
+		return;
+	}
+	m_bWinPosArmed = true;
+	m_nWinPosPass = 0;
+	m_nWinPosWaitTicks = 0;
+	SetTimer(TIMER_WINPOS_RESTORE, 700, nullptr); // from the last WM_DISPLAYCHANGE (OnDisplayChange starts it again)
+}
+
+// 700 ms after the last display change: if every captured monitor has its desktop rect back, put the windows back, and once more
+// 1300 ms later (a window may be moved late, by a slow application or by Windows' own correction). Else look again every 500 ms, for 10 s.
+void CMainFrame::OnWindowPositionTimer()
+{
+	KillTimer(TIMER_WINPOS_RESTORE);
+
+	if (!m_bWinPosArmed || !m_WinPosKeeper.IsPending()) {
+		m_bWinPosArmed = false;
+		return;
+	}
+	if (m_bFPDispModeChanged || m_bWinStereoFS) {
+		m_bWinPosArmed = false; // a frame packed mode is in force again: the windows stay captured until it ends
+		return;
+	}
+
+	if (m_nWinPosPass == 0 && !m_WinPosKeeper.DesktopsBack()) {
+		if (++m_nWinPosWaitTicks > 20) {
+			DLog(L"CMainFrame::OnWindowPositionTimer() : the desktop did not get its old size back, windows are left as they are");
+			m_WinPosKeeper.Clear();
+			m_bWinPosArmed = false;
+		} else {
+			SetTimer(TIMER_WINPOS_RESTORE, 500, nullptr);
+		}
+		return;
+	}
+
+	m_WinPosKeeper.Restore(); // without activating the windows: the player stays in front, and a paused picture is not repainted
+	if (m_nWinPosPass == 0) {
+		m_nWinPosPass = 1;
+		SetTimer(TIMER_WINPOS_RESTORE, 1300, nullptr);
+	} else {
+		m_WinPosKeeper.Clear();
+		m_bWinPosArmed = false;
+	}
+}
+
+// Windows stereo presenter (renderer): wParam 1 = the display mode is about to change, 0 = it is back.
+LRESULT CMainFrame::OnWinStereoFS(WPARAM wParam, LPARAM lParam)
+{
+	if (wParam) {
+		m_bWinStereoFS = true;
+		CaptureWindowPositions();
+	} else {
+		m_bWinStereoFS = false;
+		ScheduleWindowPositionRestore();
+	}
+	return 0;
+}
+
 // Windows stereo 3D status posted by the renderer's DXGI presenter (it cannot reach the OSD itself). kind 0: the display has no
 // Windows stereo modes (the left eye is shown in 2D); kind 1: the display was switched to a stereo mode (rate * 1000 in wParam >> 8,
 // size in lParam).
@@ -12339,6 +12666,9 @@ bool CMainFrame::ApplyFramePackedDispMode(CString& strOSD, bool* pbChanged/* = n
 		CMonitor monitor = CMonitors::GetNearestMonitor(this);
 		monitor.GetName(strMonitor);
 	}
+	// CreateFullScreenWindow() runs after the switch and must use this same monitor: with two displays, Windows may
+	// move the player window onto the other one when this monitor's desktop shrinks, and "nearest" would then be wrong
+	m_strFPFullscreenMonitor = strMonitor;
 
 	double dFPS = m_dMediaInfoFPS;
 	if (bCustom) {
@@ -12421,6 +12751,9 @@ bool CMainFrame::ApplyFramePackedDispMode(CString& strOSD, bool* pbChanged/* = n
 		return true; // already set
 	}
 
+	// the desktop of this monitor is about to shrink: remember where the other applications' windows are (the first capture is kept)
+	CaptureWindowPositions();
+
 	if (!m_bFPDispModeChanged) {
 		// remember the original desktop mode only once, later fps-driven changes keep it
 		m_dmFPPrev = cur;
@@ -12439,12 +12772,14 @@ bool CMainFrame::ApplyFramePackedDispMode(CString& strOSD, bool* pbChanged/* = n
 	}
 
 	strOSD = ResStr(IDS_FRAMEPACKED_DISPLAY_MODE_FAILED);
+	ScheduleWindowPositionRestore(); // the attempt may have moved windows although the mode is not the wanted one
 	return false;
 }
 
 // restores the desktop mode saved by ApplyFramePackedDispMode (only if it changed it)
 void CMainFrame::RestoreFramePackedDispMode()
 {
+	m_strFPFullscreenMonitor.Empty();
 	if (!m_bFPDispModeChanged) {
 		return;
 	}
@@ -12453,6 +12788,8 @@ void CMainFrame::RestoreFramePackedDispMode()
 	if (m_dmFPPrev.bValid) {
 		SetDispMode(m_dmFPPrev, m_strFPMonitor, TRUE, TRUE);
 	}
+
+	ScheduleWindowPositionRestore(); // once the desktop has settled, not now: the display change arrives asynchronously
 }
 
 bool CMainFrame::GetCurDispMode(dispmode& dm, const CString& DisplayName)
@@ -15369,7 +15706,9 @@ void CMainFrame::CheckMediaInfoFps(const OpenFileData* pFileData, const OpenDVDD
 		AutoChangeMonitorMode();
 
 		if (s.fLaunchfullscreen && !IsD3DFullScreenMode() && !m_bFullScreen && !m_bAudioOnly) {
+			m_bSkipElevatedFSCheck = true; // launch in fullscreen: the file is still being opened, no box now
 			ToggleFullscreen(true, true);
+			m_bSkipElevatedFSCheck = false;
 		}
 	} else {
 		m_bNeedAutoChangeMonitorMode = true;
@@ -19268,6 +19607,22 @@ BOOL CMainFrame::CreateFullScreenWindow()
 				CString str;
 				monitor.GetName(str);
 				if (s.strFullScreenMonitor == str) {
+					break;
+				}
+				monitor.Detach();
+			}
+		}
+	}
+
+	if (!monitor.IsMonitor() && (IsFramePackedNV() || IsFramePackedCustom()) && !m_strFPFullscreenMonitor.IsEmpty()) {
+		// the monitor whose display mode ApplyFramePackedDispMode() switched (the player window may have been pushed off it)
+		CMonitors monitors;
+		for (int i = 0; i < monitors.GetCount(); i++) {
+			monitor = monitors.GetMonitor(i);
+			if (monitor.IsMonitor()) {
+				CString str;
+				monitor.GetName(str);
+				if (m_strFPFullscreenMonitor == str) {
 					break;
 				}
 				monitor.Detach();

@@ -420,6 +420,9 @@
     <ClCompile Include="MediaControls.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="WindowPositionKeeper.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
     <ClCompile Include="WindowsUserChoice.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
@@ -834,6 +837,9 @@
       <Filter>Dialogs</Filter>
     </ClInclude>
     <ClInclude Include="MediaControls.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="WindowPositionKeeper.h">
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="WindowsUserChoice.h">

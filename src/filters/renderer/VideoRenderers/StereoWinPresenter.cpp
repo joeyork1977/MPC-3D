@@ -67,6 +67,7 @@ struct CWinStereoPresenter::Impl
 	// ---- state owned by the UI thread, guarded by m_lock (Present() only try-locks it)
 	std::mutex          m_lock;
 	DWORD               m_dwUIThread = 0;
+	bool                m_bKeepNotified = false;   // the main window was told about the display mode change (see KeepWindows)
 	HWND                m_hWndVideo  = nullptr;
 	HWND                m_hWndChild  = nullptr; // windowed swap chain window (child of the renderer window)
 	HWND                m_hWndPopup  = nullptr; // fullscreen swap chain window (popup over the monitor)
@@ -158,6 +159,7 @@ struct CWinStereoPresenter::Impl
 			DLog(L"CWinStereoPresenter: Windows' 3D display mode switched OFF (%s), now IsStereoEnabled=%d", why, m_pDispCtl->IsStereoEnabled());
 		}
 		StoreOwnerFlag(false);
+		KeepWindows(false); // Windows' 3D display mode is off again
 	}
 
 	// UI thread: Present() holds m_lock while it is inside DXGI, and DXGI (fullscreen) sends messages to the window's thread from there. Waiting
@@ -352,6 +354,7 @@ struct CWinStereoPresenter::Impl
 		m_bufW = 0;
 		m_bufH = 0;
 		m_bInFullscreen = false;
+		KeepWindows(false); // the desktop mode is back (DisableStereo may change it once more: the main window waits for the last change)
 	}
 
 	void ReleaseDevice()
@@ -581,6 +584,8 @@ struct CWinStereoPresenter::Impl
 		}
 		m_bPopupUsed = true;
 
+		KeepWindows(true); // the display mode changes below
+
 		// the popup covers the monitor and takes the focus: exclusive fullscreen ends when its window is deactivated
 		ShowWindow(m_hWndChild, SW_HIDE);
 		SetWindowPos(m_hWndPopup, HWND_TOPMOST, rc.left, rc.top, rc.right - rc.left, rc.bottom - rc.top, SWP_SHOWWINDOW);
@@ -655,6 +660,25 @@ struct CWinStereoPresenter::Impl
 		}
 	}
 
+	// Tells the main window that the display mode is about to change (bEnter) or is back, so it can note where the other applications'
+	// windows are and put them back (Windows moves them off the shrunk desktop and does not move them back). Same thread: a direct
+	// call, so a leave and a following enter stay in order; another thread posts.
+	void KeepWindows(bool bEnter)
+	{
+		if (bEnter == m_bKeepNotified) {
+			return;
+		}
+		m_bKeepNotified = bEnter;
+		CWnd* pMain = AfxGetApp() ? AfxGetApp()->m_pMainWnd : nullptr;
+		if (pMain && pMain->GetSafeHwnd() && IsWindow(pMain->m_hWnd)) {
+			if (GetCurrentThreadId() == m_dwUIThread) {
+				pMain->SendMessage(WM_WINSTEREO_FS, bEnter ? 1 : 0, 0);
+			} else {
+				pMain->PostMessage(WM_WINSTEREO_FS, bEnter ? 1 : 0, 0);
+			}
+		}
+	}
+
 	void Notify(UINT kind, double rate = 0.0, UINT w = 0, UINT h = 0)
 	{
 		CWnd* pMain = AfxGetApp() ? AfxGetApp()->m_pMainWnd : nullptr;
@@ -695,6 +719,7 @@ struct CWinStereoPresenter::Impl
 			// entering fullscreen: list the stereo modes again. They exist only while Windows' "3D display mode" is on,
 			// which the user may have switched on (or off) after the player started.
 			ReleaseSwapChain();
+			KeepWindows(true); // before Windows' 3D display mode is switched on and the display mode changes
 			EnableStereo(); // on only while this player is in stereo fullscreen
 			FindOutput(strDevice);
 			m_bPrevFullscreen = true;

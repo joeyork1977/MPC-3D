@@ -80,6 +80,7 @@
 #include "BDNavigator.h"
 #include <filters/renderer/VideoRenderers/AllocatorCommon.h>
 #include "MediaControls.h"
+#include "WindowPositionKeeper.h"
 #include <limits>
 #include <atomic>
 
@@ -397,7 +398,12 @@ public:
 		TIMER_DM_AUTOCHANGING,
 		TIMER_PAUSE,
 		TIMER_MOUSE_LEFT_LONGPRESS_SPEED,
-		TIMER_BDNAV_RESUME           // disc menus in frame packed 3D: start playing once the TV has locked on to 3D
+		TIMER_BDNAV_RESUME,          // disc menus in frame packed 3D: start playing once the TV has locked on to 3D
+		TIMER_WINPOS_RESTORE,        // frame packed 3D: put the other applications' windows back once the desktop mode has settled
+		TIMER_WINSTEREO_MONITOR,     // Windows stereo: the window moved to another monitor, repaint so the renderer checks its adapter
+		TIMER_ELEVATED_CHECK,        // frame packed NV / Windows stereo: look for administrator programs on the player's monitor (startup, mode switch, monitor change)
+		TIMER_PAUSED_REFRESH,        // a paused video lost its picture to a renderer device reset: show it again once the resets have stopped
+		TIMER_NV3D_PAUSED_PAINT      // NVIDIA frame packed fullscreen: keep presenting a paused frame so 3D Vision switches the TV to 3D
 	};
 
 	void SetColorMenu();
@@ -527,11 +533,41 @@ private:
 	// Forces the display mode of the frame packed outputs (1920x1080 or 1920x2205 at 23.976 / 24 Hz) and reports it in strOSD.
 	bool ApplyFramePackedDispMode(CString& strOSD, bool* pbChanged = nullptr);
 	void RestoreFramePackedDispMode();
+	// Frame packed modes shrink the desktop of their monitor and Windows moves other applications' windows away and never back.
+	// CaptureWindowPositions() runs just before such a display mode change (NV / custom: ApplyFramePackedDispMode, Windows stereo: the
+	// renderer's WM_WINSTEREO_FS), ScheduleWindowPositionRestore() when the desktop mode is given back. The restore runs from a timer
+	// chain that starts again with every WM_DISPLAYCHANGE and only acts when every captured monitor has its old desktop rect again.
+	CWindowPositionKeeper m_WinPosKeeper;
+	bool  m_bWinStereoFS = false;      // the Windows stereo presenter has (or is about to have) changed the display mode
+	bool  m_bWinPosArmed = false;      // the restore timer chain is running
+	int   m_nWinPosPass = 0;           // 0: waiting for the desktop, 1: first restore done, second one follows
+	int   m_nWinPosWaitTicks = 0;
+	void  CaptureWindowPositions();
+	void  ScheduleWindowPositionRestore();
+	void  OnWindowPositionTimer();
 	void ShowFramePackedRendererWarning();
 	void LeaveD3DFullscreenForDialog();
 	// Display mode replaced by ApplyFramePackedDispMode: the desktop mode to give back (m_dmFPPrev on m_strFPMonitor).
 	// m_bFPDispModeChanged is true only while that replacement is in force.
 	bool		m_bFPDispModeChanged = false;
+	// the monitor ApplyFramePackedDispMode() chose, used by CreateFullScreenWindow() (cleared when the mode is given back)
+	CString		m_strFPFullscreenMonitor;
+	// Windows stereo: the monitor the player window was last on (OnMove)
+	HMONITOR	m_hWinStereoLastMonitor = nullptr;
+	// Frame packed NV / Windows stereo: Windows moves the windows of other applications when the display mode changes and does not let this
+	// (normal) process put the windows of administrator programs back, so those are looked for and reported in a message box.
+	// CheckElevatedPrograms() is started by TIMER_ELEVATED_CHECK: at startup and on a switch to one of the modes (always), and 0.7 s after
+	// the window moved to another monitor (only while no box has been shown in this session).
+	bool		IsFramePackedDispModeSelected() const;
+	void		CheckElevatedPrograms(bool bOnlyIfNotShown);
+	void		RefreshPausedPicture();
+	bool		m_bElevatedWarnShown = false;   // the box was shown in this session
+	bool		m_bElevatedBoxOpen = false;     // the box is open now (no second one)
+	bool		m_bElevatedCheckAlways = false; // the pending timer is for a startup / mode switch check: runs even after the box was shown
+	std::vector<HWND> m_AcceptedElevatedWnds;   // maximized administrator windows the user accepted ("Continue anyway") before going fullscreen
+	bool		m_bSkipElevatedFSCheck = false; // fullscreen entry while a file is being opened (launch in fullscreen): no box then
+	bool		ConfirmElevatedBeforeFullscreen();
+	int			m_nElevatedCheckTries = 0;      // timer ticks spent waiting for the window to be shown
 	dispmode	m_dmFPPrev;
 	CString		m_strFPMonitor;
 
@@ -1418,6 +1454,7 @@ public:
 	afx_msg LRESULT OnInfoNo3DVision(WPARAM wParam, LPARAM lParam);
 	afx_msg LRESULT OnInfoNoFramePackedCustom(WPARAM wParam, LPARAM lParam);
 	afx_msg LRESULT OnInfoWinStereo(WPARAM wParam, LPARAM lParam);
+	afx_msg LRESULT OnWinStereoFS(WPARAM wParam, LPARAM lParam);
 	afx_msg LRESULT OnRunOnUI(WPARAM wParam, LPARAM lParam);
 	BOOL OpenBD(const CString& path, REFERENCE_TIME rtStart, BOOL bAddRecent);
 
