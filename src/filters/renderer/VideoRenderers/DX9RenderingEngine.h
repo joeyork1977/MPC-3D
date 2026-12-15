@@ -148,8 +148,11 @@ namespace DSObjects
 		// STEREO3D_TopBottom_to_FramePacked: HDMI frame packing layout, left eye on top, 45/1080 gap, right eye below.
 		// The gap is always round(H * 45 / 1080).
 		bool IsFramePackedCustom() const { return m_Stereo3DSets.iTransform == STEREO3D_TopBottom_to_FramePacked; }
-		// the four MPC-3D output transforms: they draw one picture per eye from the source layout below
-		bool IsMPC3DTransform() const { return IsNV3DMode() || IsSBSMode() || IsFramePackedCustom(); }
+		// STEREO3D_TopBottom_to_WinStereo: each eye is drawn at full window size into its own shared texture and the two are shown
+		// through a DXGI stereo swap chain (see CWinStereoPresenter). One eye is reported as the picture size.
+		bool IsWinStereo() const { return m_Stereo3DSets.iTransform == STEREO3D_TopBottom_to_WinStereo; }
+		// the five MPC-3D output transforms: they draw one picture per eye from the source layout below
+		bool IsMPC3DTransform() const { return IsNV3DMode() || IsSBSMode() || IsFramePackedCustom() || IsWinStereo(); }
 		// the single place that decides the source layout of the four transforms: STEREO3D_SRC_2D / _SBS / _TB.
 		// Auto: a stacked frame is top-bottom (left eye on top, the MVC decoder does the eye swap), otherwise 2D.
 		int EffectiveSourceLayout() const;

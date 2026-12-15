@@ -33,6 +33,7 @@
 #include <IMPC3DOverlay.h>
 #include <MediaOffset3D.h>
 #include "D3DUtil/D3D9Font.h"
+#include "StereoWinPresenter.h"
 
 #define NB_JITTER        126
 
@@ -93,6 +94,20 @@ namespace DSObjects
 		// NV3D mode shows the left eye in 2D on the normal 9Ex device (plain windowed devices deadlocked on re-creation).
 		bool IsPlainD3D9Mode() const { return m_Stereo3DSets.iTransform == STEREO3D_TopBottom_to_NV3D && m_bIsFullscreen; }
 		HRESULT CreateD3D9Interfaces(bool bPlain, CComPtr<IDirect3D9>& pD3D, CComPtr<IDirect3D9Ex>& pD3DEx);
+
+		// STEREO3D_TopBottom_to_WinStereo: the D3D11 / DXGI stereo presenter and the two shared eye textures (D3DFMT_A8R8G8B8, same
+		// adapter) it reads. The windows and the swap chain live on the UI thread, see StereoWinPresenter.h.
+		CWinStereoPresenter        m_WinStereo;
+		CComPtr<IDirect3DTexture9> m_pWSTex[2];
+		CComPtr<IDirect3DSurface9> m_pWSSurf[2];
+		HANDLE                     m_hWSShared[2] = {};
+		CSize                      m_WSSize;
+		CRect                      m_rcWSFullscreenRoot; // the player's window rect when it went fullscreen (the display mode change moves the monitor rect)
+		HRESULT WinStereoEnsureSurfaces(const CSize& size);
+		void WinStereoReleaseSurfaces();
+		// the player's frame window covers the monitor without a caption: its fullscreen (not D3D exclusive)
+		bool WinStereoWantsFullscreen();
+		HRESULT WinStereoPresent(bool bVSync);
 
 		HRESULT CreateDevice(CString &_Error);
 		HRESULT AllocSurfaces();

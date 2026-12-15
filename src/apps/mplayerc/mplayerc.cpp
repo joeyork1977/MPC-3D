@@ -37,6 +37,7 @@
 #include <ExtLib/Detours/src/detours.h>
 #include <afxsock.h>
 #include "UpdateChecker.h"
+#include <filters/renderer/VideoRenderers/StereoWinPresenter.h>
 
 #include "Version.h"
 
@@ -993,6 +994,9 @@ BOOL CMPlayerCApp::InitInstance()
 		AfxMessageBox(L"InitInstance failed!");
 		return FALSE;
 	}
+
+	// MPC-3D: a player that died while it had Windows' 3D display mode on leaves it on
+	CWinStereoPresenter::RecoverStereoSetting();
 
 	CString appSavePath;
 	GetAppSavePath(appSavePath);

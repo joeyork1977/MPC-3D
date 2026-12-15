@@ -127,6 +127,7 @@ public:
 				case STEREO3D_SBS_FULL:          iMvcOutputMode = MVC_OUTPUT_TopBottom;     break;
 				case STEREO3D_SBS_HALF:          iMvcOutputMode = MVC_OUTPUT_TopBottom;     break;
 				case STEREO3D_FRAMEPACKED_CUSTOM: iMvcOutputMode = MVC_OUTPUT_TopBottom;    break;
+				case STEREO3D_FRAMEPACKED_WIN:   iMvcOutputMode = MVC_OUTPUT_TopBottom;     break;
 			}
 			const int mvc_mode_value = (iMvcOutputMode << 16) | (s.bStereo3DSwapLR ? 1 : 0);
 

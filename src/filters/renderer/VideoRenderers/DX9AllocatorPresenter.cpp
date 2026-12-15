@@ -183,6 +183,8 @@ CDX9AllocatorPresenter::~CDX9AllocatorPresenter()
 	m_pLine.Release();
 	m_pAlphaBitmapTexture.Release();
 	m_pOverlayTexture.Release();
+	WinStereoReleaseSurfaces();
+	m_WinStereo.Destroy(); // leaves the stereo display mode
 	CleanupRenderingEngine();
 
 	{
@@ -643,6 +645,7 @@ HRESULT CDX9AllocatorPresenter::CreateDevice(CString &_Error)
 
 	m_bAlphaBitmapEnable = false;
 	m_pAlphaBitmapTexture.Release();
+	WinStereoReleaseSurfaces(); // D3DPOOL_DEFAULT too: made again by Paint()
 	{
 		// The overlay texture is a D3DPOOL_DEFAULT resource and dies with the device; DrawMenuOverlay rebuilds it from m_OverlayData.
 		CAutoLock lock(&m_OverlayLock);
@@ -740,6 +743,13 @@ HRESULT CDX9AllocatorPresenter::CreateDevice(CString &_Error)
 				SetWindowPos(m_hWndVR, nullptr, m_windowRect.left, m_windowRect.top, m_windowRect.Width(), m_windowRect.Height(), SWP_NOZORDER | SWP_NOACTIVATE);
 			}
 		}
+	}
+
+	// Windows stereo needs its (hidden) windows made on this thread, the UI thread; after the renderer's own window above, so they lie over it
+	if (IsWinStereo() && !m_bPreviewMode && !bPlainD3D9) {
+		m_WinStereo.Create(m_hWnd);
+	} else {
+		m_WinStereo.Destroy();
 	}
 
 	if (!bTryToReset) {
@@ -1092,6 +1102,9 @@ HRESULT CDX9AllocatorPresenter::ResetD3D9Device()
 		m_ScreenSize.SetSize(d3ddmEx.Width, d3ddmEx.Height);
 		FreeScreenTextures();
 	}
+
+	// Windows stereo: the shared eye textures are made again by Paint() (and the presenter reopens them) after every reset
+	WinStereoReleaseSurfaces();
 
 	HRESULT hr = E_FAIL;
 
@@ -1615,7 +1628,11 @@ STDMETHODIMP_(bool) CDX9AllocatorPresenter::Paint(bool fAll)
 	const bool bSBS = (IsSBSMode() && !m_bPreviewMode);
 	// STEREO3D_TopBottom_to_FramePacked: both eyes are rendered into the top / bottom part of the video rect, a black gap between them
 	const bool bFP = (IsFramePackedCustom() && !m_bPreviewMode);
-	const bool bStereo3DTransform = (m_Stereo3DSets.iTransform != STEREO3D_AsIs && !m_bPreviewMode && !bNV3D && !bSBS && !bFP);
+	// STEREO3D_TopBottom_to_WinStereo: both eyes at full size into the shared textures, shown by the DXGI stereo presenter. Without a
+	// usable presenter (no D3D11, no 9Ex device) the left eye is shown as normal 2D.
+	const bool bWinStereoMode = (IsWinStereo() && !m_bPreviewMode);
+	const bool bWS = (bWinStereoMode && m_pDevice9Ex && m_WinStereo.IsUsable());
+	const bool bStereo3DTransform = (m_Stereo3DSets.iTransform != STEREO3D_AsIs && !m_bPreviewMode && !bNV3D && !bSBS && !bFP && !IsWinStereo());
 
 	m_pDevice9->BeginScene();
 
@@ -1636,8 +1653,8 @@ STDMETHODIMP_(bool) CDX9AllocatorPresenter::Paint(bool fAll)
 	// m_videoRect/m_windowRect are per eye (the player uses GetVideoSize/GetVideoSizeAR, which report one eye).
 	CRect rSrcEye[2];
 	GetEyeSrcRects(rSrcEye);
-	if (bNV3D) {
-		rSrcVid = rSrcEye[0]; // NV3D windowed: only the left eye is shown as normal 2D
+	if (bNV3D || (bWinStereoMode && !bWS)) {
+		rSrcVid = rSrcEye[0]; // NV3D windowed / no Windows stereo: only the left eye is shown as normal 2D
 	}
 
 	// subtitles, OSD bitmap and statistics. The render target must be set (the back buffer) and the rects are in its pixels.
@@ -1751,14 +1768,14 @@ STDMETHODIMP_(bool) CDX9AllocatorPresenter::Paint(bool fAll)
 		// diagnostics: one line whenever the NV3D state of the presenters changes
 		static int s_lastNV3DState = -1;
 		static const void* s_lastPresenter = nullptr; // also log the first frame of every renderer
-		const int state = (bNV3D ? 1 : 0) | (bNV3DStereo ? 2 : 0) | (m_pD3D9Ex ? 4 : 0) | (IsStereoSource() ? 8 : 0) | (bSBS ? 16 : 0) | (bFP ? 64 : 0) | (EffectiveSourceLayout() << 8) | (m_Stereo3DSets.bSourceSwap ? 1024 : 0);
+		const int state = (bNV3D ? 1 : 0) | (bNV3DStereo ? 2 : 0) | (m_pD3D9Ex ? 4 : 0) | (IsStereoSource() ? 8 : 0) | (bSBS ? 16 : 0) | (bFP ? 64 : 0) | (bWS ? 2048 : 0) | (EffectiveSourceLayout() << 8) | (m_Stereo3DSets.bSourceSwap ? 1024 : 0);
 		if (state != s_lastNV3DState || s_lastPresenter != this) {
 			s_lastNV3DState = state;
 			s_lastPresenter = this;
 			D3DSURFACE_DESC bbd = {};
 			pBackBuffer->GetDesc(&bbd);
-			DLog(L"CDX9AllocatorPresenter::Paint() NV3D=%d stereo=%d SBS=%d FP=%d 9Ex=%d stereoSource=%d layout=%d (setting %d) swap=%d transform=%d fullscreen=%d video %dx%d backbuffer %ux%u",
-				 bNV3D, bNV3DStereo, bSBS, bFP, !!m_pD3D9Ex, IsStereoSource(), EffectiveSourceLayout(), m_Stereo3DSets.iSourceLayout, m_Stereo3DSets.bSourceSwap, m_Stereo3DSets.iTransform, m_bIsFullscreen,
+			DLog(L"CDX9AllocatorPresenter::Paint() NV3D=%d stereo=%d SBS=%d FP=%d WS=%d 9Ex=%d stereoSource=%d layout=%d (setting %d) swap=%d transform=%d fullscreen=%d video %dx%d backbuffer %ux%u",
+				 bNV3D, bNV3DStereo, bSBS, bFP, bWS, !!m_pD3D9Ex, IsStereoSource(), EffectiveSourceLayout(), m_Stereo3DSets.iSourceLayout, m_Stereo3DSets.bSourceSwap, m_Stereo3DSets.iTransform, m_bIsFullscreen,
 				 m_nativeVideoSize.cx, m_nativeVideoSize.cy, bbd.Width, bbd.Height);
 		}
 	}
@@ -1844,6 +1861,57 @@ STDMETHODIMP_(bool) CDX9AllocatorPresenter::Paint(bool fAll)
 		if (m_ExtraSets.iDisplayStats) {
 			DrawStats();
 		}
+	} else if (bWS) {
+		const int xSubOffset = GetStereoSubtitlesOffset(m_rtNow);
+
+		// what the presenter should show now: fullscreen (a stereo display mode) or in the window
+		CWinStereoPresenter::Params wsp;
+		wsp.hWndVideo = m_hWnd;
+		wsp.rcWindow = m_windowRect;
+		wsp.bFullscreen = WinStereoWantsFullscreen();
+		wsp.fps = m_rtTimePerFrame > 0 ? 10000000.0 / (double)m_rtTimePerFrame : 0.0;
+		if (m_pD3D9Ex) {
+			m_pD3D9Ex->GetAdapterLUID(m_CurrentAdapter, &wsp.luid);
+		}
+		m_WinStereo.SetTarget(wsp);
+
+		// The eye images have the size of the swap chain: the stereo display mode (1920x1080, 1280x720) in fullscreen, else the window.
+		// The player's rects are for the window, so the video rect is scaled; each eye is then drawn with the same shaders, scaling and
+		// overlays as a 2D frame gets, over the whole eye image (no scissor, no gap).
+		CSize szEye(m_windowRect.Size());
+		const SIZE szTarget = m_WinStereo.GetTargetSize();
+		if (szTarget.cx > 0 && szTarget.cy > 0) {
+			szEye = szTarget;
+		}
+		hr = WinStereoEnsureSurfaces(szEye);
+		if (SUCCEEDED(hr)) {
+			const CSize szWnd(m_windowRect.Size());
+			const CRect rEyeWnd(0, 0, szEye.cx, szEye.cy);
+			const CRect rEyeVid(MulDiv(rDstVid.left, szEye.cx, szWnd.cx), MulDiv(rDstVid.top, szEye.cy, szWnd.cy),
+								MulDiv(rDstVid.right, szEye.cx, szWnd.cx), MulDiv(rDstVid.bottom, szEye.cy, szWnd.cy));
+			rSrcPri = rEyeWnd; // the overlays are laid out inside the eye image
+			for (int eye = 0; eye < 2; eye++) {
+				m_pDevice9->SetRenderTarget(0, m_pWSSurf[eye]);
+				m_pDevice9->Clear(0, nullptr, D3DCLEAR_TARGET, 0, 1.0f, 0);
+
+				hr = RenderVideo(m_pWSSurf[eye], rSrcEye[eye], rEyeVid);
+
+				m_pDevice9->SetRenderTarget(0, m_pWSSurf[eye]);
+				// left eye shifted right, right eye shifted left for a positive offset: the subtitle is in front of the screen
+				DrawOverlays(eye ? -xSubOffset : xSubOffset, rEyeWnd, rEyeVid, eye, nullptr, true);
+				if (!eye && m_ExtraSets.iDisplayStats) {
+					DrawStats(); // statistics once, on the left eye
+				}
+			}
+
+			// the D3D9 back buffer is not shown in this mode, but screenshots read it: it gets the left eye
+			m_pDevice9->SetRenderTarget(0, pBackBuffer);
+			D3DSURFACE_DESC bbd = {};
+			if (SUCCEEDED(pBackBuffer->GetDesc(&bbd))) {
+				const RECT rcShot = { 0, 0, (LONG)std::min<UINT>(szWnd.cx, bbd.Width), (LONG)std::min<UINT>(szWnd.cy, bbd.Height) };
+				m_pDevice9->StretchRect(m_pWSSurf[0], nullptr, pBackBuffer, &rcShot, D3DTEXF_LINEAR);
+			}
+		}
 	} else {
 		// Render the current video frame
 		if (bStereo3DTransform) {
@@ -1854,7 +1922,7 @@ STDMETHODIMP_(bool) CDX9AllocatorPresenter::Paint(bool fAll)
 
 		// windowed NV3D shows one eye in 2D: the offsets are consumed but not applied
 		const int xSubOffset = GetStereoSubtitlesOffset(m_rtNow);
-		DrawOverlays(bNV3D ? 0 : xSubOffset, rSrcPri, rDstVid, 0, nullptr, false); // windowed NV3D: the left eye, no depth
+		DrawOverlays((bNV3D || bWinStereoMode) ? 0 : xSubOffset, rSrcPri, rDstVid, 0, nullptr, false); // windowed NV3D / no Windows stereo: the left eye, no depth
 
 		if (bStereo3DTransform) {
 			Stereo3DTransform(pBackBuffer, rDstVid);
@@ -1929,7 +1997,11 @@ STDMETHODIMP_(bool) CDX9AllocatorPresenter::Paint(bool fAll)
 		m_pDevice9->CreateQuery(D3DQUERYTYPE_EVENT, &pEventQuery);
 
 		LONGLONG llPerf = GetPerfCounter();
-		if (m_d3dpp.SwapEffect == D3DSWAPEFFECT_COPY) {
+		if (bWS) {
+			// the D3D9 swap chain is not presented in this mode: the D3D9Ex device only draws the two eye textures
+			WinStereoPresent(m_ExtraSets.bVSync);
+			hr = S_OK;
+		} else if (m_d3dpp.SwapEffect == D3DSWAPEFFECT_COPY) {
 			hr = m_pDevice9Ex ? m_pDevice9Ex->PresentEx(rSrcPri, rDstPri, nullptr, nullptr, 0)
 				: m_pDevice9->Present(rSrcPri, rDstPri, nullptr, nullptr);
 		} else {
@@ -2046,9 +2118,12 @@ STDMETHODIMP_(bool) CDX9AllocatorPresenter::Paint(bool fAll)
 			}
 		}
 
-		if (m_ExtraSets.bResetDevice) {
+		// Windows stereo needs the D3D9Ex device on the graphics adapter that drives the monitor the player is on (the stereo swap chain is
+		// made on that adapter), whatever the user setting: check twice a second
+		const bool bWSAdapter = IsWinStereo() && !m_bPreviewMode;
+		if (m_ExtraSets.bResetDevice || bWSAdapter) {
 			LONGLONG time = GetPerfCounter();
-			if (time > m_LastAdapterCheck + 20000000) { // check every 2 sec.
+			if (time > m_LastAdapterCheck + (bWSAdapter ? 5000000 : 20000000)) { // check every 2 sec.
 				m_LastAdapterCheck = time;
 #ifdef _DEBUG
 				D3DDEVICE_CREATION_PARAMETERS Parameters;
@@ -2080,6 +2155,101 @@ STDMETHODIMP_(bool) CDX9AllocatorPresenter::Paint(bool fAll)
 		//TRACE("UNORDERED PAINT!!!!!!\n");
 	}
 	return true;
+}
+
+// Windows stereo: the two shared eye textures (A8R8G8B8, D3DPOOL_DEFAULT, shared handle) that the D3D11 presenter opens. Made at the size
+// of the swap chain; a change of size, a device reset or leaving the mode frees them.
+HRESULT CDX9AllocatorPresenter::WinStereoEnsureSurfaces(const CSize& size)
+{
+	if (!m_pDevice9Ex || size.cx <= 0 || size.cy <= 0) {
+		return E_UNEXPECTED;
+	}
+	if (m_pWSSurf[0] && m_pWSSurf[1] && m_WSSize == size) {
+		return S_OK;
+	}
+
+	WinStereoReleaseSurfaces();
+	HRESULT hr = S_OK;
+	for (int eye = 0; eye < 2 && SUCCEEDED(hr); eye++) {
+		m_hWSShared[eye] = nullptr; // asks for a shared resource
+		hr = m_pDevice9Ex->CreateTexture(size.cx, size.cy, 1, D3DUSAGE_RENDERTARGET, D3DFMT_A8R8G8B8, D3DPOOL_DEFAULT, &m_pWSTex[eye], &m_hWSShared[eye]);
+		if (SUCCEEDED(hr)) {
+			hr = m_pWSTex[eye]->GetSurfaceLevel(0, &m_pWSSurf[eye]);
+		}
+	}
+	DLog(L"CDX9AllocatorPresenter::WinStereoEnsureSurfaces() : shared eye textures %dx%d : %s (handles %p %p)", size.cx, size.cy, HR2Str(hr), m_hWSShared[0], m_hWSShared[1]);
+	if (FAILED(hr)) {
+		WinStereoReleaseSurfaces();
+		return hr;
+	}
+	m_WSSize = size;
+	return S_OK;
+}
+
+void CDX9AllocatorPresenter::WinStereoReleaseSurfaces()
+{
+	m_WinStereo.InvalidateTextures();
+	for (int eye = 0; eye < 2; eye++) {
+		m_pWSSurf[eye].Release();
+		m_pWSTex[eye].Release();
+		m_hWSShared[eye] = nullptr;
+	}
+	m_WSSize = CSize(0, 0);
+}
+
+// The player's fullscreen is its frame window without a caption that covers the monitor. (D3D exclusive fullscreen is not allowed with
+// this mode.) Once the stereo display mode is on, the monitor rect changes under the frame window, so the rect it had when it went
+// fullscreen counts as well.
+bool CDX9AllocatorPresenter::WinStereoWantsFullscreen()
+{
+	HWND hRoot = GetAncestor(m_hWnd, GA_ROOT);
+	if (!hRoot || m_bIsFullscreen || !IsWindowVisible(hRoot) || IsIconic(hRoot)) {
+		return false;
+	}
+	if ((GetWindowLongPtrW(hRoot, GWL_STYLE) & WS_CAPTION) == WS_CAPTION) {
+		return false;
+	}
+
+	CRect rw;
+	GetWindowRect(hRoot, &rw);
+	MONITORINFO mi = { sizeof(mi) };
+	if (GetMonitorInfoW(MonitorFromWindow(hRoot, MONITOR_DEFAULTTONEAREST), &mi)
+			&& rw.left <= mi.rcMonitor.left && rw.top <= mi.rcMonitor.top && rw.right >= mi.rcMonitor.right && rw.bottom >= mi.rcMonitor.bottom) {
+		if (!m_WinStereo.IsFullscreen()) {
+			m_rcWSFullscreenRoot = rw;
+		}
+		return true;
+	}
+	return m_WinStereo.IsFullscreen() && rw == m_rcWSFullscreenRoot;
+}
+
+// Waits until the D3D9 GPU work on the eye textures is done (D3D11 reads them through the shared handles without any other sync),
+// then lets the presenter copy and show them.
+HRESULT CDX9AllocatorPresenter::WinStereoPresent(bool bVSync)
+{
+	// once a second: frames drawn into the eye textures and the handles they have
+	static ULONGLONG s_last = 0;
+	static UINT s_frames = 0;
+	s_frames++;
+	if (GetTickCount64() - s_last >= 1000) {
+		s_last = GetTickCount64();
+		DLog(L"CDX9AllocatorPresenter diag: WinStereo frames drawn %u, eye textures %dx%d handles %p %p, swap chain target %ldx%ld", s_frames, m_WSSize.cx, m_WSSize.cy, m_hWSShared[0], m_hWSShared[1],
+			 m_WinStereo.GetTargetSize().cx, m_WinStereo.GetTargetSize().cy);
+		s_frames = 0;
+	}
+	CComPtr<IDirect3DQuery9> pQuery;
+	if (SUCCEEDED(m_pDevice9->CreateQuery(D3DQUERYTYPE_EVENT, &pQuery)) && pQuery) {
+		pQuery->Issue(D3DISSUE_END);
+		const LONGLONG llStart = GetPerfCounter();
+		BOOL Data;
+		while (S_FALSE == pQuery->GetData(&Data, sizeof(Data), D3DGETDATA_FLUSH)) {
+			if (GetPerfCounter() - llStart > 500000) { // 50 ms
+				break;
+			}
+			Sleep(0);
+		}
+	}
+	return m_WinStereo.Present(m_hWSShared[0], m_hWSShared[1], bVSync);
 }
 
 double CDX9AllocatorPresenter::GetFrameTime()
@@ -2251,7 +2421,20 @@ STDMETHODIMP_(void) CDX9AllocatorPresenter::SetStereo3DSettings(Stereo3DSettings
 		CAutoLock cRenderLock(&m_RenderLock);
 
 		const bool bWasPlain = IsPlainD3D9Mode();
+		const bool bWasWinStereo = IsWinStereo();
 		__super::SetStereo3DSettings(pStereo3DSets);
+
+		// entering / leaving Windows stereo: the windows and the DXGI side come and go (leaving gives the display mode back). Needs no new
+		// D3D9 device. This runs on the UI thread, like CreateDevice().
+		if (bWasWinStereo != IsWinStereo() && m_pDevice9) {
+			DLog(L"CDX9AllocatorPresenter::SetStereo3DSettings() : Windows stereo %s", IsWinStereo() ? L"on" : L"off");
+			if (IsWinStereo() && !m_bPreviewMode && m_pDevice9Ex) {
+				m_WinStereo.Create(m_hWnd);
+			} else {
+				WinStereoReleaseSurfaces();
+				m_WinStereo.Destroy();
+			}
+		}
 
 		// switching into/out of STEREO3D_TopBottom_to_NV3D needs another D3D9 object type, so the device must be
 		// fully re-created. WM_RESET_DEVICE -> ResetDevice() -> CreateDevice() does it (it sees the mode mismatch).

@@ -426,6 +426,12 @@ CAppSettings::~CAppSettings()
 
 bool CAppSettings::ExclusiveFSAllowed() const
 {
+	// MPC-3D: Frame packed (Windows stereo) goes fullscreen through its own DXGI stereo swap chain on the player's normal
+	// fullscreen window; D3D9 exclusive fullscreen of the EVR-CP would take the display away from it.
+	if (iStereo3DMode == STEREO3D_FRAMEPACKED_WIN && m_VRSettings.iVideoRenderer == VIDRNDT_EVR_CP) {
+		return false;
+	}
+
 	// MPC-3D: the NVIDIA frame packed 3D mode only works in D3D exclusive fullscreen of the EVR-CP (not when it steps aside
 	// for the current file, which is then played like any other)
 	if (m_VRSettings.iVideoRenderer == VIDRNDT_EVR_CP && (m_VRSettings.bExclusiveFullscreen || (nCLSwitches & CLSW_D3DFULLSCREEN) || (iStereo3DMode == STEREO3D_FRAMEPACKED_NV && !bFPStepAside))) {
@@ -1421,7 +1427,7 @@ void CAppSettings::LoadSettings(bool bForce/* = false*/)
 
 	profile.ReadBool(IDS_R_SETTINGS, IDS_RS_SUBSAVEEXTERNALSTYLEFILE, bSubSaveExternalStyleFile);
 
-	profile.ReadInt(IDS_R_SETTINGS, IDS_RS_STEREO3D_MODE, iStereo3DMode, STEREO3D_AUTO, STEREO3D_FRAMEPACKED_CUSTOM);
+	profile.ReadInt(IDS_R_SETTINGS, IDS_RS_STEREO3D_MODE, iStereo3DMode, STEREO3D_AUTO, STEREO3D_FRAMEPACKED_WIN);
 	profile.ReadBool(IDS_R_SETTINGS, IDS_RS_STEREO3D_SWAPLEFTRIGHT, bStereo3DSwapLR);
 	// MPC-3D: the hand-picked source / subtitle layout only survives a restart when "keep" is on; otherwise every start is Auto
 	profile.ReadBool(IDS_R_SETTINGS, IDS_RS_STEREO3D_KEEPSOURCE, bStereo3DKeepSource);

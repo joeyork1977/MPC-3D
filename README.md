@@ -35,18 +35,20 @@ Right-click the picture and choose **Stereo 3D Mode**. The menu lists these entr
 6. OverUnder
 7. **Frame packed (NVIDIA 3D Vision)**
 8. **Frame packed (custom 1920x2205 resolution)**
-9. **Side by side, full (3840x1080)**
-10. **Side by side, half (1920x1080)**
-11. Swap Left/Right
-12. File layout (if not detected): Auto, 2D, Side by side, Top-bottom (see [3D source layout](#3d-source-layout))
-13. 3D subtitles: Auto, Split per eye, Left copy in both eyes, Whole in both eyes; Depth + / - (see [3D source layout](#3d-source-layout))
+9. **Frame packed (Windows stereo: AMD, Intel)**
+10. **Side by side, full (3840x1080)**
+11. **Side by side, half (1920x1080)**
+12. Swap Left/Right
+13. File layout (if not detected): Auto, 2D, Side by side, Top-bottom (see [3D source layout](#3d-source-layout))
+14. 3D subtitles: Auto, Split per eye, Left copy in both eyes, Whole in both eyes; Depth + / - (see [3D source layout](#3d-source-layout))
 
-Auto through OverUnder are MPC-BE's own modes. The four modes added by MPC-3D are the ones in bold, numbers 7 to 10.
+Auto through OverUnder are MPC-BE's own modes. The five modes added by MPC-3D are the ones in bold, numbers 7 to 11.
 
 | Mode | What it sends | What it needs | Who it is for |
 | --- | --- | --- | --- |
 | **Frame packed (NVIDIA 3D Vision)** | True HDMI 1.4a frame-packed signal with the 3D flag, 1920x1080 per eye | NVIDIA GPU, the 3D Vision stereo driver, exclusive full screen | Any HDMI 1.4a 3D TV |
 | **Frame packed (custom 1920x2205 resolution)** | The frame-packing layout drawn by the player at 1920x2205, in a custom display mode | Any GPU (AMD, Intel, NVIDIA), a custom 1920x2205 mode created once, a display that switches to 3D from the timing alone | Many projectors |
+| **Frame packed (Windows stereo: AMD, Intel)** | True HDMI 1.4a frame-packed signal with the 3D flag, through Windows' own stereo 3D | AMD graphics (tested), likely Intel; not NVIDIA | Any HDMI 1.4a 3D TV |
 | **Side by side, full (3840x1080)** | Left eye on the left half, right eye on the right half, full resolution each | A display that accepts 3840x1080 SBS | SBS-capable displays |
 | **Side by side, half (1920x1080)** | Both eyes squeezed horizontally into one 1920x1080 picture | A TV or projector set to its own SBS 3D mode | Passive TVs and similar |
 
@@ -57,7 +59,7 @@ What the modes have in common:
 - When you choose a frame-packed or side-by-side mode, the player switches itself to the EVR (custom presenter) renderer and the MVC 3D decoder. It shows the message "3D: switched to the EVR (CP) renderer and the MVC 3D decoder". When you leave those modes, your previous choice is restored.
 - Disc menus, subtitles and on-screen messages are drawn once per eye. Subtitles use the disc's per-frame 3D depth, so they appear in front of the picture. The idle logo is also drawn once per eye, with depth.
 - **Swap Left/Right** swaps the eyes.
-- The two frame-packed modes run the display at 23.976 or 24 Hz, as 3D Blu-ray does. A video file at another frame rate (25, 30, 50, 60 fps) would stutter at that rate, so for such a file these modes step aside: it is shown as it is, at your normal refresh rate, with a short message. Use your TV's own SBS or OU 3D mode for it. 3D Blu-ray discs and 23.976/24 fps files are frame packed as usual.
+- The NVIDIA and custom frame-packed modes run the display at 23.976 or 24 Hz, as 3D Blu-ray does. A video file at another frame rate (25, 30, 50, 60 fps) would stutter at that rate, so for such a file these modes step aside: it is shown as it is, at your normal refresh rate, with a short message. Use your TV's own SBS or OU 3D mode for it. 3D Blu-ray discs and 23.976/24 fps files are frame packed as usual.
 
 ### Frame packed (NVIDIA 3D Vision)
 
@@ -76,15 +78,23 @@ What the modes have in common:
 - Important: this works only with displays that switch to 3D from the 1920x2205 timing alone. Many projectors do. Displays that need the HDMI 3D flag stay in 2D and show only the top 1080 lines (the left eye). The LG OLED E6 used for testing is one of these. Use the NVIDIA mode or the SBS/OverUnder modes for such displays.
 - The idea comes from users running MPC-BE with a custom 1920x2205 mode on projectors.
 
+### Frame packed (Windows stereo: AMD, Intel)
+
+- Uses Windows' built-in stereo 3D (the "3D display mode" in Settings, System, Display). The graphics driver sends a true HDMI 1.4a frame-packed signal with the 3D flag, so any HDMI 1.4a 3D TV switches into 3D. No 3D Vision and no custom resolution.
+- Needs graphics whose driver offers Windows stereo 3D. Tested with the Radeon graphics built into a Ryzen 7 9800X3D (AMD Adrenalin driver), through the motherboard's HDMI port. Intel graphics are expected to work but are not tested yet. Current NVIDIA drivers do not offer it.
+- Only while in full screen, the player turns Windows' 3D display mode on and switches the display to a 3D mode: 1920x1080 at 23.976 or 24 Hz for films, 1280x720 at 50 or 60 Hz for other frame rates (so 25, 30, 50 and 60 fps files are frame packed too). Leaving full screen turns it off again and restores the desktop. If you turned 3D display mode on yourself, it is left on.
+- In a window the picture is 2D (left eye only). On a display without Windows stereo 3D, for example one connected to an NVIDIA card, the player says so and shows the left eye in 2D.
+- A PC with both an NVIDIA card and Radeon or Intel graphics can use both: connect the second HDMI port to a free input of the TV or AV receiver, move the player to that display and go full screen. Enable the built-in graphics in the BIOS first if needed, and install the graphics driver from AMD or Intel.
+
 ### 3D source layout
 
-The four MPC-3D modes need to know how the two eyes are stored in the video:
+The five MPC-3D modes need to know how the two eyes are stored in the video:
 
 - **3D Blu-ray and MVC files:** found automatically.
 - **Side-by-side and top-bottom files:** found from the file's own 3D tag (MKV files often have one), otherwise from the file name: `SBS`, `HSBS`, `Half-SBS`, `OU`, `HOU`, `Half-OU`, `TAB`, `TB` and similar words. Half formats (both eyes squeezed into one 1920x1080 picture) and full formats (3840x1080 or 1920x2160) both work.
 - **Anything else** plays as 2D in both eyes.
 
-If the guess is wrong or missing (some files have only "3D" in their name), right-click and choose **Stereo 3D Mode**, **File layout (if not detected)**, then **2D**, **Side by side** or **Top-bottom**. This says what the file *is*, it does not convert anything. **Auto** goes back to the automatic choice and shows what was found, for example "Auto (side by side)". A layout picked by hand applies to the current file only, unless you turn on the setting below. The file layout and subtitle items are greyed out unless one of the four MPC-3D modes is in use.
+If the guess is wrong or missing (some files have only "3D" in their name), right-click and choose **Stereo 3D Mode**, **File layout (if not detected)**, then **2D**, **Side by side** or **Top-bottom**. This says what the file *is*, it does not convert anything. **Auto** goes back to the automatic choice and shows what was found, for example "Auto (side by side)". A layout picked by hand applies to the current file only, unless you turn on the setting below. The file layout and subtitle items are greyed out unless one of the five MPC-3D modes is in use.
 
 With a normal 3D TV, a side-by-side or top-bottom file can also be played in 2D with the TV's own SBS or OU mode; the picture is the same. The MPC-3D modes add automatic 3D switching (frame packed), subtitles and on-screen messages drawn correctly in each eye, and conversion for displays that take only one layout (use full side by side to keep all the detail).
 
@@ -104,6 +114,7 @@ Compared with your TV's own SBS or TB mode, this gives you automatic 3D switchin
   - If no usable Java is found, the player tells you once. Without Java, discs with HDMV menus and plain movie playback still work.
 - For **Frame packed (NVIDIA 3D Vision)**: an NVIDIA GPU with a current GeForce driver, plus the NVIDIA 3D Vision stereo driver from GeForce driver 425.31 (April 2019, the last driver that had 3D Vision), installed alongside it with [3D Fix Manager](https://helixmod.blogspot.com/2017/05/3d-fix-manager.html). The player detects whether 3D Vision is installed and explains this once if it is not.
 - For **Frame packed (custom 1920x2205 resolution)**: any GPU, a display that enters 3D from the 1920x2205 timing, and the custom mode created once.
+- For **Frame packed (Windows stereo: AMD, Intel)**: graphics whose driver offers Windows' "3D display mode" (tested: AMD Radeon graphics of a Ryzen 9000 processor with the Adrenalin driver).
 
 ## Install
 
@@ -144,7 +155,7 @@ If the mode is missing, the player shows a one-time message with these timings a
 
 1. Open the `.iso`, the disc folder, or the disc. The disc menu appears by default.
 2. Right-click the picture and choose **Stereo 3D Mode**, then the mode you want. For example, **Frame packed (NVIDIA 3D Vision)**.
-3. Go full screen. For the frame-packed modes the display switches to its 3D mode (1920x1080 at 23.976 or 24 Hz for NVIDIA, 1920x2205 for the custom mode) and the TV or projector goes into 3D.
+3. Go full screen. For the frame-packed modes the display switches to its 3D mode (1920x1080 at 23.976 or 24 Hz for NVIDIA and Windows stereo, 1920x2205 for the custom mode) and the TV or projector goes into 3D.
 4. Press Esc to leave full screen. The desktop mode is restored.
 
 For MVC 3D video in MKV, open the file and choose the mode in the same way. There are no menus.

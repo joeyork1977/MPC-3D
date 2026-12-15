@@ -214,6 +214,8 @@ BEGIN_MESSAGE_MAP(CMainFrame, CFrameWnd)
 	ON_MESSAGE(WM_INFO_NO_JAVA, OnInfoNoJava)
 	ON_MESSAGE(WM_INFO_NO_3DVISION, OnInfoNo3DVision)
 	ON_MESSAGE(WM_INFO_NO_FPCUSTOM, OnInfoNoFramePackedCustom)
+	ON_MESSAGE(WM_INFO_WINSTEREO, OnInfoWinStereo)
+	ON_MESSAGE(WM_RUN_ON_UI, OnRunOnUI)
 
 	ON_MESSAGE_VOID(WM_SAVESETTINGS, SaveAppSettings)
 
@@ -339,6 +341,9 @@ BEGIN_MESSAGE_MAP(CMainFrame, CFrameWnd)
 	ON_COMMAND(ID_ASPECTRATIO_NEXT, OnViewAspectRatioNext)
 	ON_COMMAND_RANGE(ID_STEREO3D_AUTO, ID_STEREO3D_FRAMEPACKED_CUSTOM, OnViewStereo3DMode)
 	ON_UPDATE_COMMAND_UI_RANGE(ID_STEREO3D_AUTO, ID_STEREO3D_FRAMEPACKED_CUSTOM, OnUpdateViewStereo3DMode)
+	// the Windows stereo mode has an ID outside the 1110.. range (1120 and up are taken): the handlers map ID <-> mode explicitly
+	ON_COMMAND_RANGE(ID_STEREO3D_FRAMEPACKED_WIN, ID_STEREO3D_FRAMEPACKED_WIN, OnViewStereo3DMode)
+	ON_UPDATE_COMMAND_UI_RANGE(ID_STEREO3D_FRAMEPACKED_WIN, ID_STEREO3D_FRAMEPACKED_WIN, OnUpdateViewStereo3DMode)
 	ON_UPDATE_COMMAND_UI(ID_STEREO3D_SWAP_LEFTRIGHT, OnUpdateViewSwapLeftRight)
 	ON_COMMAND(ID_STEREO3D_SWAP_LEFTRIGHT, OnViewSwapLeftRight)
 	ON_COMMAND_RANGE(ID_STEREO3D_SOURCE_AUTO, ID_STEREO3D_SOURCE_TB, OnViewStereo3DSource)
@@ -4807,6 +4812,10 @@ void CMainFrame::OnFilePostOpenMedia(std::unique_ptr<OpenMediaData>& pOMD)
 
 	UpdateFramePackedCustomDispMode(); // already fullscreen: the 1920x2205 mode follows the file / mode change
 
+	if (!m_bAudioOnly && s.iStereo3DMode == STEREO3D_FRAMEPACKED_WIN) {
+		m_OSD.DisplayMessage(OSD_TOPLEFT, ResStr(IDS_WINSTEREO_SELECTED), 3000); // the renderer adds the display mode it picked
+	}
+
 	if (!m_bAudioOnly && m_bFPStepAside) {
 		ShowFPStepAsideOSD();
 	}
@@ -8266,6 +8275,7 @@ int CMainFrame::GetStereo3DMvcOutputMode(int iStereo3DMode)
 	case STEREO3D_SBS_FULL:          return MVC_OUTPUT_TopBottom; // the renderer puts the two halves side by side
 	case STEREO3D_SBS_HALF:          return MVC_OUTPUT_TopBottom;
 	case STEREO3D_FRAMEPACKED_CUSTOM: return MVC_OUTPUT_TopBottom;
+	case STEREO3D_FRAMEPACKED_WIN:   return MVC_OUTPUT_TopBottom; // both eyes stacked, like side by side full
 	}
 	return MVC_OUTPUT_Auto;
 }
@@ -8293,12 +8303,21 @@ int CMainFrame::GetStereo3DTransform(int iStereo3DMode, BOOL bMvcActive) const
 	if (iStereo3DMode == STEREO3D_FRAMEPACKED_CUSTOM) {
 		return STEREO3D_TopBottom_to_FramePacked;
 	}
+	if (iStereo3DMode == STEREO3D_FRAMEPACKED_WIN) {
+		return STEREO3D_TopBottom_to_WinStereo; // never steps aside (see GetStereo3DTransform's check above: only NV / custom do)
+	}
 	return STEREO3D_AsIs;
+}
+
+// menu command ID -> Stereo 3D mode: IDs 1110.. follow the mode numbers, the Windows stereo mode has its own ID
+static int Stereo3DModeFromCommandID(UINT nID)
+{
+	return nID == ID_STEREO3D_FRAMEPACKED_WIN ? STEREO3D_FRAMEPACKED_WIN : (int)(nID - ID_STEREO3D_AUTO);
 }
 
 void CMainFrame::OnUpdateViewStereo3DMode(CCmdUI* pCmdUI)
 {
-	bool bCheck = AfxGetAppSettings().iStereo3DMode == (pCmdUI->m_nID - ID_STEREO3D_AUTO);
+	bool bCheck = AfxGetAppSettings().iStereo3DMode == Stereo3DModeFromCommandID(pCmdUI->m_nID);
 	SetMenuRadioCheck(pCmdUI, bCheck);
 }
 
@@ -8309,8 +8328,8 @@ void CMainFrame::OnViewStereo3DMode(UINT nID)
 	CAppSettings& s = AfxGetAppSettings();
 	CRenderersSettings& rs = s.m_VRSettings;
 
-	const int iNewMode = nID - ID_STEREO3D_AUTO;
-	ASSERT(iNewMode >= STEREO3D_AUTO && iNewMode <= STEREO3D_FRAMEPACKED_CUSTOM);
+	const int iNewMode = Stereo3DModeFromCommandID(nID);
+	ASSERT(iNewMode >= STEREO3D_AUTO && iNewMode <= STEREO3D_FRAMEPACKED_WIN);
 
 	// a plain file that is not 24 fps: the frame packed modes step aside (the mode itself is still changed and checked)
 	double dNewAsideFps = 0.0;
@@ -8367,8 +8386,9 @@ void CMainFrame::OnViewStereo3DMode(UINT nID)
 	// Entering/leaving the frame packed mode while in D3D fullscreen: leave D3D fullscreen first
 	// (restores the desktop mode), change the mode, then re-enter (forced display mode + device re-creation).
 	// (NV and custom resolution differ in the display mode they force, so NV <-> custom counts as a change)
-	const int bWasFramePacked = IsFramePackedNV() ? 1 : IsFramePackedCustom() ? 2 : 0;
-	const int bWillBeFramePacked = rs.iVideoRenderer != VIDRNDT_EVR_CP || bNewAside ? 0 : iNewMode == STEREO3D_FRAMEPACKED_NV ? 1 : iNewMode == STEREO3D_FRAMEPACKED_CUSTOM ? 2 : 0;
+	// (Windows stereo counts as a third kind: it must not be left in D3D exclusive fullscreen either)
+	const int bWasFramePacked = IsFramePackedNV() ? 1 : IsFramePackedCustom() ? 2 : IsFramePackedWin() ? 3 : 0;
+	const int bWillBeFramePacked = rs.iVideoRenderer != VIDRNDT_EVR_CP || bNewAside ? 0 : iNewMode == STEREO3D_FRAMEPACKED_NV ? 1 : iNewMode == STEREO3D_FRAMEPACKED_CUSTOM ? 2 : iNewMode == STEREO3D_FRAMEPACKED_WIN ? 3 : 0;
 	bool bReenterD3DFS = false;
 	if (bWasFramePacked != bWillBeFramePacked && m_pD3DFS && IsD3DFullScreenMode()) {
 		bool bIsD3DFullscreen = false;
@@ -8379,8 +8399,8 @@ void CMainFrame::OnViewStereo3DMode(UINT nID)
 		}
 	}
 
-	const bool bSBSChanged = (s.iStereo3DMode == STEREO3D_SBS_FULL || s.iStereo3DMode == STEREO3D_SBS_HALF || s.iStereo3DMode == STEREO3D_FRAMEPACKED_CUSTOM
-							  || iNewMode == STEREO3D_SBS_FULL || iNewMode == STEREO3D_SBS_HALF || iNewMode == STEREO3D_FRAMEPACKED_CUSTOM)
+	const bool bSBSChanged = (s.iStereo3DMode == STEREO3D_SBS_FULL || s.iStereo3DMode == STEREO3D_SBS_HALF || s.iStereo3DMode == STEREO3D_FRAMEPACKED_CUSTOM || s.iStereo3DMode == STEREO3D_FRAMEPACKED_WIN
+							  || iNewMode == STEREO3D_SBS_FULL || iNewMode == STEREO3D_SBS_HALF || iNewMode == STEREO3D_FRAMEPACKED_CUSTOM || iNewMode == STEREO3D_FRAMEPACKED_WIN)
 							 && s.iStereo3DMode != iNewMode;
 	s.iStereo3DMode = iNewMode;
 	SetFPStepAside(bNewAside, dNewAsideFps);
@@ -8419,6 +8439,9 @@ void CMainFrame::OnViewStereo3DMode(UINT nID)
 	ShowFramePackedRendererWarning();
 	if (m_bFPStepAside) {
 		ShowFPStepAsideOSD();
+	}
+	if (iNewMode == STEREO3D_FRAMEPACKED_WIN && m_eMediaLoadState == MLS_LOADED && !m_bAudioOnly) {
+		m_OSD.DisplayMessage(OSD_TOPLEFT, ResStr(IDS_WINSTEREO_SELECTED), 3000);
 	}
 
 	m_wndView.Invalidate(); // the idle logo is laid out per eye
@@ -8570,13 +8593,13 @@ void CMainFrame::FillStereo3DSource(Stereo3DSettings& sets) const
 	sets.iSubtitleDepth = s.iStereo3DSubtitleDepth;
 }
 
-// True when the renderer transform is one of the four MPC-3D outputs (frame packed NV, side by side full / half,
-// frame packed custom), as opposed to mono, interlaced or as-is.
+// True when the renderer transform is one of the five MPC-3D outputs (frame packed NV, side by side full / half,
+// frame packed custom, frame packed Windows stereo), as opposed to mono, interlaced or as-is.
 bool CMainFrame::IsMPC3DOutputActive() const
 {
 	const int t = AfxGetAppSettings().m_VRSettings.Stereo3DSets.iTransform;
 	return t == STEREO3D_TopBottom_to_NV3D || t == STEREO3D_TopBottom_to_SBS_Full
-		   || t == STEREO3D_TopBottom_to_SBS_Half || t == STEREO3D_TopBottom_to_FramePacked;
+		   || t == STEREO3D_TopBottom_to_SBS_Half || t == STEREO3D_TopBottom_to_FramePacked || t == STEREO3D_TopBottom_to_WinStereo;
 }
 
 // Names the source layout on the OSD. bAlways: the user picked it (also announce Auto / 2D); otherwise only after opening
@@ -11942,6 +11965,9 @@ void CMainFrame::AutoChangeMonitorMode()
 	if (IsFramePackedCustom()) {
 		return; // the display mode is the 1920x2205 one, not a per-fps one
 	}
+	if (IsFramePackedWin()) {
+		return; // the renderer's DXGI stereo swap chain picks the (stereo) display mode itself
+	}
 
 	const CAppSettings& s = AfxGetAppSettings();
 	CString strFullScreenMonitor = s.strFullScreenMonitor;
@@ -12096,6 +12122,13 @@ bool CMainFrame::IsFramePackedCustom() const
 	return !m_bFPStepAside && s.iStereo3DMode == STEREO3D_FRAMEPACKED_CUSTOM && s.m_VRSettings.iVideoRenderer == VIDRNDT_EVR_CP;
 }
 
+// Same for the Windows stereo mode (it has no step aside: ComputeFPStepAside only handles the NV and custom modes).
+bool CMainFrame::IsFramePackedWin() const
+{
+	const CAppSettings& s = AfxGetAppSettings();
+	return s.iStereo3DMode == STEREO3D_FRAMEPACKED_WIN && s.m_VRSettings.iVideoRenderer == VIDRNDT_EVR_CP;
+}
+
 // Normal (non exclusive D3D) fullscreen only; ToggleD3DFullscreen does the D3D one. Switches to the 1920x2205 mode when the
 // custom resolution mode is on, gives the desktop mode back when it is not (mode changed away while fullscreen).
 void CMainFrame::UpdateFramePackedCustomDispMode()
@@ -12226,6 +12259,39 @@ LRESULT CMainFrame::OnInfoNoFramePackedCustom(WPARAM wParam, LPARAM lParam)
 			L"CRU: <a href=\"https://www.monitortests.com/forum/Thread-Custom-Resolution-Utility-CRU\">monitortests.com - Custom Resolution Utility</a>\n\n"
 			L"If your display does not switch to 3D with this mode, use Frame packed (NVIDIA 3D Vision) or a side by side / top-bottom mode "
 			L"with the display's own 3D setting.");
+	}
+	return 0;
+}
+
+// Runs a function on the main thread for another thread (the renderer's Windows stereo windows must belong to this thread).
+LRESULT CMainFrame::OnRunOnUI(WPARAM wParam, LPARAM lParam)
+{
+	if (wParam) {
+		((void (*)(LPARAM))wParam)(lParam);
+	}
+	return 0;
+}
+
+// Windows stereo 3D status posted by the renderer's DXGI presenter (it cannot reach the OSD itself). kind 0: the display has no
+// Windows stereo modes (the left eye is shown in 2D); kind 1: the display was switched to a stereo mode (rate * 1000 in wParam >> 8,
+// size in lParam).
+LRESULT CMainFrame::OnInfoWinStereo(WPARAM wParam, LPARAM lParam)
+{
+	if (AfxGetAppSettings().iStereo3DMode != STEREO3D_FRAMEPACKED_WIN) {
+		return 0;
+	}
+
+	const UINT kind = (UINT)(wParam & 0xFF);
+	if (kind == 0) {
+		m_OSD.DisplayMessage(OSD_TOPLEFT, ResStr(IDS_WINSTEREO_NOT_AVAILABLE), 8000);
+	} else if (kind == 1) {
+		CString strRate;
+		strRate.Format(L"%.3f", (double)(wParam >> 8) / 1000.0);
+		strRate.TrimRight(L'0');
+		strRate.TrimRight(L'.');
+		CString strOSD;
+		strOSD.Format(ResStr(IDS_WINSTEREO_MODE_FORMAT), (int)LOWORD(lParam), (int)HIWORD(lParam), strRate.GetString());
+		m_OSD.DisplayMessage(OSD_TOPLEFT, strOSD, 4000);
 	}
 	return 0;
 }
@@ -18916,7 +18982,7 @@ void CMainFrame::OpenMedia(std::unique_ptr<OpenMediaData> pOMD)
 		s.m_VRSettings.Stereo3DSets.iTransform = STEREO3D_AsIs; // shown as it is (same as the Mono mode)
 	} else if (s.iStereo3DMode == STEREO3D_FRAMEPACKED_NV) {
 		s.m_VRSettings.Stereo3DSets.iTransform = STEREO3D_TopBottom_to_NV3D;
-	} else if (s.iStereo3DMode == STEREO3D_SBS_FULL || s.iStereo3DMode == STEREO3D_SBS_HALF || s.iStereo3DMode == STEREO3D_FRAMEPACKED_CUSTOM) {
+	} else if (s.iStereo3DMode == STEREO3D_SBS_FULL || s.iStereo3DMode == STEREO3D_SBS_HALF || s.iStereo3DMode == STEREO3D_FRAMEPACKED_CUSTOM || s.iStereo3DMode == STEREO3D_FRAMEPACKED_WIN) {
 		// same for side by side / frame packed (custom resolution): the video size reported to the window layout depends on it
 		s.m_VRSettings.Stereo3DSets.iTransform = GetStereo3DTransform(s.iStereo3DMode, FALSE);
 	}

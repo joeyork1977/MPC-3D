@@ -477,6 +477,9 @@ private:
 	// switched to while fullscreen. Shares ApplyFramePackedDispMode/RestoreFramePackedDispMode with the NV mode.
 	bool IsFramePackedCustom() const;
 	void UpdateFramePackedCustomDispMode();
+	// Stereo 3D "Frame packed (Windows stereo: AMD, Intel)": selected and the EVR (CP) renderer is in use (it never steps aside: it
+	// picks a matching stereo display mode itself, so the 24 fps rule of the other frame packed modes does not apply)
+	bool IsFramePackedWin() const;
 
 	// "Step aside": the two frame packed modes need a 23.976 / 24 Hz display. A plain video file (not a disc) with another
 	// frame rate is shown as it is instead (as with the Mono mode); s.iStereo3DMode is not changed. Decided per file in OpenMedia.
@@ -1414,6 +1417,8 @@ public:
 	afx_msg LRESULT OnInfoNoJava(WPARAM wParam, LPARAM lParam);
 	afx_msg LRESULT OnInfoNo3DVision(WPARAM wParam, LPARAM lParam);
 	afx_msg LRESULT OnInfoNoFramePackedCustom(WPARAM wParam, LPARAM lParam);
+	afx_msg LRESULT OnInfoWinStereo(WPARAM wParam, LPARAM lParam);
+	afx_msg LRESULT OnRunOnUI(WPARAM wParam, LPARAM lParam);
 	BOOL OpenBD(const CString& path, REFERENCE_TIME rtStart, BOOL bAddRecent);
 
 	// TRUE if the file name is "index.bdmv"

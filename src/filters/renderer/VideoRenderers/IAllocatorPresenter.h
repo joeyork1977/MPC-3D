@@ -48,6 +48,7 @@ enum {
 	STEREO3D_TopBottom_to_SBS_Full, // both eyes (from the source layout) side by side at full width, reported size 2W x H
 	STEREO3D_TopBottom_to_SBS_Half, // same, each eye squeezed to half the width, reported size W x H (for a TV in its own side by side mode)
 	STEREO3D_TopBottom_to_FramePacked, // left eye on top, 45/1080 gap, right eye below: reported size W x (2H + gap)
+	STEREO3D_TopBottom_to_WinStereo, // both eyes at full size into shared D3D9Ex textures, shown through a DXGI stereo swap chain (AMD, Intel): reported size W x H (one eye)
 };
 
 // layout of the source video for the four MPC-3D transforms above (Stereo3DSettings::iSourceLayout)

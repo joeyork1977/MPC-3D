@@ -1,0 +1,1248 @@
+/*
+ * MPC-3D: Windows (DXGI 1.2) stereo presenter.
+ *
+ * The renderer (EVR-CP on a D3D9Ex device) draws the left and the right eye into two shared D3DFMT_A8R8G8B8 textures.
+ * This class opens them on a D3D11 device of the same adapter and copies them into the two array slices of a flip-model
+ * swap chain with Stereo = TRUE. Where the driver offers DXGI stereo display modes (AMD Adrenalin, Intel; not NVIDIA) it sends
+ * the HDMI 1.4a 3D InfoFrame itself while such a mode is on, and the TV switches to frame packed 3D.
+ *
+ * Fullscreen: a popup window over the monitor gets the swap chain, which is put into DXGI exclusive fullscreen on the output
+ * with the stereo display mode that fits the video (1920x1080 @ 23.976 / 24 for film, else 1280x720 @ 50 / 59.94 / 60).
+ * Windowed: a child window over the renderer's window shows the left eye in 2D, or both eyes when Windows' own "3D display
+ * mode" is on (IDXGIFactory2::IsWindowedStereoEnabled).
+ */
+
+#include "stdafx.h"
+#include "StereoWinPresenter.h"
+#include <d3d11.h>
+#include <dxgi1_2.h>
+#include <atlbase.h>
+#include <atomic>
+#include <mutex>
+#include <thread>
+#include <condition_variable>
+#include <vector>
+#include <string>
+#include <cmath>
+#include "apps/mplayerc/mpc_messages.h"
+
+namespace
+{
+	const wchar_t g_szStereoClass[] = L"MPC3DStereoWindow";
+
+	// messages to the UI thread (posted / sent to the child window)
+	const UINT WM_WS_APPLY   = WM_APP + 0x3D5; // bring the windows and the swap chain to the wanted state
+	const UINT WM_WS_DESTROY = WM_APP + 0x3D6; // leave fullscreen, release everything, destroy the windows
+
+	double ModeRate(const DXGI_MODE_DESC1& m)
+	{
+		return m.RefreshRate.Denominator ? (double)m.RefreshRate.Numerator / m.RefreshRate.Denominator : 0.0;
+	}
+
+	bool SameMode(const DXGI_MODE_DESC1& a, const DXGI_MODE_DESC1& b)
+	{
+		return a.Width == b.Width && a.Height == b.Height
+			   && (UINT64)a.RefreshRate.Numerator * b.RefreshRate.Denominator == (UINT64)b.RefreshRate.Numerator * a.RefreshRate.Denominator;
+	}
+
+	typedef HRESULT (WINAPI *PFN_CreateDXGIFactory1)(REFIID, void**);
+}
+
+struct CWinStereoPresenter::Impl
+{
+	enum Kind { KindNone, KindMono, KindWindowedStereo, KindFullscreen };
+
+	// ---- what the renderer thread asks for
+	std::mutex          m_wantLock;
+	Params              m_want;
+	std::atomic<bool>   m_bPending { false };
+	std::atomic<bool>   m_bFailed  { false };  // the D3D11 side can not be used (no device on the adapter): the renderer shows 2D
+	std::atomic<bool>   m_bFSLost  { false };  // Present() saw the fullscreen state go away (alt-tab, display change)
+	std::atomic<LONG>   m_bufW { 0 };
+	std::atomic<LONG>   m_bufH { 0 };
+	std::atomic<bool>   m_bInFullscreen { false };
+	std::atomic<bool>   m_bWanted { false };   // Create() was called and Destroy() was not
+	HWND                m_hWndVideoReq = nullptr;
+
+	// ---- state owned by the UI thread, guarded by m_lock (Present() only try-locks it)
+	std::mutex          m_lock;
+	DWORD               m_dwUIThread = 0;
+	HWND                m_hWndVideo  = nullptr;
+	HWND                m_hWndChild  = nullptr; // windowed swap chain window (child of the renderer window)
+	HWND                m_hWndPopup  = nullptr; // fullscreen swap chain window (popup over the monitor)
+
+	HMODULE             m_hD3D11 = nullptr;
+	HMODULE             m_hDXGI  = nullptr;
+	PFN_D3D11_CREATE_DEVICE m_pfnCreateDevice = nullptr;
+	PFN_CreateDXGIFactory1  m_pfnCreateFactory = nullptr;
+
+	CComPtr<IDXGIFactory2>       m_pFactory;
+	CComPtr<IDXGIAdapter1>       m_pAdapter;
+	CComPtr<ID3D11Device>        m_pDev;
+	CComPtr<ID3D11DeviceContext> m_pCtx;
+	CComPtr<ID3D11Query>         m_pQuery;
+	LUID                         m_luid = {};
+
+	// the monitor is told apart by its device name: the HMONITOR may change with a display mode change, which must not look like a move
+	std::wstring                 m_strDevice;
+	std::wstring                 m_strDeviceNoticed;
+	CComPtr<IDXGIOutput1>        m_pOutput;
+	std::vector<DXGI_MODE_DESC1> m_modes; // the stereo display modes of the output
+	bool                         m_bFakeStereo = false; // diagnostics only (environment variable MPC3D_WS_TEST): plain modes, mono swap chain, to try the window handling without a stereo display
+
+	CComPtr<IDXGISwapChain1>     m_pSC;
+	Kind                         m_kind = KindNone;
+	DXGI_MODE_DESC1              m_mode = {};
+	UINT                         m_scW = 0, m_scH = 0;
+	bool                         m_scStereo = false;
+	bool                         m_bPrevFullscreen = false;
+	bool                         m_bFSSuppressed = false; // fullscreen was lost or refused: stay windowed until the player's fullscreen changes
+
+	CComPtr<ID3D11Texture2D>     m_pTex[2];
+	HANDLE                       m_hTex[2] = {};
+	bool                         m_bPopupUsed = false; // the popup already carried a swap chain
+	bool                         m_bOpenFailedLogged = false;
+
+	// ---- Windows' "3D display mode": on only while the player is in stereo fullscreen
+	CComPtr<IDXGIDisplayControl> m_pDispCtl;
+	ULONGLONG            m_stereoOffUntil = 0;
+	bool                 m_bWeEnabled = false;      // this player switched it on (and has to switch it off)
+	bool                 m_bStereoWait = false;     // entering fullscreen: waiting for the stereo modes to appear
+	ULONGLONG            m_stereoWaitStart = 0;
+	UINT                 m_nWaitPolls = 0;
+
+	static void StoreOwnerFlag(bool bOn)
+	{
+		HKEY hk = nullptr;
+		if (RegCreateKeyExW(HKEY_CURRENT_USER, L"Software\\MPC-3D", 0, nullptr, 0, KEY_SET_VALUE, nullptr, &hk, nullptr) == ERROR_SUCCESS) {
+			if (bOn) {
+				DWORD pid = GetCurrentProcessId();
+				RegSetValueExW(hk, L"WinStereoEnabledByPid", 0, REG_DWORD, (const BYTE*)&pid, sizeof(pid));
+			} else {
+				RegDeleteValueW(hk, L"WinStereoEnabledByPid");
+			}
+			RegCloseKey(hk);
+		}
+	}
+
+	// switches Windows' 3D display mode on if it is off; the player remembers that it did (and writes it down for a crash)
+	void EnableStereo()
+	{
+		if (!m_pDispCtl && m_pFactory) {
+			m_pFactory->QueryInterface(__uuidof(IDXGIDisplayControl), (void**)&m_pDispCtl);
+		}
+		if (!m_pDispCtl) {
+			DLog(L"CWinStereoPresenter: no IDXGIDisplayControl, Windows' 3D display mode is left as it is");
+			return;
+		}
+		if (m_pDispCtl->IsStereoEnabled()) {
+			DLog(L"CWinStereoPresenter: Windows' 3D display mode is already on (not ours)");
+			return;
+		}
+		StoreOwnerFlag(true); // before the change: a crash in between still gets it switched off
+		m_pDispCtl->SetStereoEnabled(TRUE);
+		m_bWeEnabled = true;
+		DLog(L"CWinStereoPresenter: Windows' 3D display mode switched ON by the player, now IsStereoEnabled=%d", m_pDispCtl->IsStereoEnabled());
+	}
+
+	void DisableStereo(const wchar_t* why)
+	{
+		if (!m_bWeEnabled) {
+			return;
+		}
+		m_bWeEnabled = false;
+		m_bStereoWait = false;
+		m_stereoOffUntil = GetTickCount64() + 1500;
+		if (m_pDispCtl) {
+			m_pDispCtl->SetStereoEnabled(FALSE);
+			DLog(L"CWinStereoPresenter: Windows' 3D display mode switched OFF (%s), now IsStereoEnabled=%d", why, m_pDispCtl->IsStereoEnabled());
+		}
+		StoreOwnerFlag(false);
+	}
+
+	// UI thread: Present() holds m_lock while it is inside DXGI, and DXGI (fullscreen) sends messages to the window's thread from there. Waiting
+	// for the lock without handling those sent messages deadlocked the player when fullscreen was left, so the wait dispatches them.
+	std::unique_lock<std::mutex> LockUI()
+	{
+		std::unique_lock<std::mutex> lk(m_lock, std::defer_lock);
+		while (!lk.try_lock()) {
+			MSG msg;
+			PeekMessageW(&msg, nullptr, 0, 0, PM_NOREMOVE); // dispatches the sent messages
+			Sleep(1);
+		}
+		return lk;
+	}
+
+	~Impl()
+	{
+		StopWorker();
+	}
+
+	// ---------------------------------------------------------------- windows
+
+	static LRESULT CALLBACK WndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam)
+	{
+		if (msg == WM_NCCREATE) {
+			SetWindowLongPtrW(hWnd, GWLP_USERDATA, (LONG_PTR)((CREATESTRUCTW*)lParam)->lpCreateParams);
+			return DefWindowProcW(hWnd, msg, wParam, lParam);
+		}
+		Impl* p = (Impl*)GetWindowLongPtrW(hWnd, GWLP_USERDATA);
+		if (msg == WM_NCDESTROY) {
+			SetWindowLongPtrW(hWnd, GWLP_USERDATA, 0);
+		}
+		return p ? p->OnMessage(hWnd, msg, wParam, lParam) : DefWindowProcW(hWnd, msg, wParam, lParam);
+	}
+
+	LRESULT OnMessage(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam)
+	{
+		const bool bPopup = (hWnd == m_hWndPopup);
+
+		switch (msg) {
+			case WM_WS_APPLY:
+				Apply();
+				return 0;
+			case WM_WS_DESTROY:
+				DestroyAll();
+				return 0;
+			case WM_TIMER:
+				KillTimer(hWnd, wParam);
+				Apply();
+				return 0;
+			case WM_ERASEBKGND:
+				return 1;
+			case WM_PAINT:
+				ValidateRect(hWnd, nullptr);
+				return 0;
+		}
+
+		if (!bPopup) {
+			// the windowed picture window lets the mouse through to the renderer's window under it
+			if (msg == WM_NCHITTEST) {
+				return HTTRANSPARENT;
+			}
+			return DefWindowProcW(hWnd, msg, wParam, lParam);
+		}
+
+		// The fullscreen popup takes the focus (DXGI exclusive fullscreen ends when its window loses it), so the player's keys and
+		// mouse arrive here: pass them on to the player's frame window, the same way the D3D fullscreen window does.
+		HWND hRoot = GetAncestor(m_hWndVideo, GA_ROOT);
+		switch (msg) {
+			case WM_KEYDOWN: case WM_KEYUP: case WM_CHAR:
+			case WM_SYSKEYDOWN: case WM_SYSKEYUP: case WM_SYSCHAR:
+			case WM_MOUSEWHEEL: case WM_MOUSEHWHEEL:
+				if (hRoot) {
+					PostMessageW(hRoot, msg, wParam, lParam); // the wheel keeps its screen coordinates
+				}
+				return 0;
+			case WM_LBUTTONDOWN: case WM_LBUTTONUP: case WM_LBUTTONDBLCLK:
+			case WM_RBUTTONDOWN: case WM_RBUTTONUP: case WM_RBUTTONDBLCLK:
+			case WM_MBUTTONDOWN: case WM_MBUTTONUP: case WM_MBUTTONDBLCLK:
+			case WM_XBUTTONDOWN: case WM_XBUTTONUP: case WM_XBUTTONDBLCLK:
+			case WM_MOUSEMOVE:
+				if (hRoot) {
+					POINT pt = { (short)LOWORD(lParam), (short)HIWORD(lParam) };
+					ClientToScreen(hWnd, &pt);
+					ScreenToClient(hRoot, &pt);
+					PostMessageW(hRoot, msg, wParam, MAKELPARAM(pt.x, pt.y));
+				}
+				return 0;
+			case WM_SETCURSOR:
+				// the renderer's window knows whether the cursor is hidden
+				if (!SendMessageW(m_hWndVideo, WM_SETCURSOR, (WPARAM)m_hWndVideo, MAKELPARAM(HTCLIENT, HIWORD(lParam)))) {
+					SetCursor(LoadCursorW(nullptr, IDC_ARROW));
+				}
+				return TRUE;
+			case WM_COMMAND:
+				if (hRoot) {
+					PostMessageW(hRoot, msg, wParam, lParam);
+				}
+				return 0;
+		}
+		return DefWindowProcW(hWnd, msg, wParam, lParam);
+	}
+
+	// UI thread: the windows of a Create() that was asked for from another thread
+	void CreateOnUI()
+	{
+		auto lk = LockUI();
+		if (!m_bWanted || m_hWndChild) {
+			return;
+		}
+		if (!CreateWindows(m_hWndVideoReq)) {
+			DLog(L"CWinStereoPresenter: could not create the windows");
+			m_bFailed = true;
+			return;
+		}
+		RequestApply(); // what Paint() wished for meanwhile
+	}
+
+	static void RunCreateOnUI(LPARAM lParam)
+	{
+		std::shared_ptr<Impl>* pp = (std::shared_ptr<Impl>*)lParam;
+		(*pp)->CreateOnUI();
+		delete pp;
+	}
+
+	bool CreateWindows(HWND hWndVideo)
+	{
+		HINSTANCE hInst = GetModuleHandleW(nullptr);
+
+		WNDCLASSEXW wc = { sizeof(wc) };
+		if (!GetClassInfoExW(hInst, g_szStereoClass, &wc)) {
+			wc = { sizeof(wc) };
+			wc.style         = CS_DBLCLKS | CS_NOCLOSE;
+			wc.lpfnWndProc   = WndProc;
+			wc.hInstance     = hInst;
+			wc.hCursor       = LoadCursorW(nullptr, IDC_ARROW);
+			wc.lpszClassName = g_szStereoClass;
+			if (!RegisterClassExW(&wc)) {
+				DLog(L"CWinStereoPresenter: RegisterClassEx failed (%u)", GetLastError());
+				return false;
+			}
+		}
+
+		m_hWndVideo = hWndVideo;
+		m_dwUIThread = GetCurrentThreadId();
+		HWND hRoot = GetAncestor(hWndVideo, GA_ROOT);
+
+		m_hWndChild = CreateWindowExW(0, g_szStereoClass, L"", WS_CHILD | WS_CLIPSIBLINGS, 0, 0, 1, 1, hWndVideo, nullptr, hInst, this);
+		// owned by the player's frame window: its accelerators still work (MFC walks the owner chain), and it stays above it
+		m_hWndPopup = CreateWindowExW(WS_EX_TOPMOST | WS_EX_TOOLWINDOW, g_szStereoClass, L"MPC-3D Windows stereo", WS_POPUP,
+									  0, 0, 1, 1, hRoot != hWndVideo ? hRoot : nullptr, nullptr, hInst, this);
+		DLog(L"CWinStereoPresenter::Create() : video window %p, child %p, popup %p, UI thread %u", hWndVideo, m_hWndChild, m_hWndPopup, m_dwUIThread);
+		return m_hWndChild && m_hWndPopup;
+	}
+
+	// ---------------------------------------------------------------- D3D11 / DXGI
+
+	void ReleaseTextures()
+	{
+		m_pTex[0].Release();
+		m_pTex[1].Release();
+		m_hTex[0] = m_hTex[1] = nullptr;
+	}
+
+	// Leaves fullscreen first (restores the desktop display mode), then drops the swap chain and hides the windows.
+	void ReleaseSwapChain()
+	{
+		if (m_pSC) {
+			BOOL bFS = FALSE;
+			if (SUCCEEDED(m_pSC->GetFullscreenState(&bFS, nullptr)) && bFS) {
+				HRESULT hr = m_pSC->SetFullscreenState(FALSE, nullptr);
+				DLog(L"CWinStereoPresenter: SetFullscreenState(FALSE) : 0x%08x", hr);
+			}
+			m_pSC.Release();
+		}
+		if (m_pCtx) {
+			m_pCtx->ClearState();
+			m_pCtx->Flush();
+		}
+		if (m_hWndPopup && IsWindowVisible(m_hWndPopup)) {
+			ShowWindow(m_hWndPopup, SW_HIDE);
+			HWND hRoot = GetAncestor(m_hWndVideo, GA_ROOT);
+			if (hRoot && m_kind == KindFullscreen) {
+				SetForegroundWindow(hRoot); // the player takes the focus back
+			}
+		}
+		if (m_hWndChild && IsWindowVisible(m_hWndChild)) {
+			ShowWindow(m_hWndChild, SW_HIDE);
+		}
+		m_kind = KindNone;
+		m_scW = m_scH = 0;
+		m_bufW = 0;
+		m_bufH = 0;
+		m_bInFullscreen = false;
+	}
+
+	void ReleaseDevice()
+	{
+		ReleaseSwapChain();
+		DisableStereo(L"renderer closed");
+		m_pDispCtl.Release();
+		ReleaseTextures();
+		m_pQuery.Release();
+		m_pCtx.Release();
+		m_pDev.Release();
+		m_pOutput.Release();
+		m_modes.clear();
+		m_strDevice.clear();
+		m_pAdapter.Release();
+		m_pFactory.Release();
+	}
+
+	// D3D11 device on the adapter with the given LUID (the one of the renderer's D3D9Ex device: shared textures only open there).
+	bool EnsureDevice(const LUID& luid)
+	{
+		if (m_pDev && m_luid.LowPart == luid.LowPart && m_luid.HighPart == luid.HighPart) {
+			return true;
+		}
+		ReleaseDevice();
+
+		if (!m_hDXGI) {
+			m_hDXGI = LoadLibraryW(L"dxgi.dll");
+		}
+		if (!m_hD3D11) {
+			m_hD3D11 = LoadLibraryW(L"d3d11.dll");
+		}
+		if (!m_hDXGI || !m_hD3D11) {
+			DLog(L"CWinStereoPresenter: dxgi.dll / d3d11.dll not available");
+			return false;
+		}
+		(FARPROC&)m_pfnCreateFactory = GetProcAddress(m_hDXGI, "CreateDXGIFactory1");
+		(FARPROC&)m_pfnCreateDevice  = GetProcAddress(m_hD3D11, "D3D11CreateDevice");
+		if (!m_pfnCreateFactory || !m_pfnCreateDevice) {
+			return false;
+		}
+
+		HRESULT hr = m_pfnCreateFactory(__uuidof(IDXGIFactory2), (void**)&m_pFactory);
+		if (FAILED(hr)) {
+			DLog(L"CWinStereoPresenter: no IDXGIFactory2 (DXGI 1.2 needs Windows 8 or the Windows 7 platform update): 0x%08x", hr);
+			return false;
+		}
+
+		CComPtr<IDXGIAdapter1> pAdapter;
+		for (UINT i = 0; m_pFactory->EnumAdapters1(i, &pAdapter) != DXGI_ERROR_NOT_FOUND; i++, pAdapter.Release()) {
+			DXGI_ADAPTER_DESC1 ad = {};
+			pAdapter->GetDesc1(&ad);
+			DLog(L"CWinStereoPresenter: adapter %u: %s LUID %08x:%08x%s", i, ad.Description, ad.AdapterLuid.HighPart, ad.AdapterLuid.LowPart,
+				 (ad.AdapterLuid.LowPart == luid.LowPart && ad.AdapterLuid.HighPart == luid.HighPart) ? L" <= the D3D9Ex adapter (LUID match)" : L"");
+			if (ad.AdapterLuid.LowPart == luid.LowPart && ad.AdapterLuid.HighPart == luid.HighPart) {
+				m_pAdapter = pAdapter;
+				break;
+			}
+		}
+		if (!m_pAdapter) {
+			DLog(L"CWinStereoPresenter: no DXGI adapter with the LUID %08x:%08x of the D3D9Ex device", luid.HighPart, luid.LowPart);
+			return false;
+		}
+
+		const D3D_FEATURE_LEVEL levels[] = { D3D_FEATURE_LEVEL_11_1, D3D_FEATURE_LEVEL_11_0, D3D_FEATURE_LEVEL_10_1, D3D_FEATURE_LEVEL_10_0 };
+		D3D_FEATURE_LEVEL got = {};
+		hr = m_pfnCreateDevice(m_pAdapter, D3D_DRIVER_TYPE_UNKNOWN, nullptr, D3D11_CREATE_DEVICE_BGRA_SUPPORT,
+							   levels, (UINT)std::size(levels), D3D11_SDK_VERSION, &m_pDev, &got, &m_pCtx);
+		if (hr == E_INVALIDARG) { // no 11.1 runtime: retry without it
+			hr = m_pfnCreateDevice(m_pAdapter, D3D_DRIVER_TYPE_UNKNOWN, nullptr, D3D11_CREATE_DEVICE_BGRA_SUPPORT,
+								   levels + 1, (UINT)std::size(levels) - 1, D3D11_SDK_VERSION, &m_pDev, &got, &m_pCtx);
+		}
+		DLog(L"CWinStereoPresenter: D3D11CreateDevice : 0x%08x (feature level 0x%x)", hr, got);
+		if (FAILED(hr)) {
+			m_pAdapter.Release();
+			m_pFactory.Release();
+			return false;
+		}
+
+		D3D11_QUERY_DESC qd = { D3D11_QUERY_EVENT, 0 };
+		m_pDev->CreateQuery(&qd, &m_pQuery);
+		m_luid = luid;
+		return true;
+	}
+
+	// The output of the adapter that shows the monitor, and its stereo display modes.
+	void FindOutput(const std::wstring& strDevice)
+	{
+		m_pOutput.Release();
+		m_modes.clear();
+		m_strDevice = strDevice;
+
+		CComPtr<IDXGIOutput> pOut;
+		for (UINT j = 0; m_pAdapter->EnumOutputs(j, &pOut) != DXGI_ERROR_NOT_FOUND; j++, pOut.Release()) {
+			DXGI_OUTPUT_DESC od = {};
+			pOut->GetDesc(&od);
+			if (strDevice != od.DeviceName) {
+				continue;
+			}
+			CComQIPtr<IDXGIOutput1> pOut1(pOut);
+			if (!pOut1) {
+				break;
+			}
+			m_pOutput = pOut1;
+
+			UINT n = 0;
+			if (SUCCEEDED(pOut1->GetDisplayModeList1(DXGI_FORMAT_B8G8R8A8_UNORM, DXGI_ENUM_MODES_STEREO, &n, nullptr)) && n) {
+				std::vector<DXGI_MODE_DESC1> all(n);
+				if (SUCCEEDED(pOut1->GetDisplayModeList1(DXGI_FORMAT_B8G8R8A8_UNORM, DXGI_ENUM_MODES_STEREO, &n, all.data()))) {
+					for (UINT k = 0; k < n; k++) {
+						if (all[k].Stereo) { // the list holds the normal modes too
+							m_modes.push_back(all[k]);
+						}
+					}
+				}
+			}
+			m_bFakeStereo = false;
+			if (m_modes.empty() && GetEnvironmentVariableW(L"MPC3D_WS_TEST", nullptr, 0)) {
+				UINT n2 = 0;
+				if (SUCCEEDED(pOut1->GetDisplayModeList1(DXGI_FORMAT_B8G8R8A8_UNORM, 0, &n2, nullptr)) && n2) {
+					std::vector<DXGI_MODE_DESC1> all(n2);
+					if (SUCCEEDED(pOut1->GetDisplayModeList1(DXGI_FORMAT_B8G8R8A8_UNORM, 0, &n2, all.data()))) {
+						for (UINT k = 0; k < n2; k++) {
+							if ((all[k].Width == 1920 && all[k].Height == 1080) || (all[k].Width == 1280 && all[k].Height == 720)) {
+								m_modes.push_back(all[k]);
+							}
+						}
+					}
+				}
+				m_bFakeStereo = !m_modes.empty();
+				DLog(L"CWinStereoPresenter: MPC3D_WS_TEST: %u plain modes used instead of stereo modes", (UINT)m_modes.size());
+			}
+			DLog(L"CWinStereoPresenter: output %s desktop rect %d,%d-%d,%d : %u stereo display modes", od.DeviceName, od.DesktopCoordinates.left, od.DesktopCoordinates.top, od.DesktopCoordinates.right, od.DesktopCoordinates.bottom, (UINT)m_modes.size());
+			for (size_t k = 0; k < m_modes.size() && k < 12; k++) {
+				DLog(L"    stereo mode %ux%u @ %.3f", m_modes[k].Width, m_modes[k].Height, ModeRate(m_modes[k]));
+			}
+			return;
+		}
+		DLog(L"CWinStereoPresenter: monitor %s is not an output of the D3D adapter", strDevice.c_str());
+	}
+
+	// 1920x1080 at 23.976 / 24 for film (the HDMI frame packing format of Blu-ray 3D); other frame rates take 1280x720 (the other
+	// HDMI 1.4a frame packing format) at 50 for 25 / 50 fps, else 59.94 / 60. A mode the display lacks falls to the nearest one.
+	const DXGI_MODE_DESC1* ChooseMode(double fps) const
+	{
+		const bool bFilm = fps <= 0.0 || fps < 24.6;
+		const double tw = bFilm ? 1920.0 : 1280.0, th = bFilm ? 1080.0 : 720.0;
+		double target;
+		if (bFilm) {
+			target = fps >= 23.99 ? 24.0 : 23.976;
+		} else if ((fps > 24.6 && fps < 26.5) || (fps >= 49.0 && fps < 51.0)) {
+			target = 50.0;
+		} else if (fabs(fps - 29.97) < 0.02 || fabs(fps - 59.94) < 0.03) {
+			target = 59.94;
+		} else {
+			target = 60.0;
+		}
+
+		const DXGI_MODE_DESC1* pBest = nullptr;
+		double bestScore = 1e30;
+		for (const auto& m : m_modes) {
+			double score = fabs((double)m.Width * m.Height - tw * th) / 1000.0 + fabs(ModeRate(m) - target);
+			if (m.ScanlineOrdering == DXGI_MODE_SCANLINE_ORDER_UPPER_FIELD_FIRST || m.ScanlineOrdering == DXGI_MODE_SCANLINE_ORDER_LOWER_FIELD_FIRST) {
+				score += 5000.0; // interlaced
+			}
+			if (score < bestScore) {
+				bestScore = score;
+				pBest = &m;
+			}
+		}
+		return pBest;
+	}
+
+	HRESULT CreateSC(HWND hWnd, UINT w, UINT h, bool bStereo, const DXGI_MODE_DESC1* pFSMode)
+	{
+		DXGI_SWAP_CHAIN_DESC1 d = {};
+		d.Width       = w;
+		d.Height      = h;
+		d.Format      = DXGI_FORMAT_B8G8R8A8_UNORM;
+		d.Stereo      = bStereo;
+		d.SampleDesc  = { 1, 0 };
+		d.BufferUsage = DXGI_USAGE_RENDER_TARGET_OUTPUT;
+		d.BufferCount = 2;
+		d.Scaling     = DXGI_SCALING_STRETCH;
+		d.SwapEffect  = DXGI_SWAP_EFFECT_FLIP_SEQUENTIAL;
+		d.AlphaMode   = DXGI_ALPHA_MODE_IGNORE;
+		d.Flags       = pFSMode ? DXGI_SWAP_CHAIN_FLAG_ALLOW_MODE_SWITCH : 0;
+
+		DXGI_SWAP_CHAIN_FULLSCREEN_DESC fd = {};
+		if (pFSMode) {
+			fd.RefreshRate = pFSMode->RefreshRate;
+			fd.ScanlineOrdering = pFSMode->ScanlineOrdering;
+			fd.Scaling = pFSMode->Scaling;
+			fd.Windowed = TRUE; // goes fullscreen with SetFullscreenState below
+		}
+
+		m_pSC.Release();
+		HRESULT hr = m_pFactory->CreateSwapChainForHwnd(m_pDev, hWnd, &d, pFSMode ? &fd : nullptr, nullptr, &m_pSC);
+		DLog(L"CWinStereoPresenter: CreateSwapChainForHwnd %ux%u stereo=%d fullscreen-capable=%d : 0x%08x", w, h, bStereo, !!pFSMode, hr);
+		if (SUCCEEDED(hr)) {
+			m_pFactory->MakeWindowAssociation(hWnd, DXGI_MWA_NO_ALT_ENTER); // Alt+Enter is the player's
+			m_scW = w;
+			m_scH = h;
+			m_scStereo = bStereo;
+		}
+		return hr;
+	}
+
+	bool BuildFullscreen(const DXGI_MODE_DESC1& mode)
+	{
+		DXGI_OUTPUT_DESC od = {};
+		m_pOutput->GetDesc(&od);
+		const RECT rc = od.DesktopCoordinates;
+
+		// a window keeps its DXGI swap chain association: every fullscreen entry gets a new popup (creating a second flip swap chain on the
+		// same window failed with DXGI_ERROR_INVALID_CALL on the second entry)
+		if (m_bPopupUsed) {
+			HWND hOld = m_hWndPopup;
+			HWND hRoot = GetAncestor(m_hWndVideo, GA_ROOT);
+			m_hWndPopup = CreateWindowExW(WS_EX_TOPMOST | WS_EX_TOOLWINDOW, g_szStereoClass, L"MPC-3D Windows stereo", WS_POPUP,
+										  0, 0, 1, 1, hRoot != m_hWndVideo ? hRoot : nullptr, nullptr, GetModuleHandleW(nullptr), this);
+			DLog(L"CWinStereoPresenter: new popup %p (old %p)", m_hWndPopup, hOld);
+			DestroyWindow(hOld);
+			if (!m_hWndPopup) {
+				return false;
+			}
+		}
+		m_bPopupUsed = true;
+
+		// the popup covers the monitor and takes the focus: exclusive fullscreen ends when its window is deactivated
+		ShowWindow(m_hWndChild, SW_HIDE);
+		SetWindowPos(m_hWndPopup, HWND_TOPMOST, rc.left, rc.top, rc.right - rc.left, rc.bottom - rc.top, SWP_SHOWWINDOW);
+		SetForegroundWindow(m_hWndPopup);
+		SetFocus(m_hWndPopup);
+
+		HRESULT hr = CreateSC(m_hWndPopup, mode.Width, mode.Height, !m_bFakeStereo, &mode);
+		if (FAILED(hr)) {
+			return false;
+		}
+
+		hr = m_pSC->SetFullscreenState(TRUE, m_pOutput);
+		DLog(L"CWinStereoPresenter: SetFullscreenState(TRUE) on %ux%u @ %.3f : 0x%08x", mode.Width, mode.Height, ModeRate(mode), hr);
+		if (FAILED(hr)) {
+			return false;
+		}
+
+		// the standard sequence: after SetFullscreenState the target mode is stated once more with the wanted size and rate
+		DXGI_MODE_DESC md = {};
+		md.Width            = mode.Width;
+		md.Height           = mode.Height;
+		md.RefreshRate      = mode.RefreshRate;
+		md.Format           = mode.Format;
+		md.ScanlineOrdering = mode.ScanlineOrdering;
+		md.Scaling          = mode.Scaling;
+		hr = m_pSC->ResizeTarget(&md);
+		DLog(L"CWinStereoPresenter: ResizeTarget : 0x%08x", hr);
+		hr = m_pSC->ResizeBuffers(0, 0, 0, DXGI_FORMAT_UNKNOWN, DXGI_SWAP_CHAIN_FLAG_ALLOW_MODE_SWITCH); // the window changed its size: the buffers follow it
+		DLog(L"CWinStereoPresenter: ResizeBuffers after ResizeTarget : 0x%08x", hr);
+
+		BOOL bFS = FALSE;
+		CComPtr<IDXGIOutput> pOutNow;
+		m_pSC->GetFullscreenState(&bFS, &pOutNow);
+		DXGI_SWAP_CHAIN_DESC1 d = {};
+		m_pSC->GetDesc1(&d);
+		DLog(L"CWinStereoPresenter: fullscreen state %d, buffers %ux%u stereo=%d, windowed stereo enabled %d", bFS, d.Width, d.Height, d.Stereo, m_pFactory->IsWindowedStereoEnabled());
+		if (!bFS) {
+			return false;
+		}
+
+		m_mode = mode;
+		m_kind = KindFullscreen;
+		m_bufW = (LONG)mode.Width;
+		m_bufH = (LONG)mode.Height;
+		m_bInFullscreen = true;
+		return true;
+	}
+
+	void BuildWindowed(bool bStereo, const RECT& rc)
+	{
+		const UINT w = (UINT)std::max<LONG>(1, rc.right - rc.left);
+		const UINT h = (UINT)std::max<LONG>(1, rc.bottom - rc.top);
+
+		ShowWindow(m_hWndPopup, SW_HIDE);
+		SetWindowPos(m_hWndChild, HWND_TOP, rc.left, rc.top, w, h, SWP_NOACTIVATE | SWP_SHOWWINDOW);
+
+		HRESULT hr = E_FAIL;
+		if (bStereo) {
+			hr = CreateSC(m_hWndChild, w, h, true, nullptr);
+		}
+		if (FAILED(hr)) {
+			bStereo = false;
+			hr = CreateSC(m_hWndChild, w, h, false, nullptr);
+		}
+		if (SUCCEEDED(hr)) {
+			m_kind = bStereo ? KindWindowedStereo : KindMono;
+			m_bufW = (LONG)w;
+			m_bufH = (LONG)h;
+		} else {
+			DLog(L"CWinStereoPresenter: no windowed swap chain either: 0x%08x", hr);
+			m_bFailed = true;
+		}
+	}
+
+	void Notify(UINT kind, double rate = 0.0, UINT w = 0, UINT h = 0)
+	{
+		CWnd* pMain = AfxGetApp() ? AfxGetApp()->m_pMainWnd : nullptr;
+		if (pMain) {
+			pMain->PostMessage(WM_INFO_WINSTEREO, (WPARAM)(kind | ((UINT)(rate * 1000.0 + 0.5) << 8)), MAKELPARAM(w, h));
+		}
+	}
+
+	// UI thread: makes the windows and the swap chain match what the renderer asked for
+	void Apply()
+	{
+		auto lk = LockUI();
+
+		m_bPending = false; // before reading the wish: a change after this re-posts
+		Params p;
+		{
+			std::lock_guard<std::mutex> lw(m_wantLock);
+			p = m_want;
+		}
+		if (!p.hWndVideo || m_bFailed || !m_hWndChild || !m_hWndPopup) {
+			return;
+		}
+
+		if (!EnsureDevice(p.luid)) {
+			m_bFailed = true;
+			ReleaseSwapChain();
+			return;
+		}
+
+		MONITORINFOEXW mi = { sizeof(mi) };
+		GetMonitorInfoW(MonitorFromWindow(p.hWndVideo, MONITOR_DEFAULTTONEAREST), &mi);
+		const std::wstring strDevice = mi.szDevice;
+		if (strDevice != m_strDevice) {
+			// another monitor: nothing of the old one stays (leave its fullscreen first)
+			ReleaseSwapChain();
+			FindOutput(strDevice);
+		} else if (p.bFullscreen && !m_bPrevFullscreen) {
+			// entering fullscreen: list the stereo modes again. They exist only while Windows' "3D display mode" is on,
+			// which the user may have switched on (or off) after the player started.
+			ReleaseSwapChain();
+			EnableStereo(); // on only while this player is in stereo fullscreen
+			FindOutput(strDevice);
+			m_bPrevFullscreen = true;
+			m_bFSSuppressed = false;
+			m_bStereoWait = m_bWeEnabled && m_modes.empty();
+			m_stereoWaitStart = GetTickCount64();
+			m_nWaitPolls = 0;
+		} else if (m_bStereoWait) {
+			FindOutput(strDevice);
+		}
+
+		if (m_bStereoWait) {
+			if (!p.bFullscreen || !m_modes.empty()) {
+				DLog(L"CWinStereoPresenter: stereo wait over after %u ms: %u stereo modes", (UINT)(GetTickCount64() - m_stereoWaitStart), (UINT)m_modes.size());
+				m_bStereoWait = false;
+			} else if (GetTickCount64() - m_stereoWaitStart > 5000) {
+				DLog(L"CWinStereoPresenter: no stereo display modes appeared within 5 s after switching Windows' 3D display mode on");
+				m_bStereoWait = false;
+			} else {
+				if (m_nWaitPolls++ % 8 == 4) { // the DXGI objects may keep the old state: look again with a new factory
+					DLog(L"CWinStereoPresenter: waiting for stereo modes (poll %u), IsStereoEnabled=%d", m_nWaitPolls, m_pDispCtl ? m_pDispCtl->IsStereoEnabled() : -1);
+				}
+				SetTimer(m_hWndChild, 1, 250, nullptr); // look again without blocking the message pump
+				return;
+			}
+		}
+
+		if (!p.bFullscreen && m_bWeEnabled) {
+			// fullscreen is over: leave the DXGI fullscreen first, then switch the 3D display mode off
+			ReleaseSwapChain();
+			DisableStereo(L"fullscreen left");
+			FindOutput(strDevice);
+		}
+
+		const bool bModes = !m_modes.empty();
+		const bool bWinStereo = m_pFactory->IsWindowedStereoEnabled() != FALSE && GetTickCount64() >= m_stereoOffUntil; // the setting needs a moment to show
+		if (!bModes && !bWinStereo) {
+			if (m_strDeviceNoticed != strDevice) {
+				m_strDeviceNoticed = strDevice;
+				DLog(L"CWinStereoPresenter: no Windows stereo on this display: the left eye is shown in 2D");
+				Notify(0);
+			}
+		} else {
+			m_strDeviceNoticed.clear();
+		}
+
+		if (p.bFullscreen != m_bPrevFullscreen) {
+			m_bPrevFullscreen = p.bFullscreen;
+			m_bFSSuppressed = false; // a new try with every change of the player's fullscreen
+		}
+		if (m_bFSLost.exchange(false)) {
+			DLog(L"CWinStereoPresenter: fullscreen was lost, back to the window until the player's fullscreen changes");
+			m_bFSSuppressed = true;
+		}
+
+		Kind want = bWinStereo ? KindWindowedStereo : KindMono;
+		const DXGI_MODE_DESC1* pMode = nullptr;
+		if (p.bFullscreen && bModes && !m_bFSSuppressed) {
+			pMode = ChooseMode(p.fps);
+			if (pMode) {
+				want = KindFullscreen;
+			}
+		}
+
+		DLog(L"CWinStereoPresenter: Apply: monitor %s, fullscreen wanted %d, stereo modes %u, windowed stereo %d, fullscreen suppressed %d -> %s", m_strDevice.c_str(), p.bFullscreen, (UINT)m_modes.size(), bWinStereo, m_bFSSuppressed,
+			 want == KindFullscreen ? L"stereo fullscreen" : want == KindWindowedStereo ? L"windowed stereo" : L"2D (left eye)");
+
+		if (want == KindFullscreen) {
+			if (m_kind != KindFullscreen || !SameMode(*pMode, m_mode)) {
+				const DXGI_MODE_DESC1 mode = *pMode;
+				DLog(L"CWinStereoPresenter: fullscreen stereo mode %ux%u @ %.3f for %.3f fps", mode.Width, mode.Height, ModeRate(mode), p.fps);
+				ReleaseSwapChain();
+				if (BuildFullscreen(mode)) {
+					Notify(1, ModeRate(mode), mode.Width, mode.Height);
+				} else {
+					DLog(L"CWinStereoPresenter: could not go to the stereo display mode, staying in the window");
+					ReleaseSwapChain();
+					m_bFSSuppressed = true;
+					Notify(0);
+					want = bWinStereo ? KindWindowedStereo : KindMono;
+				}
+			}
+		}
+
+		if (want != KindFullscreen && p.bFullscreen && m_bWeEnabled) {
+			ReleaseSwapChain();
+			DisableStereo(L"no stereo fullscreen");
+			want = KindMono;
+		}
+
+		if (want != KindFullscreen) {
+			const UINT w = (UINT)std::max<LONG>(1, p.rcWindow.right - p.rcWindow.left);
+			const UINT h = (UINT)std::max<LONG>(1, p.rcWindow.bottom - p.rcWindow.top);
+			if (m_kind != want || !m_pSC) {
+				ReleaseSwapChain();
+				BuildWindowed(want == KindWindowedStereo, p.rcWindow);
+			} else {
+				SetWindowPos(m_hWndChild, HWND_TOP, p.rcWindow.left, p.rcWindow.top, w, h, SWP_NOACTIVATE | SWP_SHOWWINDOW);
+				if (w != m_scW || h != m_scH) {
+					HRESULT hr = m_pSC->ResizeBuffers(0, w, h, DXGI_FORMAT_UNKNOWN, 0);
+					DLog(L"CWinStereoPresenter: ResizeBuffers %ux%u : 0x%08x", w, h, hr);
+					if (SUCCEEDED(hr)) {
+						m_scW = w;
+						m_scH = h;
+						m_bufW = (LONG)w;
+						m_bufH = (LONG)h;
+					} else {
+						ReleaseSwapChain(); // rebuilt with the next request
+						PostMessageW(m_hWndChild, WM_WS_APPLY, 0, 0);
+					}
+				}
+			}
+		}
+	}
+
+	// UI thread (or the destroying thread after the UI thread is gone)
+	void DestroyAll()
+	{
+		auto lk = LockUI();
+		ReleaseDevice();
+		if (m_hWndPopup) {
+			HWND h = m_hWndPopup;
+			m_hWndPopup = nullptr;
+			DestroyWindow(h);
+		}
+		if (m_hWndChild) {
+			HWND h = m_hWndChild;
+			m_hWndChild = nullptr;
+			DestroyWindow(h);
+		}
+		if (m_hD3D11) {
+			FreeLibrary(m_hD3D11);
+			m_hD3D11 = nullptr;
+		}
+		if (m_hDXGI) {
+			FreeLibrary(m_hDXGI);
+			m_hDXGI = nullptr;
+		}
+		m_bPrevFullscreen = false;
+		m_bFSSuppressed = false;
+		m_strDeviceNoticed.clear();
+		m_bOpenFailedLogged = false;
+	}
+
+	// ---------------------------------------------------------------- per frame
+
+	bool OpenTextures(HANDLE hLeft, HANDLE hRight)
+	{
+		if (m_pTex[0] && m_pTex[1] && m_hTex[0] == hLeft && m_hTex[1] == hRight) {
+			return true;
+		}
+		ReleaseTextures();
+		HANDLE h[2] = { hLeft, hRight };
+		for (int i = 0; i < 2; i++) {
+			HRESULT hr = h[i] ? m_pDev->OpenSharedResource(h[i], __uuidof(ID3D11Texture2D), (void**)&m_pTex[i]) : E_HANDLE;
+			if (FAILED(hr)) {
+				if (!m_bOpenFailedLogged) {
+					m_bOpenFailedLogged = true;
+					DLog(L"CWinStereoPresenter: OpenSharedResource(eye %d) : 0x%08x", i, hr);
+				}
+				ReleaseTextures();
+				return false;
+			}
+			m_hTex[i] = h[i];
+		}
+		m_bOpenFailedLogged = false;
+		return true;
+	}
+
+	// ---- per second diagnostics (renderer thread)
+	std::atomic<bool> m_bPresentFailLogged { false };
+	std::atomic<bool> m_bTexturesStale { false }; // the renderer recreated the shared textures (device reset): reopen even if a handle value repeats
+	ULONGLONG m_diagLast = 0;
+	UINT m_cOk = 0, m_cLockMiss = 0, m_cNotReady = 0, m_cOpenFail = 0, m_cMismatch = 0, m_cErr = 0;
+	HRESULT m_hrLast = S_OK;
+
+	static BOOL CALLBACK EnumZ(HWND h, LPARAM l)
+	{
+		struct Z { int idx; HWND popup, root; int popupIdx, rootIdx; int shown; RECT mon; Impl* p; };
+		Z* z = (Z*)l;
+		z->idx++;
+		if (h == z->popup) { z->popupIdx = z->idx; }
+		if (h == z->root) { z->rootIdx = z->idx; }
+		RECT r;
+		if (z->shown < 4 && IsWindowVisible(h) && GetWindowRect(h, &r)) {
+			RECT x;
+			if (IntersectRect(&x, &r, &z->mon)) {
+				WCHAR cls[64] = {}, txt[48] = {};
+				GetClassNameW(h, cls, 64);
+				GetWindowTextW(h, txt, 48);
+				DLog(L"    z-order #%d: %p '%s' '%s' rect %d,%d-%d,%d topmost=%d%s", z->idx, h, cls, txt, r.left, r.top, r.right, r.bottom,
+					 !!(GetWindowLongPtrW(h, GWL_EXSTYLE) & WS_EX_TOPMOST), h == z->popup ? L" <= stereo popup" : h == z->root ? L" <= player frame" : L"");
+				z->shown++;
+			}
+		}
+		return TRUE;
+	}
+
+	// once a second: what the presenter did, and what is on screen over the monitor (the caller holds no lock; swap chain data only when free)
+	void Diag(HANDLE hLeft, HANDLE hRight)
+	{
+		const ULONGLONG now = GetTickCount64();
+		if (now - m_diagLast < 1000) {
+			return;
+		}
+		m_diagLast = now;
+		DLog(L"CWinStereoPresenter diag: presented %u, lock misses %u, not ready %u, open failed %u, size mismatch %u, errors %u, last Present 0x%08x; renderer handles %p %p",
+			 m_cOk, m_cLockMiss, m_cNotReady, m_cOpenFail, m_cMismatch, m_cErr, m_hrLast, hLeft, hRight);
+		m_cOk = m_cLockMiss = m_cNotReady = m_cOpenFail = m_cMismatch = m_cErr = 0;
+		std::unique_lock<std::mutex> lk(m_lock, std::try_to_lock);
+		if (!lk.owns_lock()) {
+			DLog(L"    (UI side busy)");
+			return;
+		}
+		BOOL bFS = FALSE;
+		if (m_pSC) {
+			m_pSC->GetFullscreenState(&bFS, nullptr);
+		}
+		HWND hRoot = GetAncestor(m_hWndVideo, GA_ROOT);
+		RECT rp = {}, rr = {};
+		GetWindowRect(m_hWndPopup, &rp);
+		GetWindowRect(hRoot, &rr);
+		DLog(L"    kind %d, swap chain %p %ux%u stereo=%d fullscreen state %d; D3D11 textures %p %p; popup visible=%d rect %d,%d-%d,%d; frame visible=%d rect %d,%d-%d,%d style 0x%llx",
+			 (int)m_kind, (void*)m_pSC.p, m_scW, m_scH, m_scStereo, bFS, m_hTex[0], m_hTex[1],
+			 IsWindowVisible(m_hWndPopup), rp.left, rp.top, rp.right, rp.bottom, IsWindowVisible(hRoot), rr.left, rr.top, rr.right, rr.bottom, (unsigned long long)GetWindowLongPtrW(hRoot, GWL_STYLE));
+		if (m_kind == KindFullscreen && m_pOutput) {
+			DXGI_OUTPUT_DESC od = {};
+			m_pOutput->GetDesc(&od);
+			struct Z { int idx; HWND popup, root; int popupIdx, rootIdx; int shown; RECT mon; Impl* p; } z = { 0, m_hWndPopup, hRoot, 0, 0, 0, od.DesktopCoordinates, this };
+			EnumWindows(EnumZ, (LPARAM)&z);
+			DLog(L"    output desktop rect %d,%d-%d,%d; z-order index popup %d, frame %d (smaller is higher)", od.DesktopCoordinates.left, od.DesktopCoordinates.top, od.DesktopCoordinates.right, od.DesktopCoordinates.bottom, z.popupIdx, z.rootIdx);
+		}
+	}
+
+	HRESULT Present(HANDLE hLeft, HANDLE hRight, bool bVSync)
+	{
+		int why = 0; // 1 not ready, 2 open failed, 3 size mismatch, 4 error, 5 lock miss
+		HRESULT hr = PresentInner(hLeft, hRight, bVSync, why);
+		switch (why) {
+			case 0: m_cOk++; break;
+			case 1: m_cNotReady++; break;
+			case 2: m_cOpenFail++; break;
+			case 3: m_cMismatch++; break;
+			case 4: m_cErr++; DLog(L"CWinStereoPresenter: copy / present failed 0x%08x", hr); break;
+			case 5: m_cLockMiss++; break;
+		}
+		if (why == 0 || why == 4) {
+			m_hrLast = hr;
+		}
+		Diag(hLeft, hRight);
+		return hr;
+	}
+
+	HRESULT PresentInner(HANDLE hLeft, HANDLE hRight, bool bVSync, int& why)
+	{
+		std::unique_lock<std::mutex> lk(m_lock, std::try_to_lock);
+		if (!lk.owns_lock()) {
+			why = 5;
+			return S_FALSE;
+		}
+		if (!m_pSC || !m_pDev || m_bFailed) {
+			why = 1;
+			return S_FALSE;
+		}
+		if (m_bTexturesStale.exchange(false)) {
+			ReleaseTextures();
+		}
+		if (!OpenTextures(hLeft, hRight)) {
+			why = 2;
+			return S_FALSE;
+		}
+
+		CComPtr<ID3D11Texture2D> pBack;
+		HRESULT hr = m_pSC->GetBuffer(0, __uuidof(ID3D11Texture2D), (void**)&pBack);
+		if (FAILED(hr)) {
+			why = 4;
+			return hr;
+		}
+		D3D11_TEXTURE2D_DESC bd = {}, ed = {};
+		pBack->GetDesc(&bd);
+		m_pTex[0]->GetDesc(&ed);
+		if (ed.Width != bd.Width || ed.Height != bd.Height) {
+			why = 3;
+			return S_FALSE; // the eye images follow the swap chain size a frame later
+		}
+
+		D3D11_BOX box = { 0, 0, 0, ed.Width, ed.Height, 1 };
+		m_pCtx->CopySubresourceRegion(pBack, D3D11CalcSubresource(0, 0, 1), 0, 0, 0, m_pTex[0], 0, &box);
+		if (m_scStereo && bd.ArraySize >= 2) {
+			m_pCtx->CopySubresourceRegion(pBack, D3D11CalcSubresource(0, 1, 1), 0, 0, 0, m_pTex[1], 0, &box);
+		}
+
+		// the D3D9 side writes the next frame into the same textures: wait until the copies are done
+		if (m_pQuery) {
+			m_pCtx->End(m_pQuery);
+			m_pCtx->Flush();
+			const ULONGLONG t0 = GetTickCount64();
+			BOOL bDone = FALSE;
+			while (m_pCtx->GetData(m_pQuery, &bDone, sizeof(bDone), 0) == S_FALSE && GetTickCount64() - t0 < 50) {
+				Sleep(0);
+			}
+		}
+
+		pBack.Release(); // flip model: no reference to the back buffer may be held across Present
+		if (m_kind == KindFullscreen) {
+			// Fullscreen: DXGI waits for the window's thread (the UI thread) inside Present, and the UI thread can be waiting for the renderer
+			// thread (display change, leaving fullscreen) that called us: the renderer thread must never be inside Present. The copy is done
+			// and synchronized, so a worker thread presents it.
+			lk.unlock();
+			StartWorker();
+			{
+				std::lock_guard<std::mutex> lw(m_workMutex);
+				m_bWorkReq = true;
+			}
+			m_workCv.notify_one();
+			return S_OK;
+		}
+		hr = DoPresent(bVSync);
+		if (FAILED(hr)) {
+			why = 4;
+		}
+		return SUCCEEDED(hr) ? S_OK : hr;
+	}
+
+	// ---- fullscreen presenting worker
+	std::thread             m_worker;
+	std::mutex              m_workMutex;
+	std::condition_variable m_workCv;
+	bool                    m_bWorkReq = false;
+	bool                    m_bWorkStop = false;
+
+	void StartWorker()
+	{
+		if (!m_worker.joinable()) {
+			m_worker = std::thread([this]() { WorkerMain(); });
+		}
+	}
+
+	void StopWorker()
+	{
+		if (m_worker.joinable()) {
+			{
+				std::lock_guard<std::mutex> lw(m_workMutex);
+				m_bWorkStop = true;
+			}
+			m_workCv.notify_one();
+			m_worker.join();
+		}
+	}
+
+	void WorkerMain()
+	{
+		for (;;) {
+			{
+				std::unique_lock<std::mutex> lw(m_workMutex);
+				m_workCv.wait(lw, [this]() { return m_bWorkReq || m_bWorkStop; });
+				if (m_bWorkStop) {
+					return;
+				}
+				m_bWorkReq = false;
+			}
+			// the UI thread may be waiting for m_lock while DXGI waits for the UI thread: LockUI() answers DXGI's messages, this thread just waits
+			std::unique_lock<std::mutex> lk(m_lock);
+			if (m_pSC && m_pDev && !m_bFailed && m_kind == KindFullscreen) {
+				HRESULT hr = DoPresent(true);
+				if (FAILED(hr)) {
+					m_cErr++;
+					m_hrLast = hr;
+				}
+			}
+		}
+	}
+
+	// the swap chain's Present and what follows from its result; m_lock is held
+	HRESULT DoPresent(bool bVSync)
+	{
+		HRESULT hr = m_pSC->Present(bVSync || m_kind == KindFullscreen ? 1 : 0, 0);
+		int why = 0;
+		if (FAILED(hr)) {
+			why = 4;
+			if (!m_bPresentFailLogged.exchange(true)) {
+				BOOL bFS2 = FALSE;
+				m_pSC->GetFullscreenState(&bFS2, nullptr);
+				DXGI_SWAP_CHAIN_DESC1 sd = {};
+				m_pSC->GetDesc1(&sd);
+				DLog(L"CWinStereoPresenter: Present 0x%08x : fullscreen state %d, swap chain %ux%u stereo %d buffers %u flags 0x%x, device removed reason 0x%08x, thread %u", hr, bFS2, sd.Width, sd.Height, sd.Stereo, sd.BufferCount, sd.Flags, m_pDev->GetDeviceRemovedReason(), GetCurrentThreadId());
+			}
+		}
+		if (m_kind == KindFullscreen) {
+			BOOL bFS = FALSE;
+			m_pSC->GetFullscreenState(&bFS, nullptr);
+			if (!bFS && !m_bFSLost.exchange(true)) {
+				DLog(L"CWinStereoPresenter: Present 0x%08x, the swap chain is no longer fullscreen", hr);
+				RequestApply();
+			}
+		}
+		if (hr == DXGI_ERROR_DEVICE_REMOVED || hr == DXGI_ERROR_DEVICE_RESET) {
+			DLog(L"CWinStereoPresenter: Present : device lost 0x%08x, the 2D picture is used", hr);
+			m_bFailed = true;
+		}
+		(void)why;
+		return hr;
+	}
+
+	void RequestApply()
+	{
+		if (m_hWndChild && !m_bPending.exchange(true)) {
+			PostMessageW(m_hWndChild, WM_WS_APPLY, 0, 0);
+		}
+	}
+};
+
+// ---------------------------------------------------------------------------------------------------------------
+
+// Crash safety: a player that died while it had Windows' 3D display mode on leaves a registry note; the next player start switches it off.
+void CWinStereoPresenter::RecoverStereoSetting()
+{
+	HKEY hk = nullptr;
+	DWORD pid = 0, cb = sizeof(pid), type = 0;
+	if (RegOpenKeyExW(HKEY_CURRENT_USER, L"Software\\MPC-3D", 0, KEY_QUERY_VALUE | KEY_SET_VALUE, &hk) != ERROR_SUCCESS) {
+		return;
+	}
+	if (RegQueryValueExW(hk, L"WinStereoEnabledByPid", nullptr, &type, (BYTE*)&pid, &cb) == ERROR_SUCCESS && type == REG_DWORD) {
+		bool bAlive = false;
+		if (pid != GetCurrentProcessId()) {
+			HANDLE hp = OpenProcess(SYNCHRONIZE | PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
+			if (hp) {
+				bAlive = WaitForSingleObject(hp, 0) == WAIT_TIMEOUT;
+				CloseHandle(hp);
+			}
+		}
+		if (bAlive) {
+			DLog(L"CWinStereoPresenter::RecoverStereoSetting() : process %u that switched Windows' 3D display mode on is still running", pid);
+		} else {
+			DLog(L"CWinStereoPresenter::RecoverStereoSetting() : process %u switched Windows' 3D display mode on and is gone: switching it off", pid);
+			HMODULE hDXGI = LoadLibraryW(L"dxgi.dll");
+			typedef HRESULT (WINAPI* PFN)(REFIID, void**);
+			PFN pfn = hDXGI ? (PFN)GetProcAddress(hDXGI, "CreateDXGIFactory1") : nullptr;
+			CComPtr<IDXGIFactory1> pF;
+			if (pfn && SUCCEEDED(pfn(__uuidof(IDXGIFactory1), (void**)&pF))) {
+				CComPtr<IDXGIDisplayControl> pDC;
+				if (SUCCEEDED(pF->QueryInterface(__uuidof(IDXGIDisplayControl), (void**)&pDC))) {
+					pDC->SetStereoEnabled(FALSE);
+					DLog(L"CWinStereoPresenter::RecoverStereoSetting() : IsStereoEnabled=%d", pDC->IsStereoEnabled());
+				}
+			}
+			pF.Release();
+			if (hDXGI) {
+				FreeLibrary(hDXGI);
+			}
+			RegDeleteValueW(hk, L"WinStereoEnabledByPid");
+		}
+	}
+	RegCloseKey(hk);
+}
+
+CWinStereoPresenter::CWinStereoPresenter()
+	: m_p(std::make_shared<Impl>())
+{
+}
+
+CWinStereoPresenter::~CWinStereoPresenter()
+{
+	Destroy();
+}
+
+bool CWinStereoPresenter::Create(HWND hWndVideo)
+{
+	Impl& p = *m_p;
+	CWnd* pMain = AfxGetApp() ? AfxGetApp()->m_pMainWnd : nullptr;
+	if (!pMain || !pMain->m_hWnd) {
+		return false;
+	}
+	p.m_hWndVideoReq = hWndVideo;
+	p.m_bFailed = false;
+	if (p.m_bWanted.exchange(true)) {
+		return true; // already asked for
+	}
+
+	if (GetWindowThreadProcessId(pMain->m_hWnd, nullptr) == GetCurrentThreadId()) {
+		p.CreateOnUI();
+	} else {
+		// the windows must live on the main thread: ask it (no waiting, it may be waiting for this thread)
+		DLog(L"CWinStereoPresenter::Create() : from thread %u, the windows are made by the main thread", GetCurrentThreadId());
+		pMain->PostMessage(WM_RUN_ON_UI, (WPARAM)&Impl::RunCreateOnUI, (LPARAM) new std::shared_ptr<Impl>(m_p));
+	}
+	return !p.m_bFailed;
+}
+
+void CWinStereoPresenter::Destroy()
+{
+	Impl& p = *m_p;
+	p.m_bWanted = false; // a creation still on its way does nothing
+	if (!p.m_hWndChild && !p.m_hWndPopup) {
+		p.DestroyAll(); // nothing to ask the UI thread for
+		return;
+	}
+	if (GetCurrentThreadId() == p.m_dwUIThread || !IsWindow(p.m_hWndChild)) {
+		p.DestroyAll();
+	} else {
+		DWORD_PTR res = 0;
+		if (!SendMessageTimeoutW(p.m_hWndChild, WM_WS_DESTROY, 0, 0, SMTO_NORMAL, 3000, &res)) {
+			DLog(L"CWinStereoPresenter::Destroy() : the UI thread did not answer");
+		}
+	}
+}
+
+bool CWinStereoPresenter::IsUsable() const
+{
+	return m_p->m_bWanted && !m_p->m_bFailed;
+}
+
+void CWinStereoPresenter::SetTarget(const Params& params)
+{
+	Impl& p = *m_p;
+	bool bChanged;
+	{
+		std::lock_guard<std::mutex> lw(p.m_wantLock);
+		bChanged = p.m_want.hWndVideo != params.hWndVideo
+				   || p.m_want.luid.LowPart != params.luid.LowPart || p.m_want.luid.HighPart != params.luid.HighPart
+				   || !EqualRect(&p.m_want.rcWindow, &params.rcWindow)
+				   || p.m_want.bFullscreen != params.bFullscreen
+				   || fabs(p.m_want.fps - params.fps) > 0.01;
+		if (bChanged) {
+			p.m_want = params;
+		}
+	}
+	if (bChanged) {
+		p.RequestApply();
+	}
+}
+
+SIZE CWinStereoPresenter::GetTargetSize() const
+{
+	return { m_p->m_bufW.load(), m_p->m_bufH.load() };
+}
+
+void CWinStereoPresenter::InvalidateTextures()
+{
+	m_p->m_bTexturesStale = true;
+}
+
+bool CWinStereoPresenter::IsFullscreen() const
+{
+	return m_p->m_bInFullscreen.load();
+}
+
+HRESULT CWinStereoPresenter::Present(HANDLE hLeft, HANDLE hRight, bool bVSync)
+{
+	return m_p->Present(hLeft, hRight, bVSync);
+}

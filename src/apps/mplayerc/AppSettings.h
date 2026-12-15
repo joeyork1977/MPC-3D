@@ -144,6 +144,7 @@ enum : int {
 	STEREO3D_SBS_FULL,  // appended: ini values of the older modes stay valid
 	STEREO3D_SBS_HALF,
 	STEREO3D_FRAMEPACKED_CUSTOM, // HDMI frame packed layout as a normal 1920x2205 display mode
+	STEREO3D_FRAMEPACKED_WIN,    // Windows (DXGI 1.2) stereo swap chain: the driver sends the HDMI 3D signalling (AMD, Intel)
 };
 
 // Enumeration for MCE remote control (careful : add 0x010000 for all keys!)
@@ -627,7 +628,7 @@ public:
 	bool			bFPStepAside = false; // runtime only (not saved): the frame packed mode steps aside for the current file (see CMainFrame::m_bFPStepAside)
 	// the modes drawn by our EVR (CP) renderer from the video's eye layout: the MVC decoder's top/bottom output, or a side by side /
 	// top-bottom file
-	static bool Stereo3DNeedsEvrMvc(int mode) { return mode == STEREO3D_FRAMEPACKED_NV || mode == STEREO3D_SBS_FULL || mode == STEREO3D_SBS_HALF || mode == STEREO3D_FRAMEPACKED_CUSTOM; }
+	static bool Stereo3DNeedsEvrMvc(int mode) { return mode == STEREO3D_FRAMEPACKED_NV || mode == STEREO3D_SBS_FULL || mode == STEREO3D_SBS_HALF || mode == STEREO3D_FRAMEPACKED_CUSTOM || mode == STEREO3D_FRAMEPACKED_WIN; }
 	// renderer and MVC decoder setting from before Frame packed switched them (-1: nothing to restore)
 	int				iFramePackedPrevRenderer;
 	bool			bFramePackedPrevMvc;
