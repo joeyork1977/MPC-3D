@@ -39,7 +39,7 @@ Right-click the picture and choose **Stereo 3D Mode**. The menu lists these entr
 10. **Side by side, half (1920x1080)**
 11. Swap Left/Right
 12. File layout (if not detected): Auto, 2D, Side by side, Top-bottom (see [3D source layout](#3d-source-layout))
-13. Subtitles: Auto, split per eye, left copy in both eyes, whole in both eyes; 3D subtitle depth + / - (see [3D source layout](#3d-source-layout))
+13. 3D subtitles: Auto, Split per eye, Left copy in both eyes, Whole in both eyes; Depth + / - (see [3D source layout](#3d-source-layout))
 
 Auto through OverUnder are MPC-BE's own modes. The four modes added by MPC-3D are the ones in bold, numbers 7 to 10.
 
@@ -88,7 +88,7 @@ If the guess is wrong or missing (some files have only "3D" in their name), righ
 
 With a normal 3D TV, a side-by-side or top-bottom file can also be played in 2D with the TV's own SBS or OU mode; the picture is the same. The MPC-3D modes add automatic 3D switching (frame packed), subtitles and on-screen messages drawn correctly in each eye, and conversion for displays that take only one layout (use full side by side to keep all the detail).
 
-Picture subtitles (Blu-ray PGS, DVD VobSub) in a side-by-side or top-bottom file are made either in the layout of the video, with one copy of each line per half, or flat, one copy over the whole frame, sometimes both in the same file. With **Subtitles: Auto** MPC-3D looks at each subtitle picture once: two copies that line up are split per eye; two copies that do not line up use the left copy in both eyes; a flat one is drawn whole in each eye. You can force one of the three in the **Stereo 3D Mode** menu: **split per eye**, **left copy in both eyes**, **whole in both eyes**. Text subtitles (`.srt`, `.ass`) are flat and are drawn whole. **3D subtitle depth** (Ctrl+Alt+Up / Down, steps of 2 pixels, 0 = at screen level, positive = in front of it) moves the flat or left-copy subtitle in depth; it does not apply to split copies. 3D Blu-ray and MVC subtitles are never split and keep the disc's depth.
+Picture subtitles (Blu-ray PGS, DVD VobSub) in a side-by-side or top-bottom file are made either in the layout of the video, with one copy of each line per half, or flat, one copy over the whole frame, sometimes both in the same file. With **3D subtitles**, **Auto** MPC-3D looks at each subtitle picture once: two copies that line up are split per eye; two copies that do not line up use the left copy in both eyes; a flat one is drawn whole in each eye. You can force one of the three in **Stereo 3D Mode**, **3D subtitles**: **split per eye**, **left copy in both eyes**, **whole in both eyes**. Text subtitles (`.srt`, `.ass`) are flat and are drawn whole. **Depth** (Ctrl+Alt+Up / Down, steps of 2 pixels, 0 = at screen level, positive = in front of it) moves the flat or left-copy subtitle in depth; it does not apply to split copies. 3D Blu-ray and MVC subtitles are never split and keep the disc's depth.
 
 Compared with your TV's own SBS or TB mode, this gives you automatic 3D switching in the frame-packed modes, and subtitles drawn by the player appear correctly in each eye. The picture quality is the same: a half format has half the resolution per eye either way.
 
@@ -108,7 +108,7 @@ Compared with your TV's own SBS or TB mode, this gives you automatic 3D switchin
 ## Install
 
 1. Download `MPC-3D.0.1.0.beta.x64.exe`. It is attached to the GitHub Releases page when a release is published.
-2. Run it. It installs into Program Files as MPC-3D. If MPC-BE is already installed, it stays alongside it and is not touched.
+2. Run it. It installs into Program Files as MPC-3D. If MPC-BE is installed, it is left as it is: MPC-3D has its own folder, settings and Start menu entry, and both can be used side by side.
 3. The installer includes libbluray with its BD-J jars, and the Intel Media SDK decoder DLL (`libmfxsw64.dll`) used by the MVC 3D decoder. It does not include Java.
 4. The installer has a "3D requirements" page. It appears only when Java or 3D Vision is missing, and it has clickable links.
 5. The installer is not code-signed, so Windows SmartScreen may say "Windows protected your PC". Choose **More info**, then **Run anyway**.
@@ -196,7 +196,7 @@ Please report it as an issue.
 The layout was not found or was guessed wrong. Choose the right one under **Stereo 3D Mode**, **File layout (if not detected)**.
 
 **Subtitles appear twice in each eye, or cut in half.**
-Choose **Subtitles: whole in both eyes** (cut in half), **left copy in both eyes** (twice, copies out of line) or **split per eye** (twice) in the **Stereo 3D Mode** menu.
+Under **Stereo 3D Mode**, **3D subtitles**, choose **Whole in both eyes** (cut in half), **Left copy in both eyes** (twice, copies out of line) or **Split per eye** (twice).
 
 **The custom mode shows only the top picture, or stays 2D.**
 Your display needs the HDMI 3D flag, which the custom mode cannot send. Use the NVIDIA mode, or use the SBS or OverUnder modes with the TV's own 3D setting.

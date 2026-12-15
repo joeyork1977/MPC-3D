@@ -1745,12 +1745,16 @@ BEGIN
                 MENUITEM "Top-bottom",                  ID_STEREO3D_SOURCE_TB
             END
             MENUITEM SEPARATOR
-            MENUITEM "Subtitles: Auto",           ID_STEREO3D_SUBS_AUTO
-            MENUITEM "Subtitles: split per eye",  ID_STEREO3D_SUBS_SPLIT
-            MENUITEM "Subtitles: left copy in both eyes", ID_STEREO3D_SUBS_LEFT
-            MENUITEM "Subtitles: whole in both eyes", ID_STEREO3D_SUBS_WHOLE
-            MENUITEM "3D subtitle depth +",       ID_STEREO3D_SUBS_DEPTH_INC
-            MENUITEM "3D subtitle depth -",       ID_STEREO3D_SUBS_DEPTH_DEC
+            POPUP "3D subtitles"
+            BEGIN
+                MENUITEM "Auto",                        ID_STEREO3D_SUBS_AUTO
+                MENUITEM "Split per eye",               ID_STEREO3D_SUBS_SPLIT
+                MENUITEM "Left copy in both eyes",      ID_STEREO3D_SUBS_LEFT
+                MENUITEM "Whole in both eyes",          ID_STEREO3D_SUBS_WHOLE
+                MENUITEM SEPARATOR
+                MENUITEM "Depth +",                     ID_STEREO3D_SUBS_DEPTH_INC
+                MENUITEM "Depth -",                     ID_STEREO3D_SUBS_DEPTH_DEC
+            END
         END
         MENUITEM SEPARATOR
         POPUP "항상 위에 유지"
@@ -1944,12 +1948,16 @@ BEGIN
                 MENUITEM "Top-bottom",                  ID_STEREO3D_SOURCE_TB
             END
             MENUITEM SEPARATOR
-            MENUITEM "Subtitles: Auto",           ID_STEREO3D_SUBS_AUTO
-            MENUITEM "Subtitles: split per eye",  ID_STEREO3D_SUBS_SPLIT
-            MENUITEM "Subtitles: left copy in both eyes", ID_STEREO3D_SUBS_LEFT
-            MENUITEM "Subtitles: whole in both eyes", ID_STEREO3D_SUBS_WHOLE
-            MENUITEM "3D subtitle depth +",       ID_STEREO3D_SUBS_DEPTH_INC
-            MENUITEM "3D subtitle depth -",       ID_STEREO3D_SUBS_DEPTH_DEC
+            POPUP "3D subtitles"
+            BEGIN
+                MENUITEM "Auto",                        ID_STEREO3D_SUBS_AUTO
+                MENUITEM "Split per eye",               ID_STEREO3D_SUBS_SPLIT
+                MENUITEM "Left copy in both eyes",      ID_STEREO3D_SUBS_LEFT
+                MENUITEM "Whole in both eyes",          ID_STEREO3D_SUBS_WHOLE
+                MENUITEM SEPARATOR
+                MENUITEM "Depth +",                     ID_STEREO3D_SUBS_DEPTH_INC
+                MENUITEM "Depth -",                     ID_STEREO3D_SUBS_DEPTH_DEC
+            END
         END
         MENUITEM SEPARATOR
         MENUITEM "속성(&R)",                    ID_FILE_PROPERTIES
@@ -2052,12 +2060,16 @@ BEGIN
                     MENUITEM "Top-bottom",                  ID_STEREO3D_SOURCE_TB
                 END
                 MENUITEM SEPARATOR
-                MENUITEM "Subtitles: Auto",           ID_STEREO3D_SUBS_AUTO
-                MENUITEM "Subtitles: split per eye",  ID_STEREO3D_SUBS_SPLIT
-                MENUITEM "Subtitles: left copy in both eyes", ID_STEREO3D_SUBS_LEFT
-                MENUITEM "Subtitles: whole in both eyes", ID_STEREO3D_SUBS_WHOLE
-                MENUITEM "3D subtitle depth +",       ID_STEREO3D_SUBS_DEPTH_INC
-                MENUITEM "3D subtitle depth -",       ID_STEREO3D_SUBS_DEPTH_DEC
+                POPUP "3D subtitles"
+                BEGIN
+                    MENUITEM "Auto",                        ID_STEREO3D_SUBS_AUTO
+                    MENUITEM "Split per eye",               ID_STEREO3D_SUBS_SPLIT
+                    MENUITEM "Left copy in both eyes",      ID_STEREO3D_SUBS_LEFT
+                    MENUITEM "Whole in both eyes",          ID_STEREO3D_SUBS_WHOLE
+                    MENUITEM SEPARATOR
+                    MENUITEM "Depth +",                     ID_STEREO3D_SUBS_DEPTH_INC
+                    MENUITEM "Depth -",                     ID_STEREO3D_SUBS_DEPTH_DEC
+                END
             END
             MENUITEM SEPARATOR
             POPUP "항상 위에 유지"
@@ -2149,12 +2161,16 @@ BEGIN
                 MENUITEM "Top-bottom",                  ID_STEREO3D_SOURCE_TB
             END
             MENUITEM SEPARATOR
-            MENUITEM "Subtitles: Auto",           ID_STEREO3D_SUBS_AUTO
-            MENUITEM "Subtitles: split per eye",  ID_STEREO3D_SUBS_SPLIT
-            MENUITEM "Subtitles: left copy in both eyes", ID_STEREO3D_SUBS_LEFT
-            MENUITEM "Subtitles: whole in both eyes", ID_STEREO3D_SUBS_WHOLE
-            MENUITEM "3D subtitle depth +",       ID_STEREO3D_SUBS_DEPTH_INC
-            MENUITEM "3D subtitle depth -",       ID_STEREO3D_SUBS_DEPTH_DEC
+            POPUP "3D subtitles"
+            BEGIN
+                MENUITEM "Auto",                        ID_STEREO3D_SUBS_AUTO
+                MENUITEM "Split per eye",               ID_STEREO3D_SUBS_SPLIT
+                MENUITEM "Left copy in both eyes",      ID_STEREO3D_SUBS_LEFT
+                MENUITEM "Whole in both eyes",          ID_STEREO3D_SUBS_WHOLE
+                MENUITEM SEPARATOR
+                MENUITEM "Depth +",                     ID_STEREO3D_SUBS_DEPTH_INC
+                MENUITEM "Depth -",                     ID_STEREO3D_SUBS_DEPTH_DEC
+            END
         END
         MENUITEM SEPARATOR
         MENUITEM "속성(&R)",                    ID_FILE_PROPERTIES
@@ -3058,8 +3074,8 @@ BEGIN
     IDS_STEREO3D_SOURCE_AUTO_SBS "Auto (side by side)"
     IDS_STEREO3D_SOURCE_AUTO_TB "Auto (top-bottom)"
     IDS_STEREO3D_SOURCE_AUTO "Source: Auto"
-    IDS_STEREO3D_SUBS_AUTO_WHOLE "Subtitles: Auto (whole in both eyes)"
-    IDS_STEREO3D_SUBS_AUTO_PICTURE "Subtitles: Auto (decided for each subtitle picture)"
+    IDS_STEREO3D_SUBS_AUTO_WHOLE "Auto (whole in both eyes)"
+    IDS_STEREO3D_SUBS_AUTO_PICTURE "Auto (decided for each subtitle picture)"
     IDS_STEREO3D_SUBS_OSD_AUTO "3D subtitles: Auto"
     IDS_STEREO3D_SUBS_OSD_WHOLE "3D subtitles: whole in both eyes"
     IDS_STEREO3D_SUBS_OSD_SPLIT "3D subtitles: split per eye"
