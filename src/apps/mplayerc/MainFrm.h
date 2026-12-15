@@ -498,6 +498,9 @@ private:
 
 	// Stereo 3D source layout (side by side / top-bottom file) for the MPC-3D output modes (renderer: Stereo3DSettings::iSourceLayout)
 	int  m_iStereo3DDetected = 0;          // STEREO3D_SRC_*: layout found in the opened file (stream property, else file name)
+	bool m_bStereo3DUndetected = false;    // a plain file in which no layout was found (a kept layout applies)
+	bool m_bStereo3DSourceCarried = false; // iStereo3DSource was kept from earlier files, not picked for this one
+	int  GetEffectiveStereo3DSource() const;
 	bool m_bStereo3DDetectedSwap = false;  // the detected layout has the right eye first
 	bool m_bSubtitlePictureBased = false;  // the current subtitle stream is picture-based (VobSub, PGS/DVB): authored in the layout of the video
 	bool m_bStereo3DReopen = false;        // the file is reopened by the player (renderer switch): keep the manual choice
@@ -559,6 +562,9 @@ private:
 	// CheckElevatedPrograms() is started by TIMER_ELEVATED_CHECK: at startup and on a switch to one of the modes (always), and 0.7 s after
 	// the window moved to another monitor (only while no box has been shown in this session).
 	bool		IsFramePackedDispModeSelected() const;
+	// the File layout "Auto" menu text: plain (as loaded from the menu resource) or naming the detected layout
+	CString		m_strStereo3DAutoText;
+	CString		GetStereo3DAutoText() const;
 	void		CheckElevatedPrograms(bool bOnlyIfNotShown);
 	void		RefreshPausedPicture();
 	bool		m_bElevatedWarnShown = false;   // the box was shown in this session

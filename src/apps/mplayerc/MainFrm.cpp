@@ -4403,6 +4403,17 @@ void CMainFrame::OnInitMenuPopup(CMenu* pPopupMenu, UINT nIndex, BOOL bSysMenu)
 	// MPC-3D: the update check looks for MPC-BE releases
 	pPopupMenu->DeleteMenu(ID_HELP_CHECKFORUPDATE, MF_BYCOMMAND);
 
+	// MPC-3D: the File layout "Auto" item names what was detected, e.g. "Auto (side by side)". Set it here, before the menu (and its
+	// File layout submenu) is measured: set later by the submenu's update handler, the longer text did not fit the menu width.
+	// MF_BYCOMMAND also finds the item inside a submenu.
+	if (pPopupMenu->GetMenuState(ID_STEREO3D_SOURCE_AUTO, MF_BYCOMMAND) != UINT(-1)) {
+		if (m_strStereo3DAutoText.IsEmpty()) {
+			pPopupMenu->GetMenuStringW(ID_STEREO3D_SOURCE_AUTO, m_strStereo3DAutoText, MF_BYCOMMAND); // the plain (translated) "Auto"
+		}
+		const UINT state = pPopupMenu->GetMenuState(ID_STEREO3D_SOURCE_AUTO, MF_BYCOMMAND) & (MF_CHECKED | MF_GRAYED | MF_DISABLED);
+		pPopupMenu->ModifyMenuW(ID_STEREO3D_SOURCE_AUTO, MF_BYCOMMAND | MF_STRING | state, ID_STEREO3D_SOURCE_AUTO, GetStereo3DAutoText());
+	}
+
 	UINT uiMenuCount = pPopupMenu->GetMenuItemCount();
 	if (uiMenuCount == UINT(-1)) {
 		return;
@@ -8655,6 +8666,20 @@ void CMainFrame::DetectStereo3DSource()
 	if (m_iStereo3DDetected == STEREO3D_SRC_AUTO && !bMvc) {
 		m_iStereo3DDetected = Stereo3DSourceFromFileName(path);
 	}
+	// a plain file in which neither the stream nor the name tells the layout: a layout kept from earlier files applies to it
+	m_bStereo3DUndetected = (m_iStereo3DDetected == STEREO3D_SRC_AUTO && !bMvc);
+}
+
+// The layout picked by hand that is in effect for the current file: one picked for this file always; one kept from earlier files
+// (setting "keep ... for the next files") only when nothing was detected in this file, so tagged / named files, MVC and discs
+// keep their own layout.
+int CMainFrame::GetEffectiveStereo3DSource() const
+{
+	const int src = AfxGetAppSettings().iStereo3DSource;
+	if (src != STEREO3D_SRC_AUTO && m_bStereo3DSourceCarried && !m_bStereo3DUndetected) {
+		return STEREO3D_SRC_AUTO;
+	}
+	return src;
 }
 
 // Copies the source layout part of the Stereo 3D state into the renderer settings: layout (manual choice, else what was
@@ -8664,8 +8689,9 @@ void CMainFrame::FillStereo3DSource(Stereo3DSettings& sets) const
 {
 	const CAppSettings& s = AfxGetAppSettings();
 
-	const bool bManual = s.iStereo3DSource != STEREO3D_SRC_AUTO;
-	const int layout = bManual ? s.iStereo3DSource : m_iStereo3DDetected;
+	const int src = GetEffectiveStereo3DSource();
+	const bool bManual = src != STEREO3D_SRC_AUTO;
+	const int layout = bManual ? src : m_iStereo3DDetected;
 
 	sets.iSourceLayout = layout;
 	// the right eye first in the file (detected) and Swap Left/Right; only for an explicit side by side / top-bottom layout
@@ -8742,17 +8768,23 @@ bool CMainFrame::IsMPC3DModeSelected() const
 void CMainFrame::OnUpdateViewStereo3DSource(CCmdUI* pCmdUI)
 {
 	const int layout = pCmdUI->m_nID - ID_STEREO3D_SOURCE_AUTO; // STEREO3D_SRC_*
-	SetMenuRadioCheck(pCmdUI, AfxGetAppSettings().iStereo3DSource == layout);
+	SetMenuRadioCheck(pCmdUI, GetEffectiveStereo3DSource() == layout);
 	pCmdUI->Enable(IsMPC3DModeSelected());
 
-	if (layout == STEREO3D_SRC_AUTO) {
-		// show what Auto found in the file
-		if (m_iStereo3DDetected == STEREO3D_SRC_SBS) {
-			pCmdUI->SetText(ResStr(IDS_STEREO3D_SOURCE_AUTO_SBS));
-		} else if (m_iStereo3DDetected == STEREO3D_SRC_TB) {
-			pCmdUI->SetText(ResStr(IDS_STEREO3D_SOURCE_AUTO_TB));
-		}
+	if (layout == STEREO3D_SRC_AUTO && !m_strStereo3DAutoText.IsEmpty()) {
+		pCmdUI->SetText(GetStereo3DAutoText()); // show what Auto found in the file (plain "Auto" when nothing, also after a 3D file)
 	}
+}
+
+CString CMainFrame::GetStereo3DAutoText() const
+{
+	if (m_iStereo3DDetected == STEREO3D_SRC_SBS) {
+		return ResStr(IDS_STEREO3D_SOURCE_AUTO_SBS);
+	}
+	if (m_iStereo3DDetected == STEREO3D_SRC_TB) {
+		return ResStr(IDS_STEREO3D_SOURCE_AUTO_TB);
+	}
+	return m_strStereo3DAutoText;
 }
 
 void CMainFrame::OnViewStereo3DSource(UINT nID)
@@ -8761,6 +8793,7 @@ void CMainFrame::OnViewStereo3DSource(UINT nID)
 	ASSERT(layout >= STEREO3D_SRC_AUTO && layout <= STEREO3D_SRC_TB);
 
 	AfxGetAppSettings().iStereo3DSource = layout;
+	m_bStereo3DSourceCarried = false; // picked for this file: applies whatever was detected
 	ApplyStereo3DSource(true); // does not change the renderer or decoder: the output modes do that
 }
 
@@ -11479,7 +11512,9 @@ void CMainFrame::SetDefaultWindowRect(int iMonitor, const bool bLastCall)
 	if (s.HasFixedWindowSize()) {
 		windowSize = s.sizeFixedWindow;
 	}
-	else if (s.nStartupWindowMode == STARTUPWND_REMLAST) {
+	else if (s.nStartupWindowMode == STARTUPWND_REMLAST && szLastWindowSize.cx > 0 && szLastWindowSize.cy > 0) {
+		// MPC-3D: only once a size was saved; on the first run (0 x 0, remember size is on by default) the default size below, so the
+		// window is large enough for the logo instead of collapsing to its minimum
 		windowSize = szLastWindowSize;
 	}
 	else if (s.nStartupWindowMode == STARTUPWND_SPECIFIED) {
@@ -19296,6 +19331,8 @@ void CMainFrame::OpenMedia(std::unique_ptr<OpenMediaData> pOMD)
 			s.iStereo3DSource = STEREO3D_SRC_AUTO;
 			s.iStereo3DSubtitles = 0;
 		}
+		m_bStereo3DSourceCarried = (s.iStereo3DSource != STEREO3D_SRC_AUTO); // kept from earlier files: only if nothing is detected
+		m_bStereo3DUndetected = false; // set by DetectStereo3DSource()
 		m_bSubtitlePictureBased = false; // set again when the subtitle stream is chosen
 		m_iStereo3DDetected = STEREO3D_SRC_AUTO;
 		m_bStereo3DDetectedSwap = false;

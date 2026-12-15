@@ -766,7 +766,7 @@ void CAppSettings::ResetSettings()
 	iStereo3DSource = STEREO3D_SRC_AUTO;
 	iStereo3DSubtitles = 0;
 	iStereo3DSubtitleDepth = 0;
-	bStereo3DKeepSource = false;
+	bStereo3DKeepSource = false; // when on, only used for files in which no layout is detected (MainFrm GetEffectiveStereo3DSource)
 	iFramePackedPrevRenderer = -1;
 	bFramePackedPrevMvc = false;
 

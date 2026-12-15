@@ -121,7 +121,11 @@ Compared with your TV's own SBS or TB mode, this gives you automatic 3D switchin
 
 1. Download `MPC-3D.0.1.0.beta.x64.exe`. It is attached to the GitHub Releases page when a release is published.
 2. Run it. It installs into Program Files as MPC-3D. If MPC-BE is installed, it is left as it is: MPC-3D has its own folder, settings and Start menu entry, and both can be used side by side.
-3. The installer includes libbluray with its BD-J jars, and the Intel Media SDK decoder DLL (`libmfxsw64.dll`) used by the MVC 3D decoder. It does not include Java.
+3. The installer includes libbluray with its BD-J jars. It does not include Java. On its components page:
+   - **MVC 3D decoder** (selected): the Intel Media SDK decoder DLL (`libmfxsw64.dll`), which decodes the 3D of 3D Blu-ray discs and MVC files. Without it they play in 2D.
+   - **Additional languages** (not selected): menus and dialogs in other languages. English is always included.
+
+   A description of the highlighted component or task is shown under the list.
 4. The installer has a "3D requirements" page. It appears only when Java or 3D Vision is missing, and it has clickable links.
 5. The installer is not code-signed, so Windows SmartScreen may say "Windows protected your PC". Choose **More info**, then **Run anyway**.
 
@@ -189,7 +193,7 @@ Go to Options, then **Playback**, then the **DVD-Video** page. MPC-3D adds three
 
 - **Blu-ray: show the disc menu (otherwise play the main movie)**. On by default.
 - **Blu-ray: let MPC-3D choose the subtitles (else follow the disc)**. Off by default, so the disc menu's own subtitle choice is followed.
-- **3D: keep a source layout or subtitle layout picked by hand for the next files**. Off by default, so a **File layout** or **Subtitles** choice applies to the current file only. Turn it on for a folder of untagged side-by-side files, for example.
+- **3D: use a file layout picked by hand also for the next files in which none is detected; keep the 3D subtitle choice**. Off by default, so a hand pick applies to the current file only. Turned on, pick **Side by side** once for an untagged file, and the next untagged files play the same way; files whose layout is detected (from the file's 3D tag or its name), MVC files and discs keep their own.
 
 Other changes from MPC-BE:
 
@@ -208,7 +212,7 @@ Finish every page of the 3D Vision setup wizard. Make sure the player is in full
 Please report it as an issue.
 
 **A side-by-side or top-bottom file shows both halves in each eye, or a 2D file is split in half.**
-The layout was not found or was guessed wrong. Choose the right one under **Stereo 3D Mode**, **File layout (if not detected)**.
+The layout was not found or was guessed wrong. Choose the right one under **Stereo 3D Mode**, **File layout (if not detected)**. **Auto** with nothing after it means the file has no 3D tag and its name has no layout word (such as SBS or TAB). To have a hand pick carry over to the next such files, turn on the setting under [Settings specific to MPC-3D](#settings-specific-to-mpc-3d).
 
 **Subtitles appear twice in each eye, or cut in half.**
 Under **Stereo 3D Mode**, **3D subtitles**, choose **Whole in both eyes** (cut in half), **Left copy in both eyes** (twice, copies out of line) or **Split per eye** (twice).

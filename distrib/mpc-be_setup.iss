@@ -197,10 +197,10 @@ Name: custom;  Description: {cm:types_CustomInstallation}; Flags: iscustom
 
 [Components]
 Name: "main";          Description: "{#Description}";           Types: default custom; Flags: fixed
+Name: "intel_msdk";    Description: "{cm:comp_intel_msdk}";     Types: default custom; Flags: disablenouninstallwarning;
 #ifdef localize
-Name: "mpcresources";  Description: "{cm:comp_mpcresources}";   Types: default custom; Flags: disablenouninstallwarning
+Name: "mpcresources";  Description: "{cm:comp_mpcresources}";   Types: custom;         Flags: disablenouninstallwarning
 #endif
-Name: "intel_msdk";    Description: "{cm:comp_intel_msdk}";     Types: custom;         Flags: disablenouninstallwarning;
 
 [Tasks]
 Name: desktopicon;              Description: {cm:CreateDesktopIcon};     GroupDescription: {cm:AdditionalIcons}
@@ -662,6 +662,14 @@ end;
 
 procedure CurPageChanged(CurPageID: Integer); 
   begin 
+  // MPC-3D: the keyboard focus on the accept / do not accept choice, so the arrow keys switch between them (not on the licence text)
+  if CurPageID = wpLicense then
+  begin
+    if WizardForm.LicenseAcceptedRadio.Checked then
+      WizardForm.ActiveControl := WizardForm.LicenseAcceptedRadio
+    else
+      WizardForm.ActiveControl := WizardForm.LicenseNotAcceptedRadio;
+  end;
   if CurPageID = wpReady then 
   begin 
   if GetCustomTask(0) then 
@@ -781,8 +789,58 @@ begin
   end;
 end;
 
+// MPC-3D: a description under the components list for the highlighted component
+var
+  ComponentInfo: TNewStaticText;
+
+procedure UpdateComponentInfo();
+var
+  Caption: String;
+begin
+  if WizardForm.ComponentsList.ItemIndex < 0 then
+  begin
+    ComponentInfo.Caption := ExpandConstant('{cm:comp_info_hint}');
+    Exit;
+  end;
+  Caption := WizardForm.ComponentsList.ItemCaption[WizardForm.ComponentsList.ItemIndex];
+  if Caption = ExpandConstant('{cm:comp_intel_msdk}') then
+    ComponentInfo.Caption := ExpandConstant('{cm:comp_intel_msdk_info}')
+  else if Caption = ExpandConstant('{cm:comp_mpcresources}') then
+    ComponentInfo.Caption := ExpandConstant('{cm:comp_mpcresources_info}')
+  else
+    ComponentInfo.Caption := ExpandConstant('{cm:comp_main_info}');
+end;
+
+procedure ComponentsListClick(Sender: TObject);
+begin
+  UpdateComponentInfo();
+end;
+
+var
+  TaskInfo: TNewStaticText;
+
+procedure UpdateTaskInfo();
+var
+  Caption: String;
+begin
+  TaskInfo.Caption := ExpandConstant('{cm:task_info_hint}');
+  if WizardForm.TasksList.ItemIndex < 0 then
+    Exit;
+  Caption := WizardForm.TasksList.ItemCaption[WizardForm.TasksList.ItemIndex];
+  if Caption = ExpandConstant('{cm:tsk_LongPathsEnable}') then
+    TaskInfo.Caption := ExpandConstant('{cm:task_longpaths_info}')
+  else if Caption = ExpandConstant('{cm:tsk_ResetSettings}') then
+    TaskInfo.Caption := ExpandConstant('{cm:task_reset_info}');
+end;
+
+procedure TasksListClick(Sender: TObject);
+begin
+  UpdateTaskInfo();
+end;
+
 procedure InitializeWizard();
 Var
+  ListBottom : Integer;
   DeltaY : Integer;
   Idx : Integer;
   Path : String;
@@ -791,6 +849,34 @@ begin
   DeltaY := ScaleY(1);
 
   WizardForm.ComponentsList.Height := WizardForm.ComponentsList.Height + DeltaY;
+
+  // MPC-3D: the list only as tall as its few items, the rest of the space for the description of the highlighted component
+  ListBottom := WizardForm.ComponentsList.Top + WizardForm.ComponentsList.Height;
+  WizardForm.ComponentsList.Height := ScaleY(22) * WizardForm.ComponentsList.Items.Count + ScaleY(8);
+  ComponentInfo := TNewStaticText.Create(WizardForm);
+  ComponentInfo.Parent := WizardForm.ComponentsList.Parent;
+  ComponentInfo.Left := WizardForm.ComponentsList.Left;
+  ComponentInfo.Top := WizardForm.ComponentsList.Top + WizardForm.ComponentsList.Height + ScaleY(8);
+  ComponentInfo.Width := WizardForm.ComponentsList.Width;
+  ComponentInfo.Height := ListBottom - ComponentInfo.Top;
+  ComponentInfo.AutoSize := False;
+  ComponentInfo.WordWrap := True;
+  WizardForm.ComponentsList.OnClick := @ComponentsListClick;
+  UpdateComponentInfo();
+
+  // MPC-3D: the same for the tasks page
+  ListBottom := WizardForm.TasksList.Top + WizardForm.TasksList.Height;
+  WizardForm.TasksList.Height := WizardForm.TasksList.Height - ScaleY(80);
+  TaskInfo := TNewStaticText.Create(WizardForm);
+  TaskInfo.Parent := WizardForm.TasksList.Parent;
+  TaskInfo.Left := WizardForm.TasksList.Left;
+  TaskInfo.Top := WizardForm.TasksList.Top + WizardForm.TasksList.Height + ScaleY(8);
+  TaskInfo.Width := WizardForm.TasksList.Width;
+  TaskInfo.Height := ListBottom - TaskInfo.Top;
+  TaskInfo.AutoSize := False;
+  TaskInfo.WordWrap := True;
+  WizardForm.TasksList.OnClick := @TasksListClick;
+  UpdateTaskInfo();
 
   //Idx := WizardForm.ComponentsList.Items.IndexOf(ExpandConstant('{cm:comp_intel_msdk}'));
   //WizardForm.ComponentsList.Checked[Idx] := False;
