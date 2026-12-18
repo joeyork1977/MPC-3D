@@ -571,7 +571,7 @@ void CAppSettings::ResetSettings()
 	fullScreenModes.bEnabled = FALSE;
 	fullScreenModes.bApplyDefault = false;
 
-	fExitFullScreenAtTheEnd = true;
+	fExitFullScreenAtTheEnd = false; // MPC-3D: stay full screen; a TV set to split SBS/OU by hand would split the window
 	fExitFullScreenAtFocusLost = false;
 	fRestoreResAfterExit = true;
 	sizeAspectRatio.cx = 0;

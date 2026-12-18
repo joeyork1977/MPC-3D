@@ -1734,7 +1734,7 @@ BEGIN
             MENUITEM "OverUnder",                   ID_STEREO3D_OVERUNDER
             MENUITEM "Pakowane klatki (NVIDIA 3D Vision)", ID_STEREO3D_FRAMEPACKED_NV
             MENUITEM "Frame packed (custom 1920x2205 resolution)", ID_STEREO3D_FRAMEPACKED_CUSTOM
-            MENUITEM "Frame packed (Windows stereo: AMD, Intel)", ID_STEREO3D_FRAMEPACKED_WIN
+            MENUITEM "Frame packed (AMD, Intel before 12th Gen)", ID_STEREO3D_FRAMEPACKED_WIN
             MENUITEM "Side by side, full (3840x1080)", ID_STEREO3D_SBS_FULL
             MENUITEM "Side by side, half (1920x1080)", ID_STEREO3D_SBS_HALF
             MENUITEM SEPARATOR
@@ -1938,7 +1938,7 @@ BEGIN
             MENUITEM "OverUnder",                   ID_STEREO3D_OVERUNDER
             MENUITEM "Pakowane klatki (NVIDIA 3D Vision)", ID_STEREO3D_FRAMEPACKED_NV
             MENUITEM "Frame packed (custom 1920x2205 resolution)", ID_STEREO3D_FRAMEPACKED_CUSTOM
-            MENUITEM "Frame packed (Windows stereo: AMD, Intel)", ID_STEREO3D_FRAMEPACKED_WIN
+            MENUITEM "Frame packed (AMD, Intel before 12th Gen)", ID_STEREO3D_FRAMEPACKED_WIN
             MENUITEM "Side by side, full (3840x1080)", ID_STEREO3D_SBS_FULL
             MENUITEM "Side by side, half (1920x1080)", ID_STEREO3D_SBS_HALF
             MENUITEM SEPARATOR
@@ -2051,7 +2051,7 @@ BEGIN
                 MENUITEM "OverUnder",                   ID_STEREO3D_OVERUNDER
                 MENUITEM "Pakowane klatki (NVIDIA 3D Vision)", ID_STEREO3D_FRAMEPACKED_NV
                 MENUITEM "Frame packed (custom 1920x2205 resolution)", ID_STEREO3D_FRAMEPACKED_CUSTOM
-                MENUITEM "Frame packed (Windows stereo: AMD, Intel)", ID_STEREO3D_FRAMEPACKED_WIN
+                MENUITEM "Frame packed (AMD, Intel before 12th Gen)", ID_STEREO3D_FRAMEPACKED_WIN
                 MENUITEM "Side by side, full (3840x1080)", ID_STEREO3D_SBS_FULL
                 MENUITEM "Side by side, half (1920x1080)", ID_STEREO3D_SBS_HALF
                 MENUITEM SEPARATOR
@@ -2153,7 +2153,7 @@ BEGIN
             MENUITEM "OverUnder",                   ID_STEREO3D_OVERUNDER
             MENUITEM "Pakowane klatki (NVIDIA 3D Vision)", ID_STEREO3D_FRAMEPACKED_NV
             MENUITEM "Frame packed (custom 1920x2205 resolution)", ID_STEREO3D_FRAMEPACKED_CUSTOM
-            MENUITEM "Frame packed (Windows stereo: AMD, Intel)", ID_STEREO3D_FRAMEPACKED_WIN
+            MENUITEM "Frame packed (AMD, Intel before 12th Gen)", ID_STEREO3D_FRAMEPACKED_WIN
             MENUITEM "Side by side, full (3840x1080)", ID_STEREO3D_SBS_FULL
             MENUITEM "Side by side, half (1920x1080)", ID_STEREO3D_SBS_HALF
             MENUITEM SEPARATOR
@@ -3090,7 +3090,7 @@ BEGIN
     IDS_STEREO3D_SUBS_DEPTH_OSD_ZERO "3D subtitle depth: 0 (at screen level)"
     IDS_AG_STEREO3D_SUBS_DEPTH_INC "3D subtitle depth +"
     IDS_AG_STEREO3D_SUBS_DEPTH_DEC "3D subtitle depth -"
-    IDS_WINSTEREO_NOT_AVAILABLE "Windows stereo 3D is not available on this display: move the player to a display connected to graphics that offers Windows 3D display modes (AMD, Intel)"
+    IDS_WINSTEREO_NOT_AVAILABLE "Windows 3D display modes are not available on this display: move the player to a display connected to AMD graphics, or to Intel graphics older than 12th Gen Core (Intel removed 3D display modes from 12th Gen on)"
     IDS_WINSTEREO_MODE_FORMAT "Windows stereo 3D: %dx%d @ %s Hz"
     IDS_WINSTEREO_SELECTED "3D: Frame packed (Windows stereo)"
     IDS_WINSTEREO_ELEVATED  "These programs on this display are maximized and run as administrator: %s\n\nWhen frame-packed 3D switches the display mode, Windows moves their maximized windows to another display, and it does not let MPC-3D put windows of administrator programs back. To avoid this, start them normally (not as administrator), or move them to another display."

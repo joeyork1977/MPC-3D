@@ -483,7 +483,7 @@ private:
 	// switched to while fullscreen. Shares ApplyFramePackedDispMode/RestoreFramePackedDispMode with the NV mode.
 	bool IsFramePackedCustom() const;
 	void UpdateFramePackedCustomDispMode();
-	// Stereo 3D "Frame packed (Windows stereo: AMD, Intel)": selected and the EVR (CP) renderer is in use (it never steps aside: it
+	// Stereo 3D "Frame packed (AMD, Intel before 12th Gen)": selected and the EVR (CP) renderer is in use (it never steps aside: it
 	// picks a matching stereo display mode itself, so the 24 fps rule of the other frame packed modes does not apply)
 	bool IsFramePackedWin() const;
 

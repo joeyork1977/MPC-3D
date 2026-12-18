@@ -35,7 +35,7 @@ Right-click the picture and choose **Stereo 3D Mode**. The menu lists these entr
 6. OverUnder
 7. **Frame packed (NVIDIA 3D Vision)**
 8. **Frame packed (custom 1920x2205 resolution)**
-9. **Frame packed (Windows stereo: AMD, Intel)**
+9. **Frame packed (AMD, Intel before 12th Gen)**
 10. **Side by side, full (3840x1080)**
 11. **Side by side, half (1920x1080)**
 12. Swap Left/Right
@@ -48,7 +48,7 @@ Auto through OverUnder are MPC-BE's own modes. The five modes added by MPC-3D ar
 | --- | --- | --- | --- |
 | **Frame packed (NVIDIA 3D Vision)** | True HDMI 1.4a frame-packed signal with the 3D flag, 1920x1080 per eye | NVIDIA GPU, the 3D Vision stereo driver, exclusive full screen | Any HDMI 1.4a 3D TV |
 | **Frame packed (custom 1920x2205 resolution)** | The frame-packing layout drawn by the player at 1920x2205, in a custom display mode | Any GPU (AMD, Intel, NVIDIA), a custom 1920x2205 mode created once, a display that switches to 3D from the timing alone | Many projectors |
-| **Frame packed (Windows stereo: AMD, Intel)** | True HDMI 1.4a frame-packed signal with the 3D flag, through Windows' own stereo 3D | AMD graphics (tested), likely Intel; not NVIDIA | Any HDMI 1.4a 3D TV |
+| **Frame packed (AMD, Intel before 12th Gen)** | True HDMI 1.4a frame-packed signal with the 3D flag, through Windows' own stereo 3D | AMD graphics (tested); Intel only before 12th Gen Core; not NVIDIA | Any HDMI 1.4a 3D TV |
 | **Side by side, full (3840x1080)** | Left eye on the left half, right eye on the right half, full resolution each | A display that accepts 3840x1080 SBS | SBS-capable displays |
 | **Side by side, half (1920x1080)** | Both eyes squeezed horizontally into one 1920x1080 picture | A TV or projector set to its own SBS 3D mode | Passive TVs and similar |
 
@@ -79,13 +79,13 @@ What the modes have in common:
 - Important: this works only with displays that switch to 3D from the 1920x2205 timing alone. Many projectors do. Displays that need the HDMI 3D flag stay in 2D and show only the top 1080 lines (the left eye). The LG OLED E6 used for testing is one of these. Use the NVIDIA mode or the SBS/OverUnder modes for such displays.
 - The idea comes from users running MPC-BE with a custom 1920x2205 mode on projectors.
 
-### Frame packed (Windows stereo: AMD, Intel)
+### Frame packed (AMD, Intel before 12th Gen)
 
 - Uses Windows' built-in stereo 3D (the "3D display mode" in Settings, System, Display). The graphics driver sends a true HDMI 1.4a frame-packed signal with the 3D flag, so any HDMI 1.4a 3D TV switches into 3D. No 3D Vision and no custom resolution.
-- Needs graphics whose driver offers Windows stereo 3D. Tested with the Radeon graphics built into a Ryzen 7 9800X3D (AMD Adrenalin driver), through the motherboard's HDMI port. Intel graphics are expected to work but are not tested yet. Current NVIDIA drivers do not offer it.
+- Needs graphics whose driver offers Windows stereo 3D. Tested with the Radeon graphics built into a Ryzen 7 9800X3D (AMD Adrenalin driver), through the motherboard's HDMI port. Radeon graphics cards use the same driver and are expected to work, but are not tested yet. Intel graphics only up to 11th Gen Core, with a driver that still offers 3D display modes (expected to work, not tested): Intel removed stereo 3D from its drivers from 12th Gen Core on, so 12th Gen and later, Core Ultra and Arc graphics do not offer it (confirmed on a Core Ultra 7). Current NVIDIA drivers do not offer it.
 - Only while in full screen, the player turns Windows' 3D display mode on and switches the display to a 3D mode: 1920x1080 at 23.976 or 24 Hz for films, 1280x720 at 50 or 60 Hz for other frame rates (so 25, 30, 50 and 60 fps files are frame packed too). Leaving full screen turns it off again and restores the desktop. If you turned 3D display mode on yourself, it is left on.
 - In a window the picture is 2D (left eye only). On a display without Windows stereo 3D, for example one connected to an NVIDIA card, the player says so and shows the left eye in 2D.
-- A PC with both an NVIDIA card and Radeon or Intel graphics can use both: connect the second HDMI port to a free input of the TV or AV receiver, move the player to that display and go full screen. Enable the built-in graphics in the BIOS first if needed, and install the graphics driver from AMD or Intel.
+- A PC with both an NVIDIA card and Radeon graphics (or Intel graphics before 12th Gen) can use both: connect the second HDMI port to a free input of the TV or AV receiver, move the player to that display and go full screen. Enable the built-in graphics in the BIOS first if needed, and install the graphics driver from AMD or Intel.
 
 ### 3D source layout
 
@@ -115,7 +115,7 @@ Compared with your TV's own SBS or TB mode, this gives you automatic 3D switchin
   - If no usable Java is found, the player tells you once. Without Java, discs with HDMV menus and plain movie playback still work.
 - For **Frame packed (NVIDIA 3D Vision)**: an NVIDIA GPU with a current GeForce driver, plus the NVIDIA 3D Vision stereo driver from GeForce driver 425.31 (April 2019, the last driver that had 3D Vision), installed alongside it with [3D Fix Manager](https://helixmod.blogspot.com/2017/05/3d-fix-manager.html). The player detects whether 3D Vision is installed and explains this once if it is not.
 - For **Frame packed (custom 1920x2205 resolution)**: any GPU, a display that enters 3D from the 1920x2205 timing, and the custom mode created once.
-- For **Frame packed (Windows stereo: AMD, Intel)**: graphics whose driver offers Windows' "3D display mode" (tested: AMD Radeon graphics of a Ryzen 9000 processor with the Adrenalin driver).
+- For **Frame packed (AMD, Intel before 12th Gen)**: graphics whose driver offers Windows' "3D display mode" (tested: AMD Radeon graphics of a Ryzen 9000 processor with the Adrenalin driver; Intel only before 12th Gen Core).
 
 ## Install
 
@@ -198,6 +198,7 @@ Go to Options, then **Playback**, then the **DVD-Video** page. MPC-3D adds three
 Other changes from MPC-BE:
 
 - Window size and position are remembered by default.
+- The player stays full screen when a file ends (Options, **Player**, **Fullscreen**, **Exit fullscreen at the end of playback** is off by default). Leaving full screen while the TV is set to split side by side or top-bottom by hand would split the desktop too.
 - The MPC-BE online update check was removed.
 
 ## Troubleshooting
