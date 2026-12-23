@@ -34,6 +34,14 @@ struct OSDMenu3DLine {
 	bool bSubMenu = false;
 };
 
+// MPC-3D: one box of that menu: the first level, then one flyout per open submenu
+struct OSDMenu3DPanel {
+	CString title;                    // only the first level has one
+	std::vector<OSDMenu3DLine> lines;
+	int nSel = -1;                    // highlighted line, -1: none
+	UINT_PTR key = 0;                 // the menu it shows (a new menu at the same level starts scrolled to the top)
+};
+
 enum OSD_COLORS {
 	OSD_TRANSPARENT,
 	OSD_BACKGROUND,
@@ -123,12 +131,14 @@ class COSD : public CWnd, public CDPI
 	std::list<CString> m_debugMessages;
 
 	// MPC-3D: menu drawn into the OSD bitmap (frame packed 3D, where popup menus can't be shown)
+	struct Menu3DItemRect { int level; int idx; CRect rc; };
 	bool                    m_bMenu3DVisible = false;
-	CString                 m_strMenu3DTitle;
-	std::vector<OSDMenu3DLine> m_OSDMenu3DLines;
-	int                     m_nMenu3DSel = 0;
+	std::vector<OSDMenu3DPanel> m_Menu3DPanels;
+	std::vector<int>        m_Menu3DFirst;               // first shown line of each panel (long menus scroll)
+	std::vector<UINT_PTR>   m_Menu3DFirstKey;            // the menu each m_Menu3DFirst belongs to
 	CPoint                  m_ptMenu3D = { -1, -1 };  // top-left wanted by the caller (the click point), -1: centered
-	std::vector<std::pair<int, CRect>> m_Menu3DItemRects; // drawn items: index, rect (OSD bitmap = video window client)
+	std::vector<Menu3DItemRect> m_Menu3DItemRects;       // drawn items (OSD bitmap = video window client)
+	std::vector<CRect>      m_Menu3DPanelRects;          // drawn boxes
 	void DrawMenu3D();
 
 	CCritSec		m_CBLock;
@@ -179,9 +189,9 @@ public:
 	void DebugMessage(LPCWSTR format, ...);
 	void ClearMessage(bool hide = false);
 
-	void SetMenu3D(const CString& title, const std::vector<OSDMenu3DLine>& lines, int nSel, CPoint pt);
-	void SetMenu3DSel(int nSel); // moves the highlight only
-	int HitTestMenu3D(CPoint pt); // item index under pt (video window client coords) or -1
+	void SetMenu3D(const std::vector<OSDMenu3DPanel>& panels, CPoint pt);
+	// true if pt (video window client coords) is over one of the boxes; level / idx: the line under it, idx -1 if none
+	bool HitTestMenu3D(CPoint pt, int& level, int& idx);
 	void ClearMenu3D();
 	bool IsMenu3DVisible() const { return m_bMenu3DVisible; }
 
@@ -197,12 +207,17 @@ public:
 	void OnSize(UINT nType, int cx, int cy);
 	bool OnMouseMove(UINT nFlags, CPoint point);
 	void OnMouseLeave();
+	void RefreshMirrorBars(); // MPC-3D: redraw the main window's bars while they are shown
 	bool OnLButtonDown(UINT nFlags, CPoint point);
 	bool OnLButtonUp(UINT nFlags, CPoint point);
 
 	void SetWndRect(const CRect& rc) { m_MainWndRect = rc; };
 
 	OSD_TYPE GetOSDType() { return m_OSDType; };
+
+	// MPC-3D: draw the OSD bitmap again and hand it to the renderer (picture split by the TV: the bars are drawn into it)
+	bool IsOnShownMirrorBars(CPoint point); // MPC-3D: the point (window pixels) is on the bars drawn in the 3D picture
+	void RedrawBitmapOSD() { if (m_OSDType == OSD_TYPE_BITMAP) { InvalidateBitmapOSD(); } }
 
 	void SetChapterBag(CComPtr<IDSMChapterBag>& pCB);
 	void RemoveChapters();
@@ -221,6 +236,21 @@ private:
 	void DrawFlybar();
 	void DrawRect(CRect& rect, CBrush* pBrush = nullptr, CPen* pPen = nullptr);
 	void InvalidateBitmapOSD();
+	void DrawMirrorWindows();
+	// MPC-3D: NVIDIA frame packing: the main window's real bars, drawn in place of the seek bar (CMainFrame::GetFPMirrorBars)
+	bool UpdateMirrorBarsRect();
+	void DrawMirrorBars();
+	HWND MirrorBarsTarget(CPoint point, CPoint& ptTarget) const;
+	void SendMirrorBarsMouse(UINT msg, UINT nFlags, CPoint point);
+	CRect m_rectMirrorBars;
+	HWND  m_hMirrorBarsTarget = nullptr; // the bar control a click went to, until the button is released
+	struct MirrorBarPicture { CRect rc; std::vector<DWORD> bits; };
+	std::vector<MirrorBarPicture> m_MirrorBarPictures; // taken on the main thread only, drawn from any
+	void DrawSoftSplit();
+	void DrawSoftPointer(DWORD* pBits, int bw, int bh, CPoint pt);
+	std::vector<DWORD> m_SoftPointer; // the arrow pointer: colour premultiplied, alpha = transparency (0 opaque)
+	int m_iSoftPointerSize = 0;
+	CPoint m_ptSoftPointerHot;
 	void DrawMessage();
 	void DrawDebug();
 

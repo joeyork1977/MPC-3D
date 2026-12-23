@@ -3307,19 +3307,34 @@ void CMpcAudioRenderer::StartReleaseTimer()
 
 void CMpcAudioRenderer::EndReleaseTimer()
 {
-	CAutoLock cRenderLock(&m_csRender);
-
-	if (m_hReleaseTimerHandle) {
-		std::ignore = DeleteTimerQueueTimer(nullptr, m_hReleaseTimerHandle, INVALID_HANDLE_VALUE);
+	// MPC-3D: wait for a running timer callback outside m_csRender: ReleaseDevice() takes that lock, so waiting while holding it deadlocked
+	HANDLE hTimer = nullptr;
+	{
+		CAutoLock cRenderLock(&m_csRender);
+		hTimer = m_hReleaseTimerHandle;
 		m_hReleaseTimerHandle = nullptr;
+	}
+	if (hTimer) {
+		std::ignore = DeleteTimerQueueTimer(nullptr, hTimer, INVALID_HANDLE_VALUE);
 	}
 }
 
 void CMpcAudioRenderer::ReleaseDevice()
 {
-	DLog(L"CMpcAudioRenderer::ReleaseDevice()");
-
 	CAutoLock cRenderLock(&m_csRender);
+
+	if (m_filterState == State_Running) {
+		// MPC-3D: a timer started while paused fired after playback started again (pause, seek, play in quick succession).
+		// Releasing now stopped the audio client for good: the audio stopped taking data and the video stalled behind it.
+		DLog(L"CMpcAudioRenderer::ReleaseDevice() : skipped, playing again");
+		if (m_hReleaseTimerHandle) {
+			std::ignore = DeleteTimerQueueTimer(nullptr, m_hReleaseTimerHandle, nullptr);
+			m_hReleaseTimerHandle = nullptr;
+		}
+		return;
+	}
+
+	DLog(L"CMpcAudioRenderer::ReleaseDevice()");
 
 	m_bReleased = true;
 

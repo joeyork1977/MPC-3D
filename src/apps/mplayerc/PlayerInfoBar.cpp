@@ -235,7 +235,7 @@ void CPlayerInfoBar::OnSize(UINT nType, int cx, int cy)
 
 void CPlayerInfoBar::OnLButtonDown(UINT nFlags, CPoint point)
 {
-	if (!m_pMainFrame->m_bFullScreen && !m_pMainFrame->IsZoomed()) {
+	if (!m_pMainFrame->m_bFullScreen && !m_pMainFrame->IsD3DFullScreenMode() && !m_pMainFrame->IsZoomed()) {
 		MapWindowPoints(m_pMainFrame, &point, 1);
 		m_pMainFrame->PostMessageW(WM_NCLBUTTONDOWN, HTCAPTION, MAKELPARAM(point.x, point.y));
 	}

@@ -118,6 +118,7 @@ public:
 			// MPC-3D: when a frame packed mode steps aside for this file (24 fps rule) the decoder outputs plain mono.
 			// All four MPC-3D modes take the decoder's top/bottom output; the renderer re-arranges it (side by side, frame packed) itself.
 			switch (s.bFPStepAside && (s.iStereo3DMode == STEREO3D_FRAMEPACKED_NV || s.iStereo3DMode == STEREO3D_FRAMEPACKED_CUSTOM) ? STEREO3D_MONO : s.iStereo3DMode) {
+				case STEREO3D_AUTO:              iMvcOutputMode = CAppSettings::Stereo3DAutoMvcOutput(s.m_VRSettings.iVideoRenderer); break;
 				case STEREO3D_MONO:              iMvcOutputMode = MVC_OUTPUT_Mono;          break;
 				case STEREO3D_ROWINTERLEAVED:    iMvcOutputMode = MVC_OUTPUT_HalfTopBottom; break;
 				case STEREO3D_ROWINTERLEAVED_2X: iMvcOutputMode = MVC_OUTPUT_TopBottom;     break;

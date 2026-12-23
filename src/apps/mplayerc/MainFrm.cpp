@@ -97,6 +97,7 @@ namespace LAVVideo
 #include <LAVVideoSettings.h>
 }
 #include "filters/renderer/VideoRenderers/Variables.h"
+#include "filters/renderer/VideoRenderers/StereoWinPresenter.h"
 
 #include "./Controls/MenuEx.h"
 
@@ -352,6 +353,8 @@ BEGIN_MESSAGE_MAP(CMainFrame, CFrameWnd)
 	ON_COMMAND_RANGE(ID_STEREO3D_SUBS_AUTO, ID_STEREO3D_SUBS_WHOLE, OnViewStereo3DSubtitles)
 	ON_UPDATE_COMMAND_UI_RANGE(ID_STEREO3D_SUBS_AUTO, ID_STEREO3D_SUBS_WHOLE, OnUpdateViewStereo3DSubtitles)
 	ON_COMMAND_RANGE(ID_STEREO3D_SUBS_DEPTH_INC, ID_STEREO3D_SUBS_DEPTH_DEC, OnViewStereo3DSubtitleDepth)
+	ON_COMMAND_RANGE(ID_STEREO3D_PEREYE_AUTO, ID_STEREO3D_PEREYE_OFF, OnViewStereo3DPerEye)
+	ON_UPDATE_COMMAND_UI_RANGE(ID_STEREO3D_PEREYE_AUTO, ID_STEREO3D_PEREYE_OFF, OnUpdateViewStereo3DPerEye)
 	ON_UPDATE_COMMAND_UI_RANGE(ID_STEREO3D_SUBS_DEPTH_INC, ID_STEREO3D_SUBS_DEPTH_DEC, OnUpdateViewStereo3DSubtitleDepth)
 	ON_COMMAND_RANGE(ID_ONTOP_NEVER, ID_ONTOP_WHILEPLAYINGVIDEO, OnViewOntop)
 	ON_UPDATE_COMMAND_UI_RANGE(ID_ONTOP_NEVER, ID_ONTOP_WHILEPLAYINGVIDEO, OnUpdateViewOntop)
@@ -993,7 +996,104 @@ int CMainFrame::OnCreate(LPCREATESTRUCT lpCreateStruct)
 
 	cmdLineThread = std::thread([this] { cmdLineThreadFunction(); });
 
+	StartFullscreenWatchdog();
+
 	return 0;
+}
+
+// MPC-3D: a player that stops responding while it holds exclusive (D3D) fullscreen keeps the screen black: Alt+Tab, Win+D,
+// Task Manager and Close from the taskbar all fail, and only a restart helps. This thread checks the main window once a
+// second while the exclusive fullscreen window exists; after 15 s without an answer it ends the player, and Windows
+// gives the screen back. It sends nothing to the player that could hang it too (WM_NULL with a timeout only).
+// MPC-3D: armed whenever a frame packed mode (any of them, now or later) is in fullscreen, exclusive or not. Set on the main
+// thread (UpdateFPWatchdog); the watchdog only reads it, so a hung main thread leaves it armed.
+static std::atomic<bool> g_bFPWatchdogArmed { false };
+static wchar_t g_szFPWatchdogDevice[64] = {};
+
+static void ArmFPWatchdog(bool bArm, LPCWSTR pszDevice = nullptr)
+{
+	if (bArm && pszDevice && pszDevice != g_szFPWatchdogDevice) {
+		wcsncpy_s(g_szFPWatchdogDevice, pszDevice, _TRUNCATE);
+	}
+	g_bFPWatchdogArmed = bArm;
+}
+
+// MPC-3D: arms the watchdog for every frame packed mode in fullscreen; the monitor to give its desktop mode back is the one
+// ApplyFramePackedDispMode changed, else the player's. Called from OnTimer (often) and where the state changes.
+void CMainFrame::UpdateFPWatchdog()
+{
+	const bool bArm = IsFramePackedDispModeSelected() && (m_bFullScreen || IsD3DFullScreenMode());
+	if (!bArm) {
+		if (g_bFPWatchdogArmed) {
+			ArmFPWatchdog(false);
+		}
+		return;
+	}
+	CString strDevice = m_bFPDispModeChanged ? m_strFPMonitor : CString();
+	if (strDevice.IsEmpty() && !g_bFPWatchdogArmed) {
+		CMonitors::GetNearestMonitor(this).GetName(strDevice);
+	}
+	if (!g_bFPWatchdogArmed || (!strDevice.IsEmpty() && strDevice != g_szFPWatchdogDevice)) {
+		ArmFPWatchdog(true, strDevice.IsEmpty() ? g_szFPWatchdogDevice : strDevice.GetString());
+	}
+}
+
+void CMainFrame::StartFullscreenWatchdog()
+{
+	m_hWatchdogStop = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+	const HWND hMain = m_hWnd;
+	const HANDLE hStop = m_hWatchdogStop;
+	m_WatchdogThread = std::thread([hMain, hStop] {
+		const DWORD pid = GetCurrentProcessId();
+		ULONGLONG lastOK = GetTickCount64();
+		while (WaitForSingleObject(hStop, 1000) == WAIT_TIMEOUT) {
+			bool bExclusive = false;
+			for (HWND h = nullptr; (h = ::FindWindowExW(nullptr, h, nullptr, L"MPC-BE Exclusive Fullscreen")) != nullptr; ) {
+				DWORD wpid = 0;
+				::GetWindowThreadProcessId(h, &wpid);
+				if (wpid == pid) {
+					bExclusive = true;
+					break;
+				}
+			}
+			const bool bArmed = g_bFPWatchdogArmed;
+			DWORD_PTR res = 0;
+			if (!(bExclusive || bArmed) || ::SendMessageTimeoutW(hMain, WM_NULL, 0, 0, SMTO_ABORTIFHUNG, 1000, &res)) {
+				lastOK = GetTickCount64();
+				continue;
+			}
+			if (WaitForSingleObject(hStop, 0) == WAIT_OBJECT_0) {
+				break; // closing: OnDestroy is waiting for this thread
+			}
+			if (GetTickCount64() - lastOK >= 15000) {
+				DLog(L"Fullscreen watchdog : no answer for 15 s while in %s, ending the player to give the screen back", bArmed ? L"frame packed fullscreen" : L"exclusive fullscreen");
+				if (bArmed && g_szFPWatchdogDevice[0]) {
+					// the desktop mode back first (its own thread: the display change is announced to our hung window too)
+					static wchar_t szDevice[64];
+					wcscpy_s(szDevice, g_szFPWatchdogDevice);
+					if (HANDLE hRestore = CreateThread(nullptr, 0, [](LPVOID) -> DWORD {
+							return (DWORD)ChangeDisplaySettingsExW(szDevice, nullptr, nullptr, 0, nullptr);
+						}, nullptr, 0, nullptr)) {
+						WaitForSingleObject(hRestore, 3000);
+						CloseHandle(hRestore);
+					}
+				}
+				TerminateProcess(GetCurrentProcess(), 0xDEAD3D);
+			}
+		}
+	});
+}
+
+void CMainFrame::StopFullscreenWatchdog()
+{
+	if (m_hWatchdogStop) {
+		SetEvent(m_hWatchdogStop);
+		if (m_WatchdogThread.joinable()) {
+			m_WatchdogThread.join();
+		}
+		CloseHandle(m_hWatchdogStop);
+		m_hWatchdogStop = nullptr;
+	}
 }
 
 void CMainFrame::OnDestroy()
@@ -1030,6 +1130,8 @@ void CMainFrame::OnDestroy()
 
 	m_ExtSubFiles.clear();
 	m_ExtSubPaths.clear();
+
+	StopFullscreenWatchdog(); // last: it also covers a close that hangs
 
 	__super::OnDestroy();
 }
@@ -1357,6 +1459,12 @@ BOOL CMainFrame::PreTranslateMessage(MSG* pMsg)
 		return TRUE;
 	}
 
+	// MPC-3D: picture split by the TV, the bars are fully transparent: clicks over them go to them
+	if (m_iFSSplit && pMsg->message >= WM_MOUSEFIRST && pMsg->message <= WM_MOUSELAST
+			&& pMsg->message != WM_MOUSEWHEEL && pMsg->message != WM_MOUSEHWHEEL && ForwardFSSplitMouse(pMsg)) {
+		return TRUE;
+	}
+
 	if (pMsg->message == WM_KEYDOWN) {
 		if (pMsg->wParam == VK_ESCAPE) {
 			const bool bEscapeNotAssigned = !AssignedKeyToCmd(VK_ESCAPE);
@@ -1375,12 +1483,12 @@ BOOL CMainFrame::PreTranslateMessage(MSG* pMsg)
 			PostMessageW(WM_COMMAND, ID_NAVIGATE_SKIPFORWARD);
 			return TRUE;
 		}
-	} else if (pMsg->message == WM_SYSKEYDOWN && pMsg->wParam == VK_F4 && IsD3DFullScreenMode()) {
+	} else if (pMsg->message == WM_SYSKEYDOWN && pMsg->wParam == VK_F4 && (IsD3DFullScreenMode() || m_bWinStereoControls)) {
 		// MPC-3D: Alt+F4 lands on the D3D fullscreen window, which doesn't close the player; close it here
 		PostMessageW(WM_COMMAND, ID_FILE_EXIT);
 		return TRUE;
 	} else if (pMsg->message == WM_SYSKEYDOWN && pMsg->wParam == VK_MENU
-			&& (m_bIsMadVRExclusiveMode || m_bIsMPCVRExclusiveMode || CursorOnD3DFullScreenWindow())) {
+			&& (m_bIsMadVRExclusiveMode || m_bIsMPCVRExclusiveMode || m_bWinStereoControls || CursorOnD3DFullScreenWindow())) {
 		// disable pressing Alt on D3D FullScreen window/madVR Exclusive/MPCVR Exclusive.
 		return TRUE;
 	}
@@ -1422,6 +1530,14 @@ void CMainFrame::RecalcLayout(BOOL bNotify)
 
 	FlyBarSetPos();
 	OSDBarSetPos();
+
+	// MPC-3D: picture split by the TV: the video window fills the screen under the (invisible) bars, whose picture is drawn per eye
+	// Windows stereo: the same, behind the 3D screen
+	if ((m_iFSSplit || m_bWinStereoControls) && ::IsWindow(m_wndView.GetSafeHwnd())) {
+		CRect rc;
+		GetClientRect(&rc);
+		m_wndView.SetWindowPos(&CWnd::wndBottom, rc.left, rc.top, rc.Width(), rc.Height(), SWP_NOACTIVATE);
+	}
 }
 
 static const bool IsMoveX(LONG x1, LONG x2, LONG y1, LONG y2)
@@ -1766,6 +1882,11 @@ void CMainFrame::OnGetMinMaxInfo(MINMAXINFO* lpMMI)
 	lpMMI->ptMaxTrackSize.x = GetSystemMetrics(SM_CXVIRTUALSCREEN) + decorationsRect.Width();
 	lpMMI->ptMaxTrackSize.y = GetSystemMetrics(SM_CYVIRTUALSCREEN)
 							  + ((GetStyle() & WS_THICKFRAME) ? GetSystemMetrics(SM_CYSIZEFRAME) : 0);
+	if (m_bFPBarsLayout) {
+		// MPC-3D: behind the frame packed fullscreen the client area alone covers the screen (FPBarsLayout)
+		lpMMI->ptMaxTrackSize.x += GetSystemMetrics(SM_CXVIRTUALSCREEN);
+		lpMMI->ptMaxTrackSize.y += GetSystemMetrics(SM_CYVIRTUALSCREEN);
+	}
 
 	FlyBarSetPos();
 	OSDBarSetPos();
@@ -1788,7 +1909,7 @@ bool CMainFrame::FlyBarSetPos()
 		return false;
 	}
 
-	if (m_bIsMadVRExclusiveMode || m_bIsMPCVRExclusiveMode || !m_wndView.IsWindowVisible()) {
+	if (m_bIsMadVRExclusiveMode || m_bIsMPCVRExclusiveMode || m_bWinStereoControls || !m_wndView.IsWindowVisible()) {
 		if (m_wndFlyBar.IsWindowVisible()) {
 			m_wndFlyBar.ShowWindow(SW_HIDE);
 		}
@@ -2035,7 +2156,7 @@ void CMainFrame::OnMove(int x, int y)
 	wp.length = sizeof(wp);
 	GetWindowPlacement(&wp);
 
-	if (!m_bFirstFSAfterLaunchOnFullScreen && !m_bFullScreen
+	if (!m_bFirstFSAfterLaunchOnFullScreen && !m_bFullScreen && !m_bFPBarsLayout
 			&& IsWindowVisible() && wp.flags != WPF_RESTORETOMAXIMIZED && wp.showCmd != SW_SHOWMINIMIZED) {
 
 		CAppSettings& s = AfxGetAppSettings();
@@ -2135,12 +2256,12 @@ void CMainFrame::OnSize(UINT nType, int cx, int cy)
 {
 	__super::OnSize(nType, cx, cy);
 
-	if (m_OSD && IsD3DFullScreenMode()) {
+	if (m_OSD && (IsD3DFullScreenMode() || m_bWinStereoControls)) {
 		m_OSD.OnSize(nType, cx, cy);
 	}
 
 	CAppSettings& s = AfxGetAppSettings();
-	if (!m_bFirstFSAfterLaunchOnFullScreen && IsWindowVisible() && !m_bFullScreen) {
+	if (!m_bFirstFSAfterLaunchOnFullScreen && IsWindowVisible() && !m_bFullScreen && !m_bFPBarsLayout) {
 		if (nType != SIZE_MAXIMIZED && nType != SIZE_MINIMIZED) {
 			CRect rect;
 			GetWindowRect(&rect);
@@ -2199,6 +2320,15 @@ void CMainFrame::OnSize(UINT nType, int cx, int cy)
 void CMainFrame::OnDisplayChange() // untested, not sure if it's working...
 {
 	DLog(L"CMainFrame::OnDisplayChange() : start");
+	{
+		dispmode dmNow;
+		if (!m_strFPFullscreenMonitor.IsEmpty() && GetCurDispMode(dmNow, m_strFPFullscreenMonitor)) {
+			DLog(L"CMainFrame::OnDisplayChange() : %s is now %dx%d @ %d Hz", m_strFPFullscreenMonitor.GetString(), dmNow.size.cx, dmNow.size.cy, dmNow.freq);
+		}
+	}
+	if (m_bWinStereoBackPending) {
+		SetTimer(TIMER_WINSTEREO_WINDOW, 500, nullptr); // counted from the last display change
+	}
 	if (m_bWinPosArmed) {
 		// the desktop mode was given back and is still changing: the restore waits for the last change
 		m_nWinPosPass = 0;
@@ -2209,6 +2339,16 @@ void CMainFrame::OnDisplayChange() // untested, not sure if it's working...
 		// Frame packed 3D changes the display mode while the renderer re-creates its device on the graph thread.
 		// Waiting for the graph thread here (nested inside OnResetDevice's wait) deadlocked, so only queue a reset.
 		PostMessageW(WM_RESET_DEVICE);
+		// MPC-3D: an AV receiver or the TV switching on or off makes the link drop: Windows puts the desktop mode back and the
+		// driver leaves 3D, so the frame packed picture shows as side by side. Check once the changes have settled.
+		if (IsD3DFullScreenMode() && !m_bNV3DRecoverReenter) {
+			// pause at once: the link takes seconds to settle and the receiver a few more for its sound
+			dispmode dmNow;
+			if (!m_strFPFullscreenMonitor.IsEmpty() && FPRecoverLost(dmNow)) {
+				FPRecoverPauseNow(L"CMainFrame::OnDisplayChange() : the display left the 3D mode, pausing");
+			}
+			SetTimer(TIMER_NV3D_RECOVER, 2000, nullptr);
+		}
 	} else if (m_eMediaLoadState == MLS_LOADED) {
 		if (m_pGraphThread) {
 			CAMMsgEvent e;
@@ -2216,6 +2356,12 @@ void CMainFrame::OnDisplayChange() // untested, not sure if it's working...
 			e.WaitMsg();
 		} else {
 			DisplayChange();
+		}
+		// frame packed (custom resolution): a dropped link can make Windows put the desktop mode back
+		dispmode dmNow;
+		if (IsFramePackedCustom() && !m_bNV3DRecoverReenter && FPRecoverLost(dmNow)) {
+			FPRecoverPauseNow(L"CMainFrame::OnDisplayChange() : the display left the 1920x2205 mode, pausing");
+			SetTimer(TIMER_NV3D_RECOVER, 2000, nullptr);
 		}
 	}
 
@@ -2568,6 +2714,8 @@ LRESULT CMainFrame::OnHotKey(WPARAM wParam, LPARAM lParam)
 
 void CMainFrame::OnTimer(UINT_PTR nIDEvent)
 {
+	UpdateFPWatchdog();
+
 	CAppSettings& s = AfxGetAppSettings();
 
 	switch (nIDEvent) {
@@ -2784,7 +2932,7 @@ void CMainFrame::OnTimer(UINT_PTR nIDEvent)
 			bool fCursorOutside = !r.PtInRect(p);
 
 			CWnd* pWnd = WindowFromPoint(p);
-			if (pWnd && (m_wndView == *pWnd || m_wndView.IsChild(pWnd) || fCursorOutside)) {
+			if (!m_bWinStereoControls && pWnd && (m_wndView == *pWnd || m_wndView.IsChild(pWnd) || fCursorOutside)) {
 				if (AfxGetAppSettings().nShowBarsWhenFullScreenTimeOut >= 0) {
 					ShowControls(CS_NONE, false);
 				}
@@ -2804,7 +2952,8 @@ void CMainFrame::OnTimer(UINT_PTR nIDEvent)
 						m_pFullscreenWnd->ShowCursor(false);
 					}
 				} else {
-					if (pWnd && (m_wndView == *pWnd || m_wndView.IsChild(pWnd))) {
+					if (pWnd && (m_wndView == *pWnd || m_wndView.IsChild(pWnd)
+							|| (m_bWinStereoControls && pWnd->m_hWnd == CWinStereoPresenter::GetScreenWindow()))) {
 						m_bHideCursor = true;
 						SetCursor(nullptr);
 					}
@@ -3126,6 +3275,9 @@ void CMainFrame::OnTimer(UINT_PTR nIDEvent)
 		case TIMER_WINPOS_RESTORE:
 			OnWindowPositionTimer();
 			break;
+		case TIMER_WINSTEREO_WINDOW:
+			OnWinStereoWindowTimer();
+			break;
 		case TIMER_WINSTEREO_MONITOR:
 			// the renderer checks its graphics adapter only while painting, and a paused video is not repainted when the window moves
 			KillTimer(TIMER_WINSTEREO_MONITOR);
@@ -3145,9 +3297,26 @@ void CMainFrame::OnTimer(UINT_PTR nIDEvent)
 			CheckElevatedPrograms(!bAlways);
 		}
 		break;
+		case TIMER_WINSTEREO_CONTROLS:
+			UpdateWinStereoControls();
+			if (m_bWinStereoControls) {
+				m_OSD.RefreshMirrorBars(); // the time, position and buttons of the bars shown over the picture
+			}
+			break;
+		case TIMER_WINSTEREO_REPAINT:
+			if (--m_nWinStereoRepaints <= 0 || m_eMediaLoadState != MLS_LOADED || !IsFramePackedWin()) {
+				KillTimer(TIMER_WINSTEREO_REPAINT);
+			}
+			if (m_eMediaLoadState == MLS_LOADED && IsFramePackedWin()) {
+				RepaintVideo(); // only when not playing
+			}
+			break;
 		case TIMER_PAUSED_REFRESH:
 			KillTimer(TIMER_PAUSED_REFRESH);
 			RefreshPausedPicture();
+			break;
+		case TIMER_FSSPLIT:
+			OnFSSplitTimer();
 			break;
 		case TIMER_NV3D_PAUSED_PAINT: {
 			// NVIDIA 3D Vision switches the TV to 3D only from a steady stream of presented frames; a video paused before (or while) the
@@ -3161,11 +3330,175 @@ void CMainFrame::OnTimer(UINT_PTR nIDEvent)
 			} else if (GetMediaState() == State_Paused) {
 				RepaintVideo(true);
 			}
+			if (bD3DFS) {
+				FPBarsKeepLayout();
+				m_OSD.RefreshMirrorBars(); // the time, position and buttons of the bars shown over the picture
+			}
+			break;
+		}
+		case TIMER_NV3D_RECOVER: {
+			KillTimer(TIMER_NV3D_RECOVER);
+			if (m_nFPPlayStage) {
+				if (m_eMediaLoadState != MLS_LOADED || !m_pMC) {
+					m_nFPPlayStage = 0;
+					break;
+				}
+				OAFilterState fs = State_Stopped;
+				const HRESULT hrState = m_pMC->GetState(0, &fs);
+				if (m_nFPPlayStage == 1) {
+					if (hrState == VFW_S_STATE_INTERMEDIATE && ++m_nFPPlayTicks < 50) {
+						SetTimer(TIMER_NV3D_RECOVER, 100, nullptr); // up to 5 s
+						break;
+					}
+					DLog(L"CMainFrame::OnTimer() : 3D recovery, the paused seek settled after %d ms (0x%08x, state %d): play", m_nFPPlayTicks * 100, hrState, (int)fs);
+					if (fs != State_Running) {
+						SendMessageW(WM_COMMAND, ID_PLAY_PLAY);
+					}
+					m_nFPPlayStage = 2;
+					SetTimer(TIMER_NV3D_RECOVER, 2000, nullptr);
+				} else {
+					// not running 2 s after the play, though the user did not pause or stop it (OnPlayPause ends this check)
+					if ((hrState == VFW_S_STATE_INTERMEDIATE || fs == State_Paused) && m_nFPPlayTries < 3) {
+						m_nFPPlayTries++;
+						DLog(L"CMainFrame::OnTimer() : 3D recovery, not running 2 s after play (0x%08x, state %d): play again, try %d", hrState, (int)fs, m_nFPPlayTries);
+						m_pMC->Pause();
+						m_nFPPlayStage = 1;
+						m_nFPPlayTicks = 0;
+						SetTimer(TIMER_NV3D_RECOVER, 100, nullptr);
+					} else {
+						DLog(L"CMainFrame::OnTimer() : 3D recovery, 2 s after play: 0x%08x, state %d", hrState, (int)fs);
+						m_nFPPlayStage = 0;
+					}
+				}
+				break;
+			}
+			if (m_bNV3DRecoverReenter) {
+				// second half: fullscreen was left a moment ago (the link settles meanwhile, entering at once fell back to the desktop mode)
+				m_bNV3DRecoverReenter = false;
+				if (m_eMediaLoadState == MLS_LOADED && FPRecoverCanEnter() && !m_bFPRewound && m_bNV3DRecoverPlay
+						&& m_rtNV3DRecoverPos >= 0 && GetMediaState() != State_Running && std::abs(GetPos() - m_rtNV3DRecoverPos) < 10000000) {
+					// rewind here in the window, where nothing changes, so the first picture in fullscreen is the one playing starts from.
+					// Fullscreen is entered only once the paused seek has finished: a seek still running while the 3D device changed
+					// deadlocked NVIDIA's exclusive fullscreen.
+					DLog(L"CMainFrame::OnTimer() : 3D recovery, rewinding from %I64d ms before entering fullscreen", m_rtNV3DRecoverPos / 10000);
+					SeekTo(std::max<REFERENCE_TIME>(0, m_rtNV3DRecoverPos - 50000000), false);
+					m_bFPRewound = true;
+					m_nFPPlayTicks = 0;
+					m_bNV3DRecoverReenter = true;
+					SetTimer(TIMER_NV3D_RECOVER, 200, nullptr);
+					break;
+				}
+				if (m_bFPRewound && m_pMC && !m_bNV3DRecoverVerify) {
+					OAFilterState fsSeek = State_Stopped;
+					if (m_pMC->GetState(0, &fsSeek) == VFW_S_STATE_INTERMEDIATE && ++m_nFPPlayTicks < 50) {
+						m_bNV3DRecoverReenter = true;
+						SetTimer(TIMER_NV3D_RECOVER, 100, nullptr); // the seek is still settling (up to 5 s)
+						break;
+					}
+				}
+				if (m_eMediaLoadState == MLS_LOADED && FPRecoverCanEnter()) {
+					DLog(L"CMainFrame::OnTimer() : 3D recovery, entering fullscreen again");
+					m_bWinStereoLost = false;
+					OnViewFullscreen(); // the 3D display mode again (NVIDIA: and a new 3D device)
+					m_bNV3DRecoverVerify = true;
+					// rewind in 2 s, once the new device has settled (seeking while the device changes deadlocked NVIDIA's exclusive
+					// fullscreen), so the still picture shown until 3D is confirmed is the one playing starts from; then check that it held
+					m_bFPRewindDue = true; // (does not rewind twice for one loss)
+					SetTimer(TIMER_NV3D_RECOVER, 2000, nullptr);
+				} else {
+					m_rtNV3DRecoverPos = -1;
+					m_bNV3DRecoverVerify = m_bNV3DRecoverPlay = m_bNV3DRecoverPaused = m_bNV3DAbortWhilePlaying = m_bWinStereoLost = m_bFPRewound = m_bFPRewindDue = false; // closed, or the mode was changed meanwhile
+				}
+				break;
+			}
+			if (m_bFPRewindDue) {
+				m_bFPRewindDue = false;
+				dispmode dmCheck;
+				if (!FPRecoverLost(dmCheck)) { // (lost again meanwhile: no seek while it changes, the check below leaves fullscreen)
+					if (m_eMediaLoadState == MLS_LOADED && m_bNV3DRecoverVerify && m_bNV3DRecoverPlay && m_rtNV3DRecoverPos >= 0 && !m_bFPRewound
+							&& GetMediaState() != State_Running && std::abs(GetPos() - m_rtNV3DRecoverPos) < 10000000) {
+						DLog(L"CMainFrame::OnTimer() : 3D recovery, rewinding from %I64d ms", m_rtNV3DRecoverPos / 10000);
+						SeekTo(std::max<REFERENCE_TIME>(0, m_rtNV3DRecoverPos - 50000000), false);
+						m_bFPRewound = true;
+					}
+					SetTimer(TIMER_NV3D_RECOVER, IsFramePackedWin() ? 5000 : 2000, nullptr); // check that it held (Windows stereo waits up to 5 s for its modes)
+					break;
+				}
+			}
+			dispmode cur;
+			// still the 3D mode (NVIDIA: 1920x1080 @ 23.976 / 24 Hz, custom: 1920x2205, Windows stereo: the renderer's 3D fullscreen)?
+			if (FPRecoverLost(cur)) {
+				const DWORD dwNow = GetTickCount();
+				if (dwNow - m_dwNV3DRecoverTick > 120000) {
+					m_nNV3DRecoverTries = 0;
+				}
+				if (GetEnvironmentVariableW(L"MPC3D_NO_NV3D_RECOVER", nullptr, 0)) {
+					DLog(L"CMainFrame::OnTimer() : the display left the 3D mode (now %dx%d @ %d Hz), recovery turned off for this test", cur.size.cx, cur.size.cy, cur.freq);
+					SetTimer(TIMER_NV3D_RECOVER, 2000, nullptr); // keep logging the mode
+				} else if (m_nNV3DRecoverTries < 6) {
+					m_nNV3DRecoverTries++;
+					m_dwNV3DRecoverTick = dwNow;
+					DLog(L"CMainFrame::OnTimer() : the display left the 3D mode (now %dx%d @ %d Hz), try %d: leaving fullscreen", cur.size.cx, cur.size.cy, cur.freq, m_nNV3DRecoverTries);
+					if (!m_bNV3DRecoverVerify) {
+						// first try: keep the place in the video while the link settles (the lost device may already have stopped it)
+						m_bNV3DRecoverPlay = m_bNV3DRecoverPlay || m_bNV3DAbortWhilePlaying || GetMediaState() == State_Running;
+						m_rtNV3DRecoverPos = GetPos(); // the video has stopped by now (at the moment of the loss the position can still be moving)
+						DLog(L"CMainFrame::OnTimer() : 3D recovery, paused at %I64d ms", m_rtNV3DRecoverPos / 10000);
+					}
+					m_bNV3DRecoverVerify = false;
+					if (!m_bNV3DRecoverPaused && GetMediaState() == State_Running) {
+						m_bNV3DRecoverPaused = true;
+						m_rtNV3DRecoverPos = GetPos();
+						SendMessageW(WM_COMMAND, ID_PLAY_PAUSE);
+					}
+					OnViewFullscreen(); // leaves fullscreen: gives back the desktop mode (NVIDIA: and closes the 3D device)
+					m_bNV3DRecoverReenter = true;
+					SetTimer(TIMER_NV3D_RECOVER, 1000 + 1000 * m_nNV3DRecoverTries, nullptr); // a longer pause with every try
+				} else {
+					DLog(L"CMainFrame::OnTimer() : the display left the 3D mode (now %dx%d @ %d Hz), giving up", cur.size.cx, cur.size.cy, cur.freq);
+					m_bNV3DRecoverVerify = false;
+					m_bNV3DRecoverPlay = false;
+					m_bNV3DRecoverPaused = false;
+					m_bNV3DAbortWhilePlaying = false;
+					m_bWinStereoLost = false;
+					m_bFPRewound = false;
+					m_rtNV3DRecoverPos = -1;
+				}
+			} else if (m_bNV3DRecoverVerify || m_bNV3DRecoverPaused || m_bNV3DRecoverPlay) {
+				// fullscreen was entered again and the display is still in the 3D mode (or the 3D mode came back by itself after the pause)
+				DLog(L"CMainFrame::OnTimer() : 3D recovery done%s", m_bNV3DRecoverPlay ? L", playing again" : L"");
+				m_bNV3DRecoverVerify = false;
+				m_bNV3DAbortWhilePlaying = false;
+				m_bNV3DRecoverPaused = false;
+				m_bWinStereoLost = false;
+				if (m_bNV3DRecoverPlay && m_eMediaLoadState == MLS_LOADED && GetMediaState() != State_Running) {
+					m_bNV3DRecoverPlay = false;
+					// the receiver blanks the picture a few seconds before the player learns of the drop: play again from 5 s earlier
+					// (not if the user has moved the position meanwhile). Never seek just before leaving fullscreen: seeking there and
+					// then changing the device deadlocked the player while it held exclusive fullscreen.
+					const REFERENCE_TIME rtNow = GetPos();
+					DLog(L"CMainFrame::OnTimer() : 3D recovery, now at %I64d ms, paused at %I64d ms", rtNow / 10000, m_rtNV3DRecoverPos / 10000);
+					if (!m_bFPRewound && m_rtNV3DRecoverPos >= 0 && std::abs(rtNow - m_rtNV3DRecoverPos) < 10000000) {
+						SeekTo(std::max<REFERENCE_TIME>(0, m_rtNV3DRecoverPos - 50000000), false);
+					}
+					// play once the paused seek has finished: a Play sent while it was still settling (the audio renderer was
+					// opening the receiver's audio device again at that moment) never reached the renderers and nothing played
+					m_nFPPlayStage = 1;
+					m_nFPPlayTicks = 0;
+					m_nFPPlayTries = 0;
+					SetTimer(TIMER_NV3D_RECOVER, 100, nullptr);
+				}
+				m_rtNV3DRecoverPos = -1;
+				m_bNV3DRecoverPlay = false;
+				m_bFPRewound = false;
+			}
 			break;
 		}
 		case TIMER_BDNAV_RESUME:
 			KillTimer(TIMER_BDNAV_RESUME);
-			if (m_eMediaLoadState == MLS_LOADED && GetMediaState() != State_Running) {
+			// not while the 3D recovery keeps the disc paused (TIMER_NV3D_RECOVER plays again once 3D is back)
+			if (m_eMediaLoadState == MLS_LOADED && GetMediaState() != State_Running
+					&& !(m_bNV3DRecoverReenter || m_bNV3DRecoverVerify || m_bNV3DRecoverPlay || m_bNV3DRecoverPaused)) {
 				SendMessageW(WM_COMMAND, ID_PLAY_PLAY);
 			}
 			break;
@@ -3349,6 +3682,14 @@ LRESULT CMainFrame::OnGraphNotify(WPARAM wParam, LPARAM lParam)
 		switch (evCode) {
 			case EC_ERRORABORT:
 				DLog(L"OnGraphNotify: EC_ERRORABORT -> hr = %08x", (HRESULT)evParam1);
+				if (IsFramePackedNV() && IsD3DFullScreenMode()) {
+					// the first sign of a dropped TV link (the display change follows 1-2 s later): pause now, play again once 3D is back
+					m_bNV3DAbortWhilePlaying = true;
+					FPRecoverPauseNow(L"OnGraphNotify: frame packed 3D device lost, pausing");
+					if (!m_bNV3DRecoverReenter) {
+						SetTimer(TIMER_NV3D_RECOVER, 3000, nullptr); // plays again even if no display change follows
+					}
+				}
 				break;
 			case EC_BUFFERING_DATA:
 				DLog(L"OnGraphNotify: EC_BUFFERING_DATA -> %Id, %Id", evParam1, evParam2);
@@ -3968,7 +4309,7 @@ bool CMainFrame::CancelLeftLongPressSpeed(bool bRestoreRate)
 
 void CMainFrame::OnLButtonDown(UINT nFlags, CPoint point)
 {
-	if (m_bIsMPCVRExclusiveMode && m_OSD.OnLButtonDown(nFlags, point)) {
+	if ((m_bIsMPCVRExclusiveMode || m_bWinStereoControls) && m_OSD.OnLButtonDown(nFlags, point)) {
 		return;
 	}
 
@@ -4017,7 +4358,7 @@ void CMainFrame::OnLButtonUp(UINT nFlags, CPoint point)
 	const bool bDelayedLeftClick = m_bLeftLongPressSpeedDelayedClick;
 	m_bLeftLongPressSpeedDelayedClick = false;
 
-	if (m_bIsMPCVRExclusiveMode && m_OSD.OnLButtonUp(nFlags, point)) {
+	if ((m_bIsMPCVRExclusiveMode || m_bWinStereoControls) && m_OSD.OnLButtonUp(nFlags, point)) {
 		if (bLongPressSpeedConsumed) {
 			m_bLeftMouseDown = FALSE;
 		}
@@ -4067,6 +4408,11 @@ void CMainFrame::OnLButtonDblClk(UINT nFlags, CPoint point)
 {
 	CancelLeftLongPressSpeed(true);
 	m_bLeftLongPressSpeedDelayedClick = false;
+
+	// MPC-3D: two quick clicks on the bars drawn in the 3D picture are two clicks, they don't leave fullscreen
+	if ((m_bWinStereoControls || IsD3DFullScreenMode()) && m_OSD.IsOnShownMirrorBars(point) && m_OSD.OnLButtonDown(nFlags, point)) {
+		return;
+	}
 
 	if (m_bLeftMouseDown) {
 		MouseMessage(MOUSE_CLICK_LEFT, nFlags, point);
@@ -4243,7 +4589,7 @@ void CMainFrame::OnMouseMove(UINT nFlags, CPoint point)
 			StopAutoHideCursor();
 			m_pFullscreenWnd->ShowCursor(true);
 			SetTimer(TIMER_MOUSEHIDER, 2000, nullptr);
-		} else if (m_bIsMPCVRExclusiveMode) {
+		} else if (m_bIsMPCVRExclusiveMode || m_bWinStereoControls) {
 			StopAutoHideCursor();
 			SetTimer(TIMER_MOUSEHIDER, 2000, nullptr);
 
@@ -4414,6 +4760,43 @@ void CMainFrame::OnInitMenuPopup(CMenu* pPopupMenu, UINT nIndex, BOOL bSysMenu)
 		pPopupMenu->ModifyMenuW(ID_STEREO3D_SOURCE_AUTO, MF_BYCOMMAND | MF_STRING | state, ID_STEREO3D_SOURCE_AUTO, GetStereo3DAutoText());
 	}
 
+	// MPC-3D: the Stereo 3D mode "Auto" item names what Auto does with the loaded file: row interleaved for a Blu-ray 3D (MVC) file,
+	// in the words of that menu item (translated with it), "unconverted" for any other file
+	if (pPopupMenu->GetMenuState(ID_STEREO3D_AUTO, MF_BYCOMMAND) != UINT(-1)) {
+		if (m_strStereo3DModeAutoText.IsEmpty()) {
+			pPopupMenu->GetMenuStringW(ID_STEREO3D_AUTO, m_strStereo3DModeAutoText, MF_BYCOMMAND);
+		}
+		CString text = m_strStereo3DModeAutoText;
+		CString rows;
+		if (AfxGetAppSettings().iStereo3DMode == STEREO3D_AUTO && m_eMediaLoadState == MLS_LOADED && m_bStereo3DMvcActive && !m_pBFmadVR
+				&& pPopupMenu->GetMenuStringW(CAppSettings::Stereo3DAutoMvcOutput(AfxGetAppSettings().m_VRSettings.iVideoRenderer) == MVC_OUTPUT_TopBottom
+											 ? ID_STEREO3D_ROW_INTERLEAVED_2X : ID_STEREO3D_ROW_INTERLEAVED, rows, MF_BYCOMMAND) > 0) {
+			// without a trailing size such as "(1920x1080 per eye)": a bracket inside the bracket would be hard to read. A translated
+			// "(2x)" stays, it is what tells the two row interleaved items apart.
+			const int open = rows.ReverseFind(L'(');
+			if (open > 0 && rows.Right(1) == L")") {
+				const CString inner = rows.Mid(open + 1);
+				const int x = inner.Find(L'x');
+				if (x > 0 && iswdigit(inner[x - 1]) && x + 1 < inner.GetLength() && iswdigit(inner[x + 1])) {
+					rows = rows.Left(open);
+					rows.TrimRight(L" ");
+				}
+			}
+			text.AppendFormat(L" (%s)", rows.GetString());
+		} else if (AfxGetAppSettings().iStereo3DMode == STEREO3D_AUTO && m_eMediaLoadState == MLS_LOADED && !m_bStereo3DMvcActive) {
+			// any other file: Auto leaves the picture as it is (a side by side or over/under file goes to the TV unchanged). A 3D source
+			// the decoder plays in 2D (MVC decoding off) shows one eye, the same as the Mono mode: named in the words of that item.
+			CString mono;
+			if (m_bStereo3DMvcUndecoded && pPopupMenu->GetMenuStringW(ID_STEREO3D_MONO, mono, MF_BYCOMMAND) > 0) {
+				text.AppendFormat(L" (%s)", mono.GetString());
+			} else {
+				text.AppendFormat(L" (%s)", ResStr(IDS_STEREO3D_AUTO_UNCONVERTED).GetString());
+			}
+		}
+		const UINT state = pPopupMenu->GetMenuState(ID_STEREO3D_AUTO, MF_BYCOMMAND) & (MF_CHECKED | MF_GRAYED | MF_DISABLED);
+		pPopupMenu->ModifyMenuW(ID_STEREO3D_AUTO, MF_BYCOMMAND | MF_STRING | state, ID_STEREO3D_AUTO, text);
+	}
+
 	UINT uiMenuCount = pPopupMenu->GetMenuItemCount();
 	if (uiMenuCount == UINT(-1)) {
 		return;
@@ -4435,6 +4818,10 @@ void CMainFrame::OnInitMenuPopup(CMenu* pPopupMenu, UINT nIndex, BOOL bSysMenu)
 		CMenu* sm = pPopupMenu->GetSubMenu(i);
 		if (sm && ::IsMenu(sm->m_hMenu)) {
 			auto firstSubItemID = sm->GetMenuItemID(0);
+			if (firstSubItemID == ID_STEREO3D_PEREYE_AUTO) { // MPC-3D: "Per-eye controls", greyed where the TV does not split the screen
+				pPopupMenu->EnableMenuItem(i, MF_BYPOSITION | (IsStereo3DPerEyeUsable() ? MF_ENABLED : (MF_DISABLED | MF_GRAYED)));
+				continue;
+			}
 			if (firstSubItemID == ID_VIEW_ZOOM_50) { // is "Zoom" submenu
 				UINT uState = (m_eMediaLoadState == MLS_LOADED && !m_bAudioOnly)
 					? MF_ENABLED
@@ -4629,10 +5016,10 @@ BOOL CMainFrame::OnMenu(CMenu* pMenu)
 	}
 
 	// Do not show popup menu in D3D exclusive fullscreen it has several adverse effects.
-	if (m_bIsMadVRExclusiveMode || m_bIsMPCVRExclusiveMode || CursorOnD3DFullScreenWindow()) {
-		if (IsFramePackedNV() && CursorOnD3DFullScreenWindow()) {
+	if (m_bIsMadVRExclusiveMode || m_bIsMPCVRExclusiveMode || m_bWinStereoControls || CursorOnD3DFullScreenWindow()) {
+		if (m_bWinStereoControls || (IsFramePackedNV() && CursorOnD3DFullScreenWindow())) {
 			// frame packed 3D: the menu is drawn inside the 3D picture instead
-			OpenMenu3D();
+			OpenMenu3D(pMenu);
 			return TRUE;
 		}
 		return FALSE;
@@ -4773,6 +5160,10 @@ void CMainFrame::OnFilePostOpenMedia(std::unique_ptr<OpenMediaData>& pOMD)
 		m_pCAP->SetStereo3DSettings(&rs.Stereo3DSets);
 	}
 	ShowStereo3DSourceOSD(false);
+	m_bStereo3DMvcActive = !!bMvcActive;
+	// MPC-3D: a 3D source the MPC video decoder plays in 2D (only the base view), named "Mono" next to Auto in the menu
+	m_bStereo3DMvcUndecoded = !bMvcActive && FindFilter(__uuidof(CMPCVideoDecFilter), m_pGB) && HasMvcSourceStream();
+	UpdateFullscreenSplit();
 
 	if (OpenDeviceData *pDeviceData = dynamic_cast<OpenDeviceData*>(m_lastOMD.get())) {
 		m_wndCaptureBar.m_capdlg.SetVideoInput(pDeviceData->vinput);
@@ -5028,6 +5419,7 @@ void CMainFrame::OnFilePostOpenMedia(std::unique_ptr<OpenMediaData>& pOMD)
 
 	m_bOpening = false;
 
+	CWinStereoPresenter::ReleaseKept(); // the new renderer has taken it over by now (or does not use it)
 	if (m_bNV3DKeepFS) {
 		// the new renderer has taken the device over by now (or made its own one)
 		m_bNV3DKeepFS = false;
@@ -5131,6 +5523,9 @@ void CMainFrame::OnFilePostCloseMedia()
 
 	SetThreadExecutionState(ES_CONTINUOUS);
 
+	if (!m_bBDNavSwitch) {
+		CWinStereoPresenter::ReleaseKept(); // the next section of the disc could not be opened
+	}
 	if (!m_bNV3DKeepFS) {
 		NV3DReleaseKeptDevice(); // before its window goes
 		if (IsD3DFullScreenMode()) {
@@ -8356,6 +8751,7 @@ void CMainFrame::OnViewAspectRatioNext()
 int CMainFrame::GetStereo3DMvcOutputMode(int iStereo3DMode)
 {
 	switch (iStereo3DMode) {
+	case STEREO3D_AUTO:              return CAppSettings::Stereo3DAutoMvcOutput(AfxGetAppSettings().m_VRSettings.iVideoRenderer);
 	case STEREO3D_MONO:              return MVC_OUTPUT_Mono;
 	case STEREO3D_ROWINTERLEAVED:    return MVC_OUTPUT_HalfTopBottom;
 	case STEREO3D_ROWINTERLEAVED_2X: return MVC_OUTPUT_TopBottom;
@@ -8477,6 +8873,8 @@ void CMainFrame::OnViewStereo3DMode(UINT nID)
 			const REFERENCE_TIME rtPos = GetPos();
 			m_OSD.DisplayMessage(OSD_TOPLEFT, ResStr(IDS_FRAMEPACKED_SWITCHED_RENDERER), 4000);
 			ReopenCurrentAt(rtPos);
+		} else {
+			m_wndView.Invalidate(); // no file: the idle logo is laid out per eye
 		}
 		return;
 	}
@@ -8511,6 +8909,9 @@ void CMainFrame::OnViewStereo3DMode(UINT nID)
 		pEFC->Flt_SetInt("mvc_mode", mvc_mode_value);
 		pEFC->Flt_GetInt("decode_mode_mvc", &bMvcActive);
 	}
+	if (m_eMediaLoadState == MLS_LOADED) {
+		m_bStereo3DMvcActive = !!bMvcActive;
+	}
 
 	rs.Stereo3DSets.iTransform = GetStereo3DTransform(s.iStereo3DMode, bMvcActive);
 	rs.Stereo3DSets.bSwapLR = s.bStereo3DSwapLR;
@@ -8544,6 +8945,7 @@ void CMainFrame::OnViewStereo3DMode(UINT nID)
 
 	m_wndView.Invalidate(); // the idle logo is laid out per eye
 	RepaintVideo();
+	UpdateFullscreenSplit();
 }
 
 void CMainFrame::OnUpdateViewSwapLeftRight(CCmdUI* pCmdUI)
@@ -8666,6 +9068,18 @@ void CMainFrame::DetectStereo3DSource()
 	if (m_iStereo3DDetected == STEREO3D_SRC_AUTO && !bMvc) {
 		m_iStereo3DDetected = Stereo3DSourceFromFileName(path);
 	}
+	if (m_iStereo3DDetected == STEREO3D_SRC_AUTO && !bMvc) {
+		// MPC-3D: neither a tag nor the name: a frame at least twice as wide as a 16:10 picture (3840x1080 is 32:9) can only be
+		// full side by side; the widest 2D films are about 2.76:1. (A tall frame, 1920x2160, the renderer already takes as top-bottom.)
+		CSize sz;
+		if (!(m_pMFVDC && SUCCEEDED(m_pMFVDC->GetNativeVideoSize(&sz, nullptr))) && m_pBV) {
+			m_pBV->GetVideoSize(&sz.cx, &sz.cy);
+		}
+		if (sz.cy > 0 && sz.cx * 10 >= sz.cy * 32) {
+			m_iStereo3DDetected = STEREO3D_SRC_SBS;
+		}
+		DLog(L"CMainFrame::DetectStereo3DSource() : no tag or name, frame %dx%d: %s", sz.cx, sz.cy, m_iStereo3DDetected == STEREO3D_SRC_SBS ? L"full side by side" : L"not told by its shape");
+	}
 	// a plain file in which neither the stream nor the name tells the layout: a layout kept from earlier files applies to it
 	m_bStereo3DUndetected = (m_iStereo3DDetected == STEREO3D_SRC_AUTO && !bMvc);
 }
@@ -8717,6 +9131,31 @@ bool CMainFrame::IsMPC3DOutputActive() const
 
 // Names the source layout on the OSD. bAlways: the user picked it (also announce Auto / 2D); otherwise only after opening
 // a file, and only when the layout is not plain Auto.
+// MPC-3D: true when a splitter offers a Blu-ray 3D (MVC) video type on one of its pins, whether or not the decoder took it
+// (with MVC decoding off it connects with the plain H.264 type the same pin also offers).
+bool CMainFrame::HasMvcSourceStream()
+{
+	bool bFound = false;
+	BeginEnumFilters(m_pGB, pEF, pBF) {
+		BeginEnumPins(pBF, pEP, pPin) {
+			PIN_DIRECTION dir;
+			if (bFound || FAILED(pPin->QueryDirection(&dir)) || dir != PINDIR_OUTPUT) {
+				continue;
+			}
+			BeginEnumMediaTypes(pPin, pEMT, pmt) {
+				if (pmt->majortype == MEDIATYPE_Video && (pmt->subtype == MEDIASUBTYPE_AMVC || pmt->subtype == MEDIASUBTYPE_MVC1)) {
+					bFound = true;
+				}
+			}
+			EndEnumMediaTypes(pmt)
+		}
+		EndEnumPins
+	}
+	EndEnumFilters
+
+	return bFound;
+}
+
 void CMainFrame::ShowStereo3DSourceOSD(bool bAlways)
 {
 	if (!IsMPC3DOutputActive()) {
@@ -8755,6 +9194,573 @@ void CMainFrame::ApplyStereo3DSource(bool bOSD)
 
 	m_wndView.Invalidate();
 	RepaintVideo();
+	UpdateFullscreenSplit();
+}
+
+// MPC-3D: is the fullscreen picture split by the TV? Side by side for the MPC-3D side by side outputs; for a picture shown as it is
+// (Auto / Mono, and the Over/Under modes of the MVC decoder) the layout detected in the file, or top-bottom for MVC decoded to
+// over/under. Only in plain fullscreen with the EVR (CP) renderer, whose OSD bitmap the renderer can draw per eye.
+int CMainFrame::CalcFullscreenSplit() const
+{
+	const CAppSettings& s = AfxGetAppSettings();
+	// any renderer with a bitmap OSD: EVR (CP) draws it per eye, the others get it squeezed per eye by the OSD (see COSD::DrawSoftSplit)
+	if (s.iStereo3DPerEye == CAppSettings::STEREO3D_PEREYE_OFF || !IsStereo3DPerEyeUsable()
+			|| !m_bFullScreen || IsD3DFullScreenMode() || m_bIsMPCVRExclusiveMode || m_eMediaLoadState != MLS_LOADED || m_bAudioOnly
+			|| !m_pMFVMB) {
+		return STEREO3D_OSDSPLIT_NONE;
+	}
+
+	const int mode = s.iStereo3DMode;
+	if (s.iStereo3DPerEye == CAppSettings::STEREO3D_PEREYE_SBS || s.iStereo3DPerEye == CAppSettings::STEREO3D_PEREYE_TB) {
+		// picked by hand: whatever the file is, except where the TV does not split the screen (frame packed, row interleaved)
+		if (mode == STEREO3D_FRAMEPACKED_NV || mode == STEREO3D_FRAMEPACKED_CUSTOM || mode == STEREO3D_FRAMEPACKED_WIN
+				|| mode == STEREO3D_ROWINTERLEAVED || mode == STEREO3D_ROWINTERLEAVED_2X) {
+			return STEREO3D_OSDSPLIT_NONE;
+		}
+		return s.iStereo3DPerEye == CAppSettings::STEREO3D_PEREYE_SBS ? STEREO3D_OSDSPLIT_SBS : STEREO3D_OSDSPLIT_TB;
+	}
+
+	if (mode == STEREO3D_SBS_FULL || mode == STEREO3D_SBS_HALF) {
+		return STEREO3D_OSDSPLIT_SBS;
+	}
+	if (mode == STEREO3D_AUTO || mode == STEREO3D_MONO || mode == STEREO3D_HALFOVERUNDER || mode == STEREO3D_OVERUNDER) {
+		if ((mode == STEREO3D_HALFOVERUNDER || mode == STEREO3D_OVERUNDER) && m_bStereo3DMvcActive) {
+			return STEREO3D_OSDSPLIT_TB;
+		}
+		if (m_iStereo3DDetected == STEREO3D_SRC_SBS) {
+			return STEREO3D_OSDSPLIT_SBS;
+		}
+		if (m_iStereo3DDetected == STEREO3D_SRC_TB) {
+			return STEREO3D_OSDSPLIT_TB;
+		}
+	}
+	return STEREO3D_OSDSPLIT_NONE;
+}
+
+// Call after anything that changes CalcFullscreenSplit(): fullscreen, the 3D mode or layout, a file opened or closed.
+void CMainFrame::UpdateFullscreenSplit(bool bForceOff/* = false*/)
+{
+	const int split = bForceOff ? STEREO3D_OSDSPLIT_NONE : CalcFullscreenSplit();
+	DLog(L"CMainFrame::UpdateFullscreenSplit() : split %d (fullscreen %d D3DFS %d loaded %d CAP %d MFVMB %d mode %d detected %d mvc %d)", split, m_bFullScreen, IsD3DFullScreenMode(),
+		 m_eMediaLoadState == MLS_LOADED, !!m_pCAP, !!m_pMFVMB, AfxGetAppSettings().iStereo3DMode, m_iStereo3DDetected, m_bStereo3DMvcActive);
+	if (split == m_iFSSplit) {
+		return;
+	}
+	const bool bWasOn = m_iFSSplit != STEREO3D_OSDSPLIT_NONE;
+	m_iFSSplit = split;
+	m_bFSSplitSoft = split && !(m_pCAP && AfxGetAppSettings().m_VRSettings.iVideoRenderer == VIDRNDT_EVR_CP);
+	DLog(L"CMainFrame::UpdateFullscreenSplit() : %d", split);
+
+	CAppSettings& s = AfxGetAppSettings();
+	Stereo3DSettings& sets = s.m_VRSettings.Stereo3DSets;
+
+	if (split) {
+		if (!bWasOn) {
+			// the messages go from their own window into the renderer's OSD bitmap, which is drawn per eye
+			if (s.ShowOSD.Enable || s.bShowDebugInfo) {
+				m_OSD.Stop();
+				m_OSD.Start(m_pVideoWnd, m_pMFVMB);
+			}
+			DLog(L"CMainFrame::UpdateFullscreenSplit() : OSD type %d", (int)m_OSD.GetOSDType());
+			SetFSSplitBarsInvisible(true);
+			SetFSSplitPopupsInvisible(true);
+			SetFSSplitSystemCursor(false);
+			m_ptFSSplitPointer.SetPoint(-1, -1);
+			m_bFSSplitPointerShown = false;
+			m_bFSSplitBarsShown = false;
+			SetTimer(TIMER_FSSPLIT, 16, nullptr);
+		}
+	} else {
+		KillTimer(TIMER_FSSPLIT);
+		SetFSSplitBarsInvisible(false);
+		SetFSSplitPopupsInvisible(false);
+		SetFSSplitSystemCursor(true);
+		if (m_eMediaLoadState == MLS_LOADED && (s.ShowOSD.Enable || s.bShowDebugInfo)) {
+			m_OSD.Stop();
+			if (IsD3DFullScreenMode() && m_pMFVMB) {
+				m_OSD.Start(m_pVideoWnd, m_pMFVMB);
+			} else if (m_pMVTO) {
+				m_OSD.Start(m_pVideoWnd, m_pMVTO);
+			} else {
+				m_OSD.Start(m_pOSDWnd);
+			}
+		}
+		sets.bPointer = false;
+	}
+
+	sets.iOsdSplit = m_bFSSplitSoft ? STEREO3D_OSDSPLIT_NONE : split;
+	if (m_pCAP) {
+		m_pCAP->SetStereo3DSettings(&sets);
+	}
+
+	RecalcLayout(); // the video window fills the screen under the bars while split
+	MoveVideoWindow();
+	if (split) {
+		m_OSD.OnSize(0, 0, 0); // the OSD bitmap gets the size of the video window
+		m_OSD.RedrawBitmapOSD();
+	}
+	RepaintVideo();
+}
+
+// The control bars and the fly bar: invisible (alpha 1 of 255) but still under the mouse, or back to normal
+// The control bars and the fly bar are fully transparent while the picture is split, so the mouse falls through them onto the video
+// window. A mouse message over one of them goes to the bar control under the pointer instead (once a control has the capture, as
+// the seek bar while dragging, Windows sends it the messages itself).
+bool CMainFrame::ForwardFSSplitMouse(const MSG* pMsg)
+{
+	if (::GetCapture()) {
+		return false;
+	}
+
+	std::vector<HWND> bars;
+	for (const auto& pBar : m_bars) {
+		const HWND hWnd = pBar->GetSafeHwnd();
+		if (::IsWindow(hWnd) && ::IsWindowVisible(hWnd)) {
+			bars.emplace_back(hWnd);
+		}
+	}
+	const HWND hFly = m_wndFlyBar.GetSafeHwnd();
+	if (::IsWindow(hFly) && ::IsWindowVisible(hFly)) {
+		bars.emplace_back(hFly);
+	}
+
+	HWND hBar = nullptr;
+	for (const HWND hWnd : bars) {
+		if (pMsg->hwnd == hWnd || ::IsChild(hWnd, pMsg->hwnd)) {
+			return false; // it reached the bar by itself
+		}
+		CRect rc;
+		::GetWindowRect(hWnd, &rc);
+		if (rc.PtInRect(pMsg->pt)) {
+			hBar = hWnd;
+		}
+	}
+	if (!hBar) {
+		return false;
+	}
+
+	// the deepest visible control under the pointer
+	HWND hTarget = hBar;
+	for (;;) {
+		POINT pt = pMsg->pt;
+		::ScreenToClient(hTarget, &pt);
+		const HWND hChild = ::ChildWindowFromPointEx(hTarget, pt, CWP_SKIPINVISIBLE | CWP_SKIPDISABLED);
+		if (!hChild || hChild == hTarget) {
+			break;
+		}
+		hTarget = hChild;
+	}
+	POINT pt = pMsg->pt;
+	::ScreenToClient(hTarget, &pt);
+	::SendMessageW(hTarget, pMsg->message, pMsg->wParam, MAKELPARAM(pt.x, pt.y));
+	return true;
+}
+
+void CMainFrame::SetFSSplitBarsInvisible(bool bInvisible)
+{
+	for (const auto& pBar : m_bars) {
+		const HWND hWnd = pBar->GetSafeHwnd();
+		if (!::IsWindow(hWnd)) {
+			continue;
+		}
+		const LONG ex = ::GetWindowLongW(hWnd, GWL_EXSTYLE);
+		if (bInvisible) {
+			if (!(ex & WS_EX_LAYERED)) {
+				::SetWindowLongW(hWnd, GWL_EXSTYLE, ex | WS_EX_LAYERED);
+			}
+			// fully transparent: even alpha 1 left a faint picture of the buttons on the TV. The mouse then goes to the window below,
+			// and ForwardFSSplitMouse() hands it to the bar.
+			const BOOL bOk = ::SetLayeredWindowAttributes(hWnd, 0, 0, LWA_ALPHA);
+			DLog(L"CMainFrame::SetFSSplitBarsInvisible() : bar %p visible %d ok %d err %u ex %08x", hWnd, ::IsWindowVisible(hWnd), bOk, bOk ? 0 : GetLastError(), ::GetWindowLongW(hWnd, GWL_EXSTYLE));
+		} else if (ex & WS_EX_LAYERED) {
+			::SetWindowLongW(hWnd, GWL_EXSTYLE, ex & ~WS_EX_LAYERED);
+			::RedrawWindow(hWnd, nullptr, nullptr, RDW_INVALIDATE | RDW_ERASE | RDW_FRAME | RDW_ALLCHILDREN);
+		}
+	}
+	if (::IsWindow(m_wndFlyBar.GetSafeHwnd())) {
+		// as made by CFlyBar::Create, or nearly transparent
+		::SetLayeredWindowAttributes(m_wndFlyBar.GetSafeHwnd(), RGB(255, 0, 255), bInvisible ? 0 : 150, LWA_ALPHA | LWA_COLORKEY);
+	}
+}
+
+// the system pointer is hidden while the pointer is drawn per eye
+void CMainFrame::SetFSSplitSystemCursor(bool bShow)
+{
+	if (bShow && m_bFSSplitCursorHidden) {
+		::ShowCursor(TRUE);
+		m_bFSSplitCursorHidden = false;
+	} else if (!bShow && !m_bFSSplitCursorHidden) {
+		::ShowCursor(FALSE);
+		m_bFSSplitCursorHidden = true;
+	}
+}
+
+HWND CMainFrame::GetFlyBarHwnd() const
+{
+	return m_wndFlyBar.GetSafeHwnd();
+}
+
+// MPC-3D: pop-up windows of the player (menus, dialogs, tooltips) shown while the picture is split by the TV
+namespace {
+	HHOOK g_hFSSplitCbtHook = nullptr;
+	std::vector<HWND> g_FSSplitLayered; // top-level windows made invisible (layered) for the split
+
+	bool FSSplitIsPopupClass(HWND hWnd)
+	{
+		WCHAR cls[64] = {};
+		::GetClassNameW(hWnd, cls, _countof(cls));
+		// the menu drop shadow and the input method windows are not drawn
+		return wcscmp(cls, L"SysShadow") && wcscmp(cls, L"IME") && wcscmp(cls, L"MSCTFIME UI");
+	}
+
+	void FSSplitMakeInvisible(HWND hWnd)
+	{
+		const LONG ex = ::GetWindowLongW(hWnd, GWL_EXSTYLE);
+		if (!(ex & WS_EX_LAYERED)) {
+			::SetWindowLongW(hWnd, GWL_EXSTYLE, ex | WS_EX_LAYERED);
+		}
+		BYTE alpha = 0;
+		DWORD flags = 0;
+		if (!::GetLayeredWindowAttributes(hWnd, nullptr, &alpha, &flags) || alpha != 1 || flags != LWA_ALPHA) {
+			::SetLayeredWindowAttributes(hWnd, 0, 1, LWA_ALPHA); // still under the mouse
+		}
+		if (std::find(g_FSSplitLayered.cbegin(), g_FSSplitLayered.cend(), hWnd) == g_FSSplitLayered.cend()) {
+			g_FSSplitLayered.emplace_back(hWnd);
+		}
+	}
+
+	// a top-level window made by the player's thread is invisible from the start (no flash before the timer sees it)
+	LRESULT CALLBACK FSSplitCbtProc(int nCode, WPARAM wParam, LPARAM lParam)
+	{
+		if (nCode == HCBT_CREATEWND) {
+			const auto pcw = (CBT_CREATEWNDW*)lParam;
+			if (pcw && pcw->lpcs && !(pcw->lpcs->style & WS_CHILD)) {
+				pcw->lpcs->dwExStyle |= WS_EX_LAYERED; // layered without attributes: not shown until made alpha 1
+				if (std::find(g_FSSplitLayered.cbegin(), g_FSSplitLayered.cend(), (HWND)wParam) == g_FSSplitLayered.cend()) {
+					g_FSSplitLayered.emplace_back((HWND)wParam);
+				}
+			}
+		}
+		return ::CallNextHookEx(g_hFSSplitCbtHook, nCode, wParam, lParam);
+	}
+
+	struct FSSplitEnumData {
+		DWORD pid;
+		HWND hMain, hOsd, hFly;
+		CRect rcView;
+		std::vector<HWND>* pWnds;
+	};
+
+	BOOL CALLBACK FSSplitEnumProc(HWND hWnd, LPARAM lParam)
+	{
+		auto& d = *(FSSplitEnumData*)lParam;
+		DWORD pid = 0;
+		::GetWindowThreadProcessId(hWnd, &pid);
+		if (pid != d.pid || hWnd == d.hMain || hWnd == d.hOsd || hWnd == d.hFly || !::IsWindowVisible(hWnd)
+				|| (::GetWindowLongW(hWnd, GWL_STYLE) & WS_CHILD) || !FSSplitIsPopupClass(hWnd)) {
+			return TRUE;
+		}
+		CRect rc, rcI;
+		::GetWindowRect(hWnd, &rc);
+		if (rcI.IntersectRect(rc, d.rcView)) {
+			d.pWnds->emplace_back(hWnd);
+		}
+		return TRUE;
+	}
+}
+
+// the visible pop-ups of the player over the video, bottom first
+static void FSSplitGetPopups(HWND hMain, HWND hOsd, HWND hFly, HWND hView, std::vector<HWND>& popups)
+{
+	FSSplitEnumData d = { GetCurrentProcessId(), hMain, hOsd, hFly, {}, &popups };
+	::GetWindowRect(hView, &d.rcView);
+	::EnumWindows(FSSplitEnumProc, (LPARAM)&d); // top first
+	std::reverse(popups.begin(), popups.end());
+}
+
+void CMainFrame::SetFSSplitPopupsInvisible(bool bInvisible)
+{
+	if (bInvisible) {
+		if (!g_hFSSplitCbtHook) {
+			g_hFSSplitCbtHook = ::SetWindowsHookExW(WH_CBT, FSSplitCbtProc, nullptr, GetCurrentThreadId());
+		}
+		std::vector<HWND> popups;
+		FSSplitGetPopups(m_hWnd, m_OSD.GetSafeHwnd(), m_wndFlyBar.GetSafeHwnd(), m_wndView.GetSafeHwnd(), popups);
+		for (const HWND hWnd : popups) {
+			FSSplitMakeInvisible(hWnd);
+		}
+	} else {
+		if (g_hFSSplitCbtHook) {
+			::UnhookWindowsHookEx(g_hFSSplitCbtHook);
+			g_hFSSplitCbtHook = nullptr;
+		}
+		for (const HWND hWnd : g_FSSplitLayered) {
+			if (::IsWindow(hWnd)) {
+				const LONG ex = ::GetWindowLongW(hWnd, GWL_EXSTYLE);
+				if (ex & WS_EX_LAYERED) {
+					::SetWindowLongW(hWnd, GWL_EXSTYLE, ex & ~WS_EX_LAYERED);
+					::RedrawWindow(hWnd, nullptr, nullptr, RDW_INVALIDATE | RDW_ERASE | RDW_FRAME | RDW_ALLCHILDREN);
+				}
+			}
+		}
+		g_FSSplitLayered.clear();
+	}
+}
+
+// MPC-3D: NVIDIA frame packing hides the main window behind the exclusive fullscreen window. Lay it out so that its client area
+// covers the screen exactly: its bars are then as wide as the picture and at the same place, and the OSD can draw them and pass
+// clicks on (COSD::DrawMirrorBars). Never activated: the exclusive fullscreen would lose its device.
+void CMainFrame::FPBarsLayout(bool bOn)
+{
+	const UINT flags = SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOOWNERZORDER;
+	if (bOn) {
+		if (m_bFPBarsLayout || !m_pFullscreenWnd || !m_pFullscreenWnd->IsWindow() || IsIconic()
+				|| GetEnvironmentVariableW(L"MPC3D_NO_FPBARS", nullptr, 0)) { // MPC3D_NO_FPBARS: test only, the plain seek bar
+			return;
+		}
+		CRect rcFS;
+		m_pFullscreenWnd->GetWindowRect(&rcFS);
+		m_bFPBarsLayout = true;
+		m_rcFPBarsSaved.SetRectEmpty();
+		if (IsZoomed()) {
+			DLog(L"CMainFrame::FPBarsLayout() : maximized, the bars already span the screen");
+			return;
+		}
+		GetWindowRect(&m_rcFPBarsSaved);
+		CRect rc = rcFS;
+		::AdjustWindowRectEx(&rc, GetStyle(), ::GetMenu(m_hWnd) != nullptr, GetExStyle());
+		SetWindowPos(nullptr, rc.left, rc.top, rc.Width(), rc.Height(), flags);
+		CRect rcClient;
+		GetClientRect(&rcClient);
+		ClientToScreen(&rcClient);
+		if (rcClient != rcFS) {
+			// a caption mode that draws its own frame: correct by what is left over
+			GetWindowRect(&rc);
+			rc.left += rcFS.left - rcClient.left;
+			rc.top += rcFS.top - rcClient.top;
+			rc.right += rcFS.right - rcClient.right;
+			rc.bottom += rcFS.bottom - rcClient.bottom;
+			SetWindowPos(nullptr, rc.left, rc.top, rc.Width(), rc.Height(), flags);
+			GetClientRect(&rcClient);
+			ClientToScreen(&rcClient);
+		}
+		DLog(L"CMainFrame::FPBarsLayout() : client %d,%d %dx%d behind the fullscreen window %d,%d %dx%d (was %d,%d %dx%d)",
+			rcClient.left, rcClient.top, rcClient.Width(), rcClient.Height(), rcFS.left, rcFS.top, rcFS.Width(), rcFS.Height(),
+			m_rcFPBarsSaved.left, m_rcFPBarsSaved.top, m_rcFPBarsSaved.Width(), m_rcFPBarsSaved.Height());
+	} else if (m_bFPBarsLayout) {
+		if (!m_rcFPBarsSaved.IsRectEmpty()) {
+			SetWindowPos(nullptr, m_rcFPBarsSaved.left, m_rcFPBarsSaved.top, m_rcFPBarsSaved.Width(), m_rcFPBarsSaved.Height(), flags);
+		}
+		m_rcFPBarsSaved.SetRectEmpty();
+		m_bFPBarsLayout = false;
+	}
+}
+
+// MPC-3D: Windows stereo fullscreen: the 3D screen is a window of its own in exclusive fullscreen over this one, which is fullscreen too.
+// While it is up the bars are laid out here at their usual place behind it, the messages, menu and bars go into the renderer's OSD
+// bitmap (drawn into both eyes), and the mouse the 3D screen passes on is handled by the OSD as in NVIDIA frame packing.
+void CMainFrame::UpdateWinStereoControls(bool bForceOff/* = false*/)
+{
+	const bool bOn = !bForceOff && m_bFullScreen && !IsD3DFullScreenMode() && IsFramePackedWin() && CWinStereoPresenter::GetScreenWindow();
+	const CAppSettings& s = AfxGetAppSettings();
+	const bool bLoaded = m_eMediaLoadState == MLS_LOADED;
+
+	if (bOn != m_bWinStereoControls) {
+		DLog(L"CMainFrame::UpdateWinStereoControls() : %d (media state %d, MFVMB %d, bars 0x%x)", bOn, (int)m_eMediaLoadState, !!m_pMFVMB, s.nCS);
+		if (!bOn && m_bMenu3D) {
+			CloseMenu3D();
+		}
+		m_bWinStereoControls = bOn;
+		if (bOn) {
+			KillTimer(TIMER_FULLSCREENCONTROLBARHIDER);
+			FlyBarSetPos(); // hidden: the OSD draws its own
+			ShowControls(s.nCS, false);
+			SetTimer(TIMER_WINSTEREO_CONTROLS, 100, nullptr);
+		} else {
+			KillTimer(TIMER_WINSTEREO_CONTROLS);
+			if (bLoaded && (s.ShowOSD.Enable || s.bShowDebugInfo)) {
+				m_OSD.Stop();
+				if (m_pMVTO) {
+					m_OSD.Start(m_pVideoWnd, m_pMVTO);
+				} else {
+					m_OSD.Start(m_pOSDWnd);
+				}
+			}
+			if (m_bFullScreen) {
+				ShowControls(CS_NONE, false); // plain fullscreen: they come with the mouse
+			}
+		}
+		RecalcLayout();
+		MoveVideoWindow();
+	}
+
+	if (bOn && bLoaded && !m_bAudioOnly && m_pMFVMB && (s.ShowOSD.Enable || s.bShowDebugInfo) && m_OSD.GetOSDType() != OSD_TYPE_BITMAP) {
+		m_OSD.Stop();
+		m_OSD.Start(m_pVideoWnd, m_pMFVMB);
+		DLog(L"CMainFrame::UpdateWinStereoControls() : the messages are drawn in the 3D picture");
+	}
+}
+
+CWnd* CMainFrame::SetFocus()
+{
+	const HWND hScreen = m_bWinStereoControls ? CWinStereoPresenter::GetScreenWindow() : nullptr;
+	if (hScreen) {
+		return CWnd::FromHandle(::GetFocus() == hScreen ? hScreen : ::SetFocus(hScreen));
+	}
+	return __super::SetFocus();
+}
+
+// opening the next playlist of a disc sizes the window for the new video: lay it out behind the fullscreen window again
+void CMainFrame::FPBarsKeepLayout()
+{
+	if (!m_bFPBarsLayout || IsZoomed() || IsIconic() || !m_pFullscreenWnd || !m_pFullscreenWnd->IsWindow()) {
+		return;
+	}
+	CRect rcFS, rcClient;
+	m_pFullscreenWnd->GetWindowRect(&rcFS);
+	GetClientRect(&rcClient);
+	ClientToScreen(&rcClient);
+	if (rcClient != rcFS) {
+		DLog(L"CMainFrame::FPBarsKeepLayout() : the window was moved to client %d,%d %dx%d, laying it out again", rcClient.left, rcClient.top, rcClient.Width(), rcClient.Height());
+		const CRect rcSaved = m_rcFPBarsSaved;
+		m_bFPBarsLayout = false;
+		FPBarsLayout(true);
+		if (!rcSaved.IsRectEmpty()) {
+			m_rcFPBarsSaved = rcSaved; // where it goes back to when the fullscreen ends
+		}
+	}
+}
+
+void CMainFrame::GetFPMirrorBars(std::vector<HWND>& wnds) const
+{
+	wnds.clear();
+	if (!m_bFPBarsLayout && !m_bWinStereoControls) {
+		return;
+	}
+	for (const auto& pBar : m_bars) {
+		const HWND hWnd = pBar->GetSafeHwnd();
+		if (::IsWindow(hWnd) && ::IsWindowVisible(hWnd)) {
+			wnds.emplace_back(hWnd);
+		}
+	}
+}
+
+void CMainFrame::GetFSSplitMirrorWindows(std::vector<HWND>& wnds) const
+{
+	wnds.clear();
+	if (!m_iFSSplit) {
+		return;
+	}
+	for (const auto& pBar : m_bars) {
+		const HWND hWnd = pBar->GetSafeHwnd();
+		if (::IsWindow(hWnd) && ::IsWindowVisible(hWnd)) {
+			wnds.emplace_back(hWnd);
+		}
+	}
+	const HWND hFly = m_wndFlyBar.GetSafeHwnd();
+	if (::IsWindow(hFly) && ::IsWindowVisible(hFly)) {
+		wnds.emplace_back(hFly);
+	}
+	std::vector<HWND> popups;
+	FSSplitGetPopups(m_hWnd, m_OSD.GetSafeHwnd(), hFly, m_wndView.GetSafeHwnd(), popups); // menus and dialogs above the bars
+	wnds.insert(wnds.end(), popups.cbegin(), popups.cend());
+}
+
+// TIMER_FSSPLIT, 60 times a second: the pointer drawn per eye follows the mouse; the picture of the bars is refreshed 15 times a
+// second while one is shown (hover, the seek bar position) and once when the last one goes.
+void CMainFrame::OnFSSplitTimer()
+{
+	if (!m_iFSSplit) {
+		KillTimer(TIMER_FSSPLIT);
+		return;
+	}
+
+	// our menus and dialogs are drawn per eye too, with our pointer over them; another program in front: the system pointer
+	GUITHREADINFO gti = { sizeof(gti) };
+	const bool bMenu = ::GetGUIThreadInfo(GetCurrentThreadId(), &gti) && (gti.flags & (GUI_INMENUMODE | GUI_POPUPMENUMODE));
+	const HWND hFg = ::GetForegroundWindow();
+	DWORD fgPid = 0;
+	::GetWindowThreadProcessId(hFg, &fgPid);
+	const bool bOurs = bMenu || fgPid == GetCurrentProcessId();
+	SetFSSplitPopupsInvisible(true); // pop-ups of other threads, and any that set their own transparency
+	const bool bPopup = bMenu || (hFg && hFg != m_hWnd && hFg != m_wndFlyBar.GetSafeHwnd() && fgPid == GetCurrentProcessId());
+
+	// a fly bar made after the split started is made invisible too
+	if (::IsWindow(m_wndFlyBar.GetSafeHwnd())) {
+		BYTE alpha = 0;
+		DWORD flags = 0;
+		if (::GetLayeredWindowAttributes(m_wndFlyBar.GetSafeHwnd(), nullptr, &alpha, &flags) && alpha != 0) {
+			SetFSSplitBarsInvisible(true);
+		}
+	}
+
+	CPoint pt;
+	::GetCursorPos(&pt);
+	CRect rcView;
+	m_wndView.GetWindowRect(&rcView);
+	const bool bShown = bOurs && (!m_bHideCursor || bPopup) && rcView.PtInRect(pt);
+	SetFSSplitSystemCursor(!bOurs);
+	pt -= rcView.TopLeft();
+
+	CAppSettings& s = AfxGetAppSettings();
+	Stereo3DSettings& sets = s.m_VRSettings.Stereo3DSets;
+	bool bRepaint = false;
+	bool bPointerMoved = false;
+	if (bShown != m_bFSSplitPointerShown || (bShown && pt != m_ptFSSplitPointer)) {
+		bPointerMoved = true;
+		m_bFSSplitPointerShown = bShown;
+		m_ptFSSplitPointer = pt;
+		sets.bPointer = bShown;
+		sets.ptPointer = pt;
+		if (m_pCAP) {
+			m_pCAP->SetStereo3DSettings(&sets);
+		}
+		bRepaint = true;
+	}
+
+	std::vector<HWND> wnds;
+	GetFSSplitMirrorWindows(wnds);
+	const bool bBars = !wnds.empty();
+	const DWORD now = GetTickCount();
+	if (bBars != m_bFSSplitBarsShown || (bBars && now - m_dwFSSplitBarsTick >= 66)) {
+		m_bFSSplitBarsShown = bBars;
+		m_dwFSSplitBarsTick = now;
+		DLog(L"CMainFrame::OnFSSplitTimer() : redraw, %u windows, menu %d", (unsigned)wnds.size(), bMenu);
+		m_OSD.RedrawBitmapOSD(); // repaints the video too
+		bRepaint = false;
+	}
+
+	if (bRepaint && bPointerMoved && m_bFSSplitSoft) {
+		m_OSD.RedrawBitmapOSD(); // the OSD draws the pointer into its bitmap
+		bRepaint = false;
+	}
+
+	if (bRepaint && GetMediaState() != State_Running) {
+		RepaintVideo(); // playing: the next frame shows it
+	}
+}
+
+// Per-eye controls only mean something where the TV splits the screen: not in the frame packed modes (each eye is the whole
+// screen) or row interleaved
+bool CMainFrame::IsStereo3DPerEyeUsable() const
+{
+	const int mode = AfxGetAppSettings().iStereo3DMode;
+	// Auto with a Blu-ray 3D (MVC) file is row interleaved too (see GetStereo3DTransform)
+	const bool bAutoRows = mode == STEREO3D_AUTO && m_bStereo3DMvcActive && !m_pBFmadVR;
+	return !IsFramePackedDispModeSelected() && mode != STEREO3D_ROWINTERLEAVED && mode != STEREO3D_ROWINTERLEAVED_2X && !bAutoRows;
+}
+
+void CMainFrame::OnUpdateViewStereo3DPerEye(CCmdUI* pCmdUI)
+{
+	const bool bUsable = IsStereo3DPerEyeUsable();
+	SetMenuRadioCheck(pCmdUI, bUsable && AfxGetAppSettings().iStereo3DPerEye == (int)(pCmdUI->m_nID - ID_STEREO3D_PEREYE_AUTO));
+	pCmdUI->Enable(bUsable);
+}
+
+void CMainFrame::OnViewStereo3DPerEye(UINT nID)
+{
+	AfxGetAppSettings().iStereo3DPerEye = nID - ID_STEREO3D_PEREYE_AUTO;
+	UpdateFullscreenSplit();
 }
 
 // The file layout and 3D subtitle items only do something in the four MPC-3D modes, and not for a file the frame packed
@@ -9036,6 +10042,13 @@ void CMainFrame::OnPlayPlay()
 
 void CMainFrame::OnPlayPause()
 {
+	m_nFPPlayStage = 0; // the user paused: the 3D recovery does not play again
+	if (GetEnvironmentVariableW(L"MPC3D_TEST_HANG", nullptr, 0) && (IsD3DFullScreenMode() || (m_bFullScreen && IsFramePackedDispModeSelected()))) {
+		// MPC-3D test only: freeze the main thread for 40 s in exclusive or frame packed fullscreen, so the fullscreen watchdog can be checked
+		DLog(L"CMainFrame::OnPlayPause() : MPC3D_TEST_HANG, freezing for 40 s");
+		Sleep(40000);
+	}
+
 	OAFilterState fs = GetMediaState();
 
 	if (m_eMediaLoadState == MLS_LOADED && fs == State_Stopped) {
@@ -10577,6 +11590,11 @@ void CMainFrame::OnNavigateSkipFile(UINT nID)
 			auto it = std::find_if(m_BDPlaylists.cbegin(), m_BDPlaylists.cend(), [&](const CHdmvClipInfo::PlaylistItem& item) {
 				return item.m_strFileName == m_PlaybackInfo.RenderedPath;
 			});
+			if (it == m_BDPlaylists.cend()) {
+				// MPC-3D: a disc played from its menus is in a playlist of its own (an intro, a menu) that is not in the list: there is
+				// no next or previous title to go to (stepping past the end crashed)
+				return;
+			}
 
 			if (nID == ID_NAVIGATE_SKIPBACKFILE) {
 				if (it == m_BDPlaylists.cbegin()) {
@@ -11701,7 +12719,12 @@ CSize CMainFrame::GetVideoSize()
 	// the user sees is one eye, W x H. Only halve if the size is still a stacked frame (taller than
 	// ~0.9 x width, e.g. 1920x2160); if the renderer already reports the per-eye size (1920x1080),
 	// it is not halved a second time.
-	if (IsFramePackedNV() && wh.cy >= wh.cx * 0.9 && IsStereo3DMvcActive()) {
+	// The same for the modes that show that stacked frame as one 16:9 picture: Row Interleaved (2x) and Auto (it then uses the same
+	// output, see CAppSettings::Stereo3DAutoMvcOutput) interleave it, OverUnder sends it to the TV, which stretches each half.
+	const int iMode3D = s.iStereo3DMode;
+	const bool bStacked = IsFramePackedNV() || iMode3D == STEREO3D_ROWINTERLEAVED_2X || iMode3D == STEREO3D_OVERUNDER
+						  || (iMode3D == STEREO3D_AUTO && !m_pBFmadVR && CAppSettings::Stereo3DAutoMvcOutput(s.m_VRSettings.iVideoRenderer) == 3);
+	if (bStacked && wh.cy >= wh.cx * 0.9 && IsStereo3DMvcActive()) {
 		wh.cy /= 2;
 		if (arxy.cx > 0 && arxy.cy > 0) {
 			// the AR of the stacked frame is W:2H, per eye it is twice as wide
@@ -11752,6 +12775,8 @@ CSize CMainFrame::GetVideoSize()
 
 void CMainFrame::ToggleFullscreen(bool fToNearest, bool fSwitchScreenResWhenHasTo)
 {
+	UpdateWinStereoControls(true); // MPC-3D: the bars and messages back to normal; the next 3D screen sets them up again
+
 	if (IsD3DFullScreenMode()) {
 		return;
 	}
@@ -11784,9 +12809,15 @@ void CMainFrame::ToggleFullscreen(bool fToNearest, bool fSwitchScreenResWhenHasT
 			ShowControlBarInternal(&m_wndPlaylistBar, FALSE);
 		}
 
-		if (!m_bFirstFSAfterLaunchOnFullScreen) {
+		if (!m_bFirstFSAfterLaunchOnFullScreen && !m_bWinStereoBackPending) { // (not back in its place yet: the last one stays valid)
 			GetWindowRect(&m_lastWindowRect);
+			MONITORINFOEXW mie = { sizeof(mie) };
+			GetMonitorInfoW(hm_cur, &mie);
+			m_rcWinStereoBackMonitor = mie.rcMonitor;
+			m_strWinStereoBackMonitor = mie.szDevice;
 		}
+		m_bWinStereoBackPending = false;
+		KillTimer(TIMER_WINSTEREO_WINDOW);
 		if (IsFramePackedCustom() && fSwitchScreenResWhenHasTo && GetPlaybackMode() != PM_NONE && !m_bAudioOnly) {
 			CString strOSD;
 			ApplyFramePackedDispMode(strOSD); // independent of the auto change setting, before the window is sized to the monitor
@@ -11851,6 +12882,11 @@ void CMainFrame::ToggleFullscreen(bool fToNearest, bool fSwitchScreenResWhenHasT
 		dwAdd = (s.iCaptionMenuMode == MODE_BORDERLESS ? 0 : s.iCaptionMenuMode == MODE_FRAMEONLY? WS_THICKFRAME: WS_CAPTION | WS_THICKFRAME);
 		if (!m_bFirstFSAfterLaunchOnFullScreen) {
 			r = m_lastWindowRect;
+			if (IsFramePackedWin() && !m_strWinStereoBackMonitor.IsEmpty()) {
+				m_bWinStereoBackPending = true;
+				m_nWinStereoBackTicks = 0;
+				SetTimer(TIMER_WINSTEREO_WINDOW, 500, nullptr);
+			}
 		}
 
 		if (s.bHidePlaylistFullScreen && m_wndPlaylistBar.IsHiddenDueToFullscreen() && !m_bIsMPCVRExclusiveMode) {
@@ -11987,6 +13023,7 @@ void CMainFrame::ToggleFullscreen(bool fToNearest, bool fSwitchScreenResWhenHasT
 
 	UpdateThumbarButton();
 	UpdateThumbnailClip();
+	UpdateFullscreenSplit();
 }
 
 void CMainFrame::ToggleD3DFullscreen(bool fSwitchScreenResWhenHasTo)
@@ -12006,6 +13043,8 @@ void CMainFrame::ToggleD3DFullscreen(bool fSwitchScreenResWhenHasTo)
 		m_OSD.Stop();
 
 		if (bIsFullscreen) {
+			FPBarsLayout(false); // the main window back where it was, before the desktop mode is restored
+
 			// Turn off D3D Fullscreen
 			m_pD3DFS->SetD3DFullscreen(false);
 
@@ -12085,6 +13124,10 @@ void CMainFrame::ToggleD3DFullscreen(bool fSwitchScreenResWhenHasTo)
 			}
 
 			MoveVideoWindow();
+
+			if (IsFramePackedNV()) {
+				FPBarsLayout(true);
+			}
 
 			if (bFramePacked && !strFramePackedOSD.IsEmpty()) {
 				m_OSD.DisplayMessage(OSD_TOPLEFT, strFramePackedOSD, 3000);
@@ -12621,6 +13664,50 @@ void CMainFrame::OnWindowPositionTimer()
 	}
 }
 
+void CMainFrame::OnWinStereoWindowTimer()
+{
+	KillTimer(TIMER_WINSTEREO_WINDOW);
+	if (!m_bWinStereoBackPending) {
+		return;
+	}
+	if (m_bFullScreen || IsD3DFullScreenMode() || IsIconic() || IsZoomed() || (GetAsyncKeyState(VK_LBUTTON) & 0x8000)) {
+		m_bWinStereoBackPending = false; // the user has done something else with the window: leave it
+		return;
+	}
+
+	// has the monitor its size and place back?
+	struct Find { LPCWSTR name; CRect rc; bool bBack; } find = { m_strWinStereoBackMonitor, m_rcWinStereoBackMonitor, false };
+	EnumDisplayMonitors(nullptr, nullptr, [](HMONITOR h, HDC, LPRECT, LPARAM l) -> BOOL {
+		Find* p = (Find*)l;
+		MONITORINFOEXW mi = { sizeof(mi) };
+		if (GetMonitorInfoW(h, &mi) && !_wcsicmp(mi.szDevice, p->name)) {
+			p->bBack = !!EqualRect(&mi.rcMonitor, &p->rc);
+		}
+		return TRUE;
+	}, (LPARAM)&find);
+	if (m_bWinStereoFS || !find.bBack) {
+		if (++m_nWinStereoBackTicks > 20) {
+			DLog(L"CMainFrame::OnWinStereoWindowTimer() : the monitor did not get its old size back, the window stays where it is");
+			m_bWinStereoBackPending = false;
+		} else {
+			SetTimer(TIMER_WINSTEREO_WINDOW, 500, nullptr);
+		}
+		return;
+	}
+
+	m_bWinStereoBackPending = false;
+	CRect rc;
+	GetWindowRect(&rc);
+	const CRect rcWas(rc);
+	// more than once if needed: coming from a monitor with another scaling, Windows resizes the window on its way
+	for (int i = 0; i < 3 && rc != m_lastWindowRect; i++) {
+		SetWindowPos(nullptr, m_lastWindowRect.left, m_lastWindowRect.top, m_lastWindowRect.Width(), m_lastWindowRect.Height(), SWP_NOZORDER | SWP_NOACTIVATE);
+		GetWindowRect(&rc);
+	}
+	DLog(L"CMainFrame::OnWinStereoWindowTimer() : window %d,%d %dx%d -> %d,%d %dx%d (wanted %d,%d %dx%d)", rcWas.left, rcWas.top, rcWas.Width(), rcWas.Height(),
+		 rc.left, rc.top, rc.Width(), rc.Height(), m_lastWindowRect.left, m_lastWindowRect.top, m_lastWindowRect.Width(), m_lastWindowRect.Height());
+}
+
 // Windows stereo presenter (renderer): wParam 1 = the display mode is about to change, 0 = it is back.
 LRESULT CMainFrame::OnWinStereoFS(WPARAM wParam, LPARAM lParam)
 {
@@ -12631,6 +13718,7 @@ LRESULT CMainFrame::OnWinStereoFS(WPARAM wParam, LPARAM lParam)
 		m_bWinStereoFS = false;
 		ScheduleWindowPositionRestore();
 	}
+	UpdateFPWatchdog();
 	return 0;
 }
 
@@ -12643,10 +13731,49 @@ LRESULT CMainFrame::OnInfoWinStereo(WPARAM wParam, LPARAM lParam)
 		return 0;
 	}
 
+	UpdateWinStereoControls();
+
 	const UINT kind = (UINT)(wParam & 0xFF);
+	if (kind == 3) {
+		// the renderer's screen was made or resized and is empty until the next frame. A paused video sends none (what was on the desktop
+		// before would stay visible): draw the picture again now, and for 2 s, as the display changes that follow can empty it once more.
+		if (m_eMediaLoadState == MLS_LOADED) {
+			CRect rcFrame, rcView;
+			GetWindowRect(&rcFrame);
+			m_wndView.GetWindowRect(&rcView);
+			DLog(L"CMainFrame::OnInfoWinStereo() : new screen %dx%d, media state %d, fullscreen %d, frame %d,%d %dx%d, view %d,%d %dx%d, video %d,%d %dx%d",
+				 (int)LOWORD(lParam), (int)HIWORD(lParam), (int)GetMediaState(), m_bFullScreen,
+				 rcFrame.left, rcFrame.top, rcFrame.Width(), rcFrame.Height(), rcView.left, rcView.top, rcView.Width(), rcView.Height(),
+				 m_rcBDVideo.left, m_rcBDVideo.top, m_rcBDVideo.Width(), m_rcBDVideo.Height());
+			RepaintVideo(); // only when not playing
+			m_nWinStereoRepaints = 7;
+			SetTimer(TIMER_WINSTEREO_REPAINT, 300, nullptr);
+		}
+		return 0;
+	}
+	if (kind == 2) {
+		// the renderer's 3D fullscreen went away. Alt-tab does this too: recover only while the player is still in front (a dropped link).
+		DWORD pid = 0;
+		const HWND hFg = ::GetForegroundWindow();
+		if (hFg) {
+			::GetWindowThreadProcessId(hFg, &pid);
+		}
+		if (m_eMediaLoadState == MLS_LOADED && m_bFullScreen && pid == GetCurrentProcessId() && !m_bNV3DRecoverReenter) {
+			m_bWinStereoLost = true;
+			FPRecoverPauseNow(L"CMainFrame::OnInfoWinStereo() : the 3D fullscreen was lost, pausing");
+			SetTimer(TIMER_NV3D_RECOVER, 2000, nullptr);
+		} else {
+			DLog(L"CMainFrame::OnInfoWinStereo() : the 3D fullscreen was lost, the player is not in front (alt-tab): left alone");
+		}
+		return 0;
+	}
+	if (kind == 0 && m_bNV3DRecoverVerify) {
+		m_bWinStereoLost = true; // entered again, but no 3D fullscreen yet: the recovery tries once more
+	}
 	if (kind == 0) {
 		m_OSD.DisplayMessage(OSD_TOPLEFT, ResStr(IDS_WINSTEREO_NOT_AVAILABLE), 8000);
 	} else if (kind == 1) {
+		m_bWinStereoLost = false;
 		CString strRate;
 		strRate.Format(L"%.3f", (double)(wParam >> 8) / 1000.0);
 		strRate.TrimRight(L'0');
@@ -12783,6 +13910,7 @@ bool CMainFrame::ApplyFramePackedDispMode(CString& strOSD, bool* pbChanged/* = n
 	}
 
 	if (cur.size == best.size && cur.bpp == best.bpp && cur.freq == best.freq) {
+		m_bFPCustomModeOn = bCustom;
 		return true; // already set
 	}
 
@@ -12800,6 +13928,8 @@ bool CMainFrame::ApplyFramePackedDispMode(CString& strOSD, bool* pbChanged/* = n
 	dispmode now;
 	if (GetCurDispMode(now, strMonitor) && now.size == best.size && now.freq == best.freq) {
 		m_bFPDispModeChanged = true;
+		m_bFPCustomModeOn = bCustom;
+		UpdateFPWatchdog(); // the monitor whose mode was changed
 		if (pbChanged) {
 			*pbChanged = true;
 		}
@@ -12811,10 +13941,58 @@ bool CMainFrame::ApplyFramePackedDispMode(CString& strOSD, bool* pbChanged/* = n
 	return false;
 }
 
+// MPC-3D: true when a frame packed mode is in fullscreen but its 3D output is gone (an AV receiver or the TV switched on or off
+// and the link dropped). NVIDIA: the display left 1920x1080 @ 23.976 / 24 Hz (with a 1080p desktop only the rate changes).
+// Custom resolution: the display left 1920x2205. Windows stereo: the renderer reported its 3D fullscreen lost. cur gets the mode for the log.
+bool CMainFrame::FPRecoverLost(dispmode& cur)
+{
+	if (m_eMediaLoadState != MLS_LOADED) {
+		return false;
+	}
+	if (IsFramePackedNV()) {
+		return IsD3DFullScreenMode() && GetCurDispMode(cur, m_strFPFullscreenMonitor)
+			&& (cur.size.cx != 1920 || cur.size.cy != 1080 || (cur.freq != 23 && cur.freq != 24));
+	}
+	if (IsFramePackedCustom()) {
+		return (m_bFullScreen || IsD3DFullScreenMode()) && !m_bFullScreenChangingMode && m_bFPCustomModeOn && !m_strFPFullscreenMonitor.IsEmpty()
+			&& GetCurDispMode(cur, m_strFPFullscreenMonitor) && (cur.size.cx != 1920 || cur.size.cy != 2205);
+	}
+	if (IsFramePackedWin()) {
+		if (m_bFullScreen && m_bWinStereoLost) {
+			GetCurDispMode(cur, L"Current");
+			return true;
+		}
+	}
+	return false;
+}
+
+// MPC-3D: the 3D recovery can enter fullscreen again (it left it a moment ago)
+bool CMainFrame::FPRecoverCanEnter()
+{
+	if (IsFramePackedNV()) {
+		return !IsD3DFullScreenMode() && CanSwitchD3DFS();
+	}
+	return (IsFramePackedCustom() || IsFramePackedWin()) && !m_bFullScreen && !IsD3DFullScreenMode();
+}
+
+// MPC-3D: pause at the first sign of a dropped link, once per loss (never again: the user may have pressed play meanwhile)
+void CMainFrame::FPRecoverPauseNow(LPCWSTR pszWhy)
+{
+	if (!m_bNV3DRecoverPaused && !m_bNV3DRecoverVerify && !m_bNV3DRecoverReenter && GetMediaState() == State_Running
+			&& !GetEnvironmentVariableW(L"MPC3D_NO_NV3D_RECOVER", nullptr, 0)) {
+		DLog(L"%s", pszWhy);
+		m_bNV3DRecoverPlay = true;
+		m_bNV3DRecoverPaused = true;
+		m_rtNV3DRecoverPos = GetPos();
+		PostMessageW(WM_COMMAND, ID_PLAY_PAUSE);
+	}
+}
+
 // restores the desktop mode saved by ApplyFramePackedDispMode (only if it changed it)
 void CMainFrame::RestoreFramePackedDispMode()
 {
 	m_strFPFullscreenMonitor.Empty();
+	m_bFPCustomModeOn = false;
 	if (!m_bFPDispModeChanged) {
 		return;
 	}
@@ -16062,7 +17240,7 @@ bool CMainFrame::OpenMediaPrivate(std::unique_ptr<OpenMediaData>& pOMD)
 		if (s.ShowOSD.Enable || s.bShowDebugInfo) { // Force OSD on when the debug switch is used
 			m_OSD.Stop();
 
-			if (IsD3DFullScreenMode() && !m_bAudioOnly) {
+			if ((IsD3DFullScreenMode() || m_bWinStereoControls) && !m_bAudioOnly) {
 				if (m_pMFVMB) {
 					m_OSD.Start(m_pVideoWnd, m_pMFVMB);
 				}
@@ -19430,6 +20608,10 @@ void CMainFrame::CloseMedia(BOOL bNextIsOpened/* = FALSE*/)
 
 	DLog(L"CMainFrame::CloseMedia() : start");
 
+	UpdateFullscreenSplit(true); // the bars, the pointer and the OSD window back to normal
+	m_bStereo3DMvcActive = false;
+	m_bStereo3DMvcUndecoded = false;
+
 	if (m_pFilterPropSheet) {
 		m_pFilterPropSheet->EndDialog(0);
 		//m_pFilterPropSheet->DestroyWindow();
@@ -19705,6 +20887,9 @@ bool CMainFrame::CanShowDialog() const
 
 		return monitorD3D != monitorMain;
 	}
+	if (m_bWinStereoControls) {
+		return false; // it would open unseen behind the 3D screen, or end the 3D
+	}
 
 	return !m_bIsMadVRExclusiveMode && !m_bIsMPCVRExclusiveMode;
 }
@@ -19712,6 +20897,7 @@ bool CMainFrame::CanShowDialog() const
 void CMainFrame::DestroyD3DWindow()
 {
 	if (IsD3DFullScreenMode()) {
+		FPBarsLayout(false);
 		m_pFullscreenWnd->ShowWindow(SW_HIDE);
 		m_pFullscreenWnd->DestroyWindow();
 
@@ -22748,39 +23934,31 @@ void CMainFrame::Stop()
 // right click / Backspace / Left go back, Esc closes. Items that open dialogs ("...") are left out:
 // dialogs can't be seen in exclusive fullscreen.
 
-// Opens the in-picture menu at the cursor. It is the first level of the normal context menu (m_popupMenu), so items and
-// commands stay the same as in the real popup.
-void CMainFrame::OpenMenu3D()
+// Opens the in-picture menu at the cursor. It shows the menu the right click would have opened (the player's own
+// right-click setting), so items and commands stay the same as in the real popup.
+void CMainFrame::OpenMenu3D(CMenu* pMenu)
 {
-	CMenu* pMenu = m_popupMenu.GetSubMenu(0);
-	if (!pMenu) {
+	if (!pMenu || !pMenu->GetSafeHmenu()) {
 		return;
 	}
 
 	m_bMenu3D = true;
 	m_ptMenu3D = GetMenu3DCursorPos();
-	m_Menu3DStack.assign(1, pMenu->GetSafeHmenu());
-	m_Menu3DSelStack.clear();
-	m_Menu3DTitleStack.assign(1, L"MPC-3D");
-	ShowMenu3DLevel(0);
+	m_Menu3DLevels.clear();
+	m_Menu3DLevels.push_back(BuildMenu3DLevel(pMenu->GetSafeHmenu(), L"MPC-3D"));
+	ShowMenu3D();
 }
 
-// Builds the lines of the menu level on top of the stack and hands them to the OSD. nSel: the item to highlight.
-// Separators and items that would open a dialog are dropped (see the note above).
-void CMainFrame::ShowMenu3DLevel(int nSel)
+// The lines of one menu level. Separators and items that would open a dialog are dropped (see the note above).
+CMainFrame::Menu3DLevel CMainFrame::BuildMenu3DLevel(HMENU hMenu, const CString& title)
 {
-	if (m_Menu3DStack.empty()) {
-		CloseMenu3D();
-		return;
-	}
+	Menu3DLevel level;
+	level.hMenu = hMenu;
+	level.panel.title = title;
+	level.panel.key = (UINT_PTR)hMenu;
 
-	const HMENU hMenu = m_Menu3DStack.back();
 	// fill the dynamic submenus (audio, subtitles, chapters ...) and update check marks like a real popup does
 	SendMessageW(WM_INITMENUPOPUP, (WPARAM)hMenu, MAKELPARAM(0, FALSE));
-
-	std::vector<OSDMenu3DLine> lines;
-	m_Menu3DEntries.clear();
-	m_Menu3DTexts.clear();
 
 	const int count = ::GetMenuItemCount(hMenu);
 	for (int i = 0; i < count; i++) {
@@ -22811,46 +23989,75 @@ void CMainFrame::ShowMenu3DLevel(int nSel)
 		line.bChecked = !!(mii.fState & MFS_CHECKED);
 		line.bEnabled = !(mii.fState & MFS_DISABLED);
 		line.bSubMenu = mii.hSubMenu != nullptr;
-		lines.push_back(line);
-		m_Menu3DEntries.push_back({ mii.wID, mii.hSubMenu, line.bEnabled });
-		m_Menu3DTexts.push_back(text);
+		level.panel.lines.push_back(line);
+		level.entries.push_back({ mii.wID, mii.hSubMenu, line.bEnabled });
 	}
 
-	if (lines.empty()) {
+	if (level.panel.lines.empty()) {
 		OSDMenu3DLine line;
 		line.text = ResStr(IDS_MENU3D_EMPTY);
 		line.bEnabled = false;
-		lines.push_back(line);
-		m_Menu3DEntries.push_back({ 0, nullptr, false });
-		m_Menu3DTexts.push_back(line.text);
+		level.panel.lines.push_back(line);
+		level.entries.push_back({ 0, nullptr, false });
 	}
+	return level;
+}
 
-	m_nMenu3DSel = std::clamp(nSel, 0, (int)lines.size() - 1);
-	m_OSD.SetMenu3D(m_Menu3DTitleStack.back(), lines, m_nMenu3DSel, m_ptMenu3D);
+// Highlights line nSel of a level and closes the flyouts below it; a line with an (enabled) submenu opens it as a flyout,
+// with nothing highlighted in it yet, like hovering in a normal popup menu.
+void CMainFrame::OpenMenu3DFlyout(size_t level, int nSel)
+{
+	if (level >= m_Menu3DLevels.size()) {
+		return;
+	}
+	m_Menu3DLevels.resize(level + 1);
+	auto& lv = m_Menu3DLevels[level];
+	lv.panel.nSel = nSel;
+	if (nSel >= 0 && nSel < (int)lv.entries.size()) {
+		const Menu3DEntry entry = lv.entries[nSel];
+		if (entry.hSubMenu && entry.bEnabled) {
+			const CString title; // flyouts have no title line
+			m_Menu3DLevels.push_back(BuildMenu3DLevel(entry.hSubMenu, title));
+		}
+	}
+}
+
+// Hands all open levels to the OSD.
+void CMainFrame::ShowMenu3D()
+{
+	if (m_Menu3DLevels.empty()) {
+		CloseMenu3D();
+		return;
+	}
+	std::vector<OSDMenu3DPanel> panels;
+	for (const auto& lv : m_Menu3DLevels) {
+		panels.push_back(lv.panel);
+	}
+	m_OSD.SetMenu3D(panels, m_ptMenu3D);
 }
 
 // Closes the menu and removes it from the OSD.
 void CMainFrame::CloseMenu3D()
 {
 	m_bMenu3D = false;
-	m_Menu3DStack.clear();
-	m_Menu3DSelStack.clear();
-	m_Menu3DTitleStack.clear();
-	m_Menu3DEntries.clear();
+	m_Menu3DLevels.clear();
 	m_OSD.ClearMenu3D();
 }
 
 // Called from PreTranslateMessage while the menu is open. Returns true when the message was consumed (all keys and
 // buttons are swallowed so the player does not act on them behind the menu).
+// Mouse: hovering a line highlights it and opens its submenu beside it; a click on a command runs it; a click outside the
+// boxes closes the menu; right click closes the last flyout. Keys act on the last open box: Up / Down / wheel move,
+// Enter / Right / Space open a submenu or run a command, Left / Backspace close the box, Esc closes the menu.
 bool CMainFrame::HandleMenu3DMessage(const MSG* pMsg)
 {
 	// the menu lives only in frame packed D3D fullscreen
-	if (!IsFramePackedNV() || !IsD3DFullScreenMode()) {
+	if (!(m_bWinStereoControls || (IsFramePackedNV() && IsD3DFullScreenMode())) || m_Menu3DLevels.empty()) {
 		CloseMenu3D();
 		return false;
 	}
 
-	enum { None, Up, Down, Enter, Back, Close } action = None;
+	enum { None, Up, Down, Enter, Back, Close, Home, End } action = None;
 
 	switch (pMsg->message) {
 	case WM_KEYDOWN:
@@ -22863,12 +24070,8 @@ bool CMainFrame::HandleMenu3DMessage(const MSG* pMsg)
 		case VK_BACK:
 		case VK_LEFT:   action = Back;  break;
 		case VK_ESCAPE: action = Close; break;
-		case VK_HOME:
-			ShowMenu3DLevel(0);
-			return true;
-		case VK_END:
-			ShowMenu3DLevel(INT_MAX);
-			return true;
+		case VK_HOME:   action = Home;  break;
+		case VK_END:    action = End;   break;
 		default:
 			return true; // other keys are swallowed while the menu is open
 		}
@@ -22882,23 +24085,33 @@ bool CMainFrame::HandleMenu3DMessage(const MSG* pMsg)
 		action = GET_WHEEL_DELTA_WPARAM(pMsg->wParam) > 0 ? Up : Down;
 		break;
 	case WM_MOUSEMOVE: {
-		// the highlighted item follows the mouse
-		const int idx = m_OSD.HitTestMenu3D(GetMenu3DCursorPos());
-		if (idx >= 0 && idx != m_nMenu3DSel) {
-			m_nMenu3DSel = idx;
-			m_OSD.SetMenu3DSel(idx);
+		// the highlight follows the mouse and a submenu opens as a flyout
+		int level, idx;
+		if (m_OSD.HitTestMenu3D(GetMenu3DCursorPos(), level, idx) && idx >= 0 && level < (int)m_Menu3DLevels.size()
+				&& m_Menu3DLevels[level].panel.nSel != idx) {
+			OpenMenu3DFlyout(level, idx);
+			ShowMenu3D();
 		}
 		return false; // the player still sees the move (cursor auto-hide)
 	}
 	case WM_LBUTTONUP: {
-		const int idx = m_OSD.HitTestMenu3D(GetMenu3DCursorPos());
-		if (idx < 0) {
+		int level, idx;
+		if (!m_OSD.HitTestMenu3D(GetMenu3DCursorPos(), level, idx)) {
 			CloseMenu3D(); // click outside the menu closes it, like a normal popup
 			return true;
 		}
-		m_nMenu3DSel = idx;
-		action = Enter;
-		break;
+		if (idx < 0 || level >= (int)m_Menu3DLevels.size()) {
+			return true; // the title or the border
+		}
+		const Menu3DEntry entry = m_Menu3DLevels[level].entries[idx];
+		if (entry.bEnabled && !entry.hSubMenu && entry.id) {
+			CloseMenu3D();
+			PostMessageW(WM_COMMAND, entry.id);
+		} else if (m_Menu3DLevels[level].panel.nSel != idx) {
+			OpenMenu3DFlyout(level, idx);
+			ShowMenu3D();
+		}
+		return true;
 	}
 	case WM_RBUTTONUP:
 		action = Back;
@@ -22916,50 +24129,59 @@ bool CMainFrame::HandleMenu3DMessage(const MSG* pMsg)
 		return false;
 	}
 
-	const int count = (int)m_Menu3DEntries.size();
+	// keys act on the last open box
+	const size_t level = m_Menu3DLevels.size() - 1;
+	auto& lv = m_Menu3DLevels[level];
+	const int count = (int)lv.entries.size();
+	const int sel = lv.panel.nSel;
 	switch (action) {
 	case Up:
-		m_nMenu3DSel = m_nMenu3DSel > 0 ? m_nMenu3DSel - 1 : count - 1;
-		m_OSD.SetMenu3DSel(m_nMenu3DSel);
+		lv.panel.nSel = sel > 0 ? sel - 1 : count - 1;
 		break;
 	case Down:
-		m_nMenu3DSel = m_nMenu3DSel < count - 1 ? m_nMenu3DSel + 1 : 0;
-		m_OSD.SetMenu3DSel(m_nMenu3DSel);
+		lv.panel.nSel = sel >= 0 && sel < count - 1 ? sel + 1 : 0;
+		break;
+	case Home:
+		lv.panel.nSel = 0;
+		break;
+	case End:
+		lv.panel.nSel = count - 1;
 		break;
 	case Enter:
-		if (m_nMenu3DSel >= 0 && m_nMenu3DSel < count) {
-			const Menu3DEntry entry = m_Menu3DEntries[m_nMenu3DSel];
-			if (!entry.bEnabled) {
-				break;
-			}
+		if (sel < 0 || sel >= count) {
+			lv.panel.nSel = 0; // a flyout opened by the mouse: start at its first line
+			break;
+		}
+		if (lv.entries[sel].bEnabled) {
+			const Menu3DEntry entry = lv.entries[sel];
 			if (entry.hSubMenu) {
-				const CString title = m_Menu3DTexts[m_nMenu3DSel];
-				m_Menu3DSelStack.push_back(m_nMenu3DSel);
-				m_Menu3DStack.push_back(entry.hSubMenu);
-				m_Menu3DTitleStack.push_back(title);
-				ShowMenu3DLevel(0);
+				OpenMenu3DFlyout(level, sel);
+				if (m_Menu3DLevels.size() > level + 1) {
+					m_Menu3DLevels.back().panel.nSel = 0;
+				}
 			} else if (entry.id) {
 				CloseMenu3D();
 				PostMessageW(WM_COMMAND, entry.id);
+				return true;
 			}
 		}
 		break;
 	case Back:
-		if (m_Menu3DStack.size() > 1) {
-			m_Menu3DStack.pop_back();
-			m_Menu3DTitleStack.pop_back();
-			const int sel = m_Menu3DSelStack.back();
-			m_Menu3DSelStack.pop_back();
-			ShowMenu3DLevel(sel);
+		if (m_Menu3DLevels.size() > 1) {
+			m_Menu3DLevels.pop_back();
 		} else {
 			CloseMenu3D();
+			return true;
 		}
 		break;
 	case Close:
 		CloseMenu3D();
+		return true;
+	default:
 		break;
 	}
 
+	ShowMenu3D();
 	return true;
 }
 
@@ -23229,6 +24451,7 @@ void CMainFrame::StopBDNavigator()
 {
 	if (m_pBDNav) {
 		m_pBDNav.reset();
+		CWinStereoPresenter::ReleaseKept();
 		m_bNV3DKeepFS = false;
 		NV3DReleaseKeptDevice();
 		if (CComQIPtr<IMPC3DOverlay> pOverlay = m_pCAP.p) {
@@ -23346,12 +24569,18 @@ void CMainFrame::BDNavOpenPlaylist(int nPlaylist, REFERENCE_TIME rtStart)
 	m_bNV3DKeepFS = IsFramePackedNV() && IsD3DFullScreenMode() && m_pD3DFS && m_eMediaLoadState == MLS_LOADED;
 	NV3DKeepDeviceOnRelease(m_bNV3DKeepFS);
 	DLogIf(m_bNV3DKeepFS, L"CMainFrame::BDNavOpenPlaylist() : keeping the 3D fullscreen window and device");
+	// Windows stereo: the same for the renderer's 3D screen
+	CWinStereoPresenter::KeepOnDestroy(IsFramePackedWin() && m_bFullScreen && m_bWinStereoFS && m_eMediaLoadState == MLS_LOADED);
 
 	m_bBDNavOpening = true;
 	m_bBDNavSwitch = true;
 	const BOOL bOK = OpenFile(path, rtStart, FALSE);
 	m_bBDNavSwitch = false;
 	NV3DKeepDeviceOnRelease(false);
+	CWinStereoPresenter::KeepOnDestroy(false);
+	if (!bOK) {
+		CWinStereoPresenter::ReleaseKept();
+	}
 
 	if (!bOK && m_bNV3DKeepFS) {
 		m_bNV3DKeepFS = false;
@@ -23455,6 +24684,11 @@ bool CMainFrame::GetBDNavMousePos(CPoint& pt)
 // Only navigation keys and digits are sent; anything with Ctrl / Alt, and every other key, stays with the player.
 bool CMainFrame::HandleBDNavMessage(const MSG* pMsg)
 {
+	// the player's bars drawn over the disc menu get their own clicks
+	if ((pMsg->message == WM_LBUTTONDOWN || pMsg->message == WM_LBUTTONUP) && m_OSD.IsOnShownMirrorBars(GetMenu3DCursorPos())) {
+		return false;
+	}
+
 	switch (pMsg->message) {
 		case WM_KEYDOWN: {
 			if (GetKeyState(VK_CONTROL) < 0 || GetKeyState(VK_MENU) < 0) {

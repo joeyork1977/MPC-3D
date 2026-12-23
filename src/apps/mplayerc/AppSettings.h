@@ -628,6 +628,10 @@ public:
 	bool			bFPStepAside = false; // runtime only (not saved): the frame packed mode steps aside for the current file (see CMainFrame::m_bFPStepAside)
 	// the modes drawn by our EVR (CP) renderer from the video's eye layout: the MVC decoder's top/bottom output, or a side by side /
 	// top-bottom file
+	// MPC-3D: the MVC decoder output in Auto mode. With EVR (CP), which interleaves the rows itself, both eyes at full height: the
+	// "Row Interleaved (2x)" picture (each eye keeps its 1080 lines on a 4K passive TV). Other renderers keep the decoder's own Auto
+	// (half height, or the second view apart for madVR).
+	static int Stereo3DAutoMvcOutput(int iVideoRenderer) { return iVideoRenderer == VIDRNDT_EVR_CP ? 3 /*MVC_OUTPUT_TopBottom*/ : 0 /*MVC_OUTPUT_Auto*/; }
 	static bool Stereo3DNeedsEvrMvc(int mode) { return mode == STEREO3D_FRAMEPACKED_NV || mode == STEREO3D_SBS_FULL || mode == STEREO3D_SBS_HALF || mode == STEREO3D_FRAMEPACKED_CUSTOM || mode == STEREO3D_FRAMEPACKED_WIN; }
 	// renderer and MVC decoder setting from before Frame packed switched them (-1: nothing to restore)
 	int				iFramePackedPrevRenderer;
@@ -640,6 +644,10 @@ public:
 	int				iStereo3DSubtitles;
 	// 3D subtitle depth (left copy / whole modes): total disparity in pixels of a 1920 wide eye picture, -20..60, positive in front of the screen
 	int				iStereo3DSubtitleDepth;
+	// per-eye controls, menus, dialogs and pointer in full screen when the TV splits the picture (STEREO3D_PEREYE_*):
+	// 0 Auto (from the 3D mode and the detected layout), 1 always side by side, 2 always over/under, 3 off
+	int				iStereo3DPerEye;
+	enum { STEREO3D_PEREYE_AUTO = 0, STEREO3D_PEREYE_SBS, STEREO3D_PEREYE_TB, STEREO3D_PEREYE_OFF };
 	bool			bStereo3DKeepSource; // keep the source / subtitle layout picked by hand for the next files (otherwise Auto after opening a new file)
 
 	// Fullscreen

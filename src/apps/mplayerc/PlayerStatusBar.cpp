@@ -452,7 +452,7 @@ void CPlayerStatusBar::OnLButtonDown(UINT nFlags, CPoint point)
 		return;
 	}
 
-	if (!m_pMainFrame->m_bFullScreen && !m_pMainFrame->IsZoomed()) {
+	if (!m_pMainFrame->m_bFullScreen && !m_pMainFrame->IsD3DFullScreenMode() && !m_pMainFrame->IsZoomed()) {
 		CRect r;
 		GetClientRect(r);
 		CPoint p = point;

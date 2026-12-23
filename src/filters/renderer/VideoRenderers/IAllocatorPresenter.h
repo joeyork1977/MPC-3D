@@ -134,6 +134,19 @@ struct Stereo3DSettings {
 	// Picture subtitles of an explicit SBS/TB source (STEREO3D_SUBS_*, for MVC / stacked frames they are always drawn whole as before).
 	int   iSubtitleMode  = STEREO3D_SUBS_WHOLE; // not saved here: how a picture subtitle is drawn per eye
 	int   iSubtitleDepth = 0;         // total disparity in pixels of a 1920 wide eye picture, in front of the screen when positive (modes left copy / whole)
+	// Set by the player in fullscreen when the picture it sends is split by the TV (side by side / top-bottom) but drawn as one 2D
+	// picture: the OSD bitmap and the pointer are then drawn once in each half (STEREO3D_OSDSPLIT_*). The MPC-3D side by side
+	// output draws them per eye anyway.
+	int   iOsdSplit = 0;              // not saved
+	// the mouse pointer drawn by the renderer (the system pointer is hidden): in window pixels (m_windowRect), drawn into each eye
+	bool  bPointer  = false;          // not saved
+	POINT ptPointer = {};             // not saved
+};
+
+enum {
+	STEREO3D_OSDSPLIT_NONE = 0,
+	STEREO3D_OSDSPLIT_SBS,
+	STEREO3D_OSDSPLIT_TB,
 };
 
 struct ExtraRendererSettings {

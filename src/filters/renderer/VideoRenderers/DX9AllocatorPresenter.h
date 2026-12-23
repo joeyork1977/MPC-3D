@@ -78,6 +78,13 @@ namespace DSObjects
 		bool                       m_bAlphaBitmapEnable = false;
 		CComPtr<IDirect3DTexture9> m_pAlphaBitmapTexture;
 
+		// MPC-3D: the mouse pointer drawn into each eye (Stereo3DSettings::bPointer). D3DPOOL_DEFAULT: made again after a reset.
+		CComPtr<IDirect3DTexture9> m_pPointerTexture;
+		CSize                      m_szPointer;
+		CPoint                     m_ptPointerHot;
+		HRESULT CreatePointerTexture();
+		void DrawPointer(const CRect& rcWnd);
+
 		// IMPC3DOverlay: Blu-ray menu graphics (premultiplied ARGB, one video frame)
 		CCritSec                   m_OverlayLock;
 		std::vector<DWORD>         m_OverlayData;

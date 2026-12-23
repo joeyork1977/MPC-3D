@@ -500,6 +500,236 @@ void COSD::DrawDebug()
 	}
 }
 
+// MPC-3D: fullscreen picture split by the TV. The control bars and the fly bar are invisible (see CMainFrame::UpdateFullscreenSplit);
+// a picture of them is drawn into the OSD bitmap at the same place, and the renderer draws the bitmap once per eye.
+void COSD::DrawMirrorWindows()
+{
+	std::vector<HWND> wnds;
+	m_pMainFrame->GetFSSplitMirrorWindows(wnds);
+	if (wnds.empty() || !m_pWnd || !m_BitmapInfo.bmBits) {
+		return;
+	}
+
+	CRect rcView;
+	m_pWnd->GetWindowRect(&rcView);
+	const HWND hFly = m_pMainFrame->GetFlyBarHwnd();
+	const int bw = m_BitmapInfo.bmWidth;
+	const int bh = m_BitmapInfo.bmHeight;
+	DWORD* const pDstBits = (DWORD*)m_BitmapInfo.bmBits;
+
+	for (const HWND hWnd : wnds) {
+		CRect rc;
+		::GetWindowRect(hWnd, &rc);
+		const int w = rc.Width();
+		const int h = rc.Height();
+		if (w <= 0 || h <= 0) {
+			continue;
+		}
+		rc.OffsetRect(-rcView.left, -rcView.top);
+
+		BITMAPINFO bmi = {};
+		bmi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
+		bmi.bmiHeader.biWidth = w;
+		bmi.bmiHeader.biHeight = -h; // top-down
+		bmi.bmiHeader.biPlanes = 1;
+		bmi.bmiHeader.biBitCount = 32;
+		bmi.bmiHeader.biCompression = BI_RGB;
+		DWORD* pSrc = nullptr;
+		HDC hdc = ::CreateCompatibleDC(nullptr);
+		HBITMAP hbm = ::CreateDIBSection(hdc, &bmi, DIB_RGB_COLORS, (void**)&pSrc, nullptr, 0);
+		if (hbm && pSrc) {
+			HGDIOBJ old = ::SelectObject(hdc, hbm);
+			WCHAR cls[16] = {};
+			::GetClassNameW(hWnd, cls, _countof(cls));
+			if (!wcscmp(cls, L"#32768")) {
+				// a menu: its own picture (the menu animation leaves the copy that DWM keeps unfinished)
+				::SendMessageW(hWnd, WM_PRINT, (WPARAM)hdc, PRF_NONCLIENT | PRF_CLIENT | PRF_ERASEBKGND | PRF_CHILDREN);
+			} else if (!::PrintWindow(hWnd, hdc, PW_RENDERFULLCONTENT)) {
+				::PrintWindow(hWnd, hdc, 0);
+			}
+			::GdiFlush();
+			::SelectObject(hdc, old);
+
+			const bool bFly = (hWnd == hFly);
+			for (int y = 0; y < h; y++) {
+				const int dy = rc.top + y;
+				if (dy < 0 || dy >= bh) {
+					continue;
+				}
+				for (int x = 0; x < w; x++) {
+					const int dx = rc.left + x;
+					if (dx < 0 || dx >= bw) {
+						continue;
+					}
+					const DWORD c = pSrc[y * w + x] & 0x00FFFFFF;
+					if (bFly && c == 0x00FF00FF) {
+						continue; // the fly bar's transparent colour key (magenta)
+					}
+					pDstBits[dy * bw + dx] = c; // alpha 0: opaque for the renderer
+				}
+			}
+		}
+		if (hbm) {
+			::DeleteObject(hbm);
+		}
+		::DeleteDC(hdc);
+	}
+}
+
+// MPC-3D: picture split by the TV, with a renderer that draws the bitmap once over the whole window (not EVR (CP)): the pointer is
+// drawn into the bitmap, then the bitmap is squeezed into one half and copied into the other, so the TV stretches each half back.
+void COSD::DrawSoftSplit()
+{
+	CPoint pt;
+	bool bPointer = false;
+	const int split = m_pMainFrame->GetFSSplitSoft(pt, bPointer);
+	if (!split || !m_BitmapInfo.bmBits) {
+		return;
+	}
+
+	const int bw = m_BitmapInfo.bmWidth;
+	const int bh = m_BitmapInfo.bmHeight;
+	DWORD* const p = (DWORD*)m_BitmapInfo.bmBits;
+
+	if (bPointer) {
+		DrawSoftPointer(p, bw, bh, pt);
+	}
+
+	auto avg = [](DWORD a, DWORD b) {
+		return ((a >> 1) & 0x7F7F7F7F) + ((b >> 1) & 0x7F7F7F7F) + (a & b & 0x01010101);
+	};
+
+	if (split == STEREO3D_OSDSPLIT_SBS) {
+		const int half = bw / 2;
+		for (int y = 0; y < bh; y++) {
+			DWORD* row = p + (size_t)y * bw;
+			for (int x = 0; x < half; x++) {
+				row[x] = avg(row[2 * x], row[2 * x + 1]);
+			}
+			memcpy(row + half, row, half * sizeof(DWORD));
+			for (int x = 2 * half; x < bw; x++) {
+				row[x] = 0xff000000;
+			}
+		}
+	} else {
+		const int half = bh / 2;
+		for (int y = 0; y < half; y++) {
+			DWORD* dst = p + (size_t)y * bw;
+			const DWORD* a = p + (size_t)(2 * y) * bw;
+			const DWORD* b = a + bw;
+			for (int x = 0; x < bw; x++) {
+				dst[x] = avg(a[x], b[x]);
+			}
+		}
+		memcpy(p + (size_t)half * bw, p, (size_t)half * bw * sizeof(DWORD));
+		for (int y = 2 * half; y < bh; y++) {
+			fill_u32(p + (size_t)y * bw, 0xff000000, bw);
+		}
+	}
+}
+
+// the arrow pointer at pt (window pixels), at the pointer size of the window's DPI. Drawn on black and on white once to recover its alpha.
+void COSD::DrawSoftPointer(DWORD* pBits, int bw, int bh, CPoint pt)
+{
+	UINT dpi = 96;
+	using PFN_GetDpiForWindow = UINT(WINAPI*)(HWND);
+	static const auto pfnGetDpiForWindow = (PFN_GetDpiForWindow)GetProcAddress(GetModuleHandleW(L"user32.dll"), "GetDpiForWindow");
+	if (pfnGetDpiForWindow && m_pWnd) {
+		dpi = std::max(96u, pfnGetDpiForWindow(m_pWnd->GetSafeHwnd()));
+	}
+	const int size = MulDiv(32, dpi, 96);
+
+	if (m_iSoftPointerSize != size) {
+		m_SoftPointer.clear();
+		m_iSoftPointerSize = size;
+
+		HCURSOR hCursor = ::LoadCursorW(nullptr, IDC_ARROW);
+		ICONINFO ii = {};
+		m_ptSoftPointerHot.SetPoint(0, 0);
+		if (::GetIconInfo(hCursor, &ii)) {
+			BITMAP bm = {};
+			if (::GetObjectW(ii.hbmMask, sizeof(bm), &bm) && bm.bmWidth > 0) {
+				m_ptSoftPointerHot.x = MulDiv(ii.xHotspot, size, bm.bmWidth);
+				m_ptSoftPointerHot.y = MulDiv(ii.yHotspot, size, bm.bmWidth); // a monochrome mask is twice as high: use the width
+			}
+			if (ii.hbmMask) { ::DeleteObject(ii.hbmMask); }
+			if (ii.hbmColor) { ::DeleteObject(ii.hbmColor); }
+		}
+
+		BITMAPINFO bmi = {};
+		bmi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
+		bmi.bmiHeader.biWidth = size;
+		bmi.bmiHeader.biHeight = -size; // top-down
+		bmi.bmiHeader.biPlanes = 1;
+		bmi.bmiHeader.biBitCount = 32;
+		bmi.bmiHeader.biCompression = BI_RGB;
+		HDC hdc = ::CreateCompatibleDC(nullptr);
+		DWORD* pb[2] = {};
+		HBITMAP hbm[2] = {};
+		bool ok = !!hdc;
+		for (int i = 0; ok && i < 2; i++) {
+			hbm[i] = ::CreateDIBSection(hdc, &bmi, DIB_RGB_COLORS, (void**)&pb[i], nullptr, 0);
+			if (!hbm[i] || !pb[i]) {
+				ok = false;
+				break;
+			}
+			std::fill_n(pb[i], size * size, i ? 0x00FFFFFFu : 0x00000000u);
+			HGDIOBJ old = ::SelectObject(hdc, hbm[i]);
+			::DrawIconEx(hdc, 0, 0, hCursor, size, size, 0, nullptr, DI_NORMAL);
+			::GdiFlush();
+			::SelectObject(hdc, old);
+		}
+		if (ok) {
+			m_SoftPointer.resize((size_t)size * size);
+			for (int i = 0; i < size * size; i++) {
+				const DWORD b = pb[0][i]; // on black: colour * opacity
+				const DWORD w = pb[1][i]; // on white: colour * opacity + 255 * (1 - opacity)
+				const int transparency = std::clamp(int((w >> 8) & 0xFF) - int((b >> 8) & 0xFF), 0, 255);
+				m_SoftPointer[i] = (DWORD(transparency) << 24) | (b & 0x00FFFFFF);
+			}
+		}
+		for (HBITMAP h : hbm) {
+			if (h) { ::DeleteObject(h); }
+		}
+		if (hdc) {
+			::DeleteDC(hdc);
+		}
+	}
+
+	if (m_SoftPointer.empty()) {
+		return;
+	}
+
+	// over: colour = src + dst * t, transparency = t_src * t_dst (colours premultiplied; a transparent pixel has colour 0)
+	const int left = pt.x - m_ptSoftPointerHot.x;
+	const int top = pt.y - m_ptSoftPointerHot.y;
+	for (int y = 0; y < size; y++) {
+		const int dy = top + y;
+		if (dy < 0 || dy >= bh) {
+			continue;
+		}
+		for (int x = 0; x < size; x++) {
+			const int dx = left + x;
+			if (dx < 0 || dx >= bw) {
+				continue;
+			}
+			const DWORD s = m_SoftPointer[y * size + x];
+			const UINT t = s >> 24;
+			if (t == 255) {
+				continue;
+			}
+			DWORD& d = pBits[(size_t)dy * bw + dx];
+			const UINT td = d >> 24;
+			DWORD out = (DWORD)((t * td + 127) / 255) << 24;
+			for (int sh = 0; sh < 24; sh += 8) {
+				const UINT c = ((s >> sh) & 0xFF) + (((d >> sh) & 0xFF) * t + 127) / 255;
+				out |= (DWORD)std::min(c, 255u) << sh;
+			}
+			d = out;
+		}
+	}
+}
+
 void COSD::InvalidateBitmapOSD()
 {
 	CAutoLock Lock(&m_Lock);
@@ -510,8 +740,14 @@ void COSD::InvalidateBitmapOSD()
 
 	fill_u32(m_BitmapInfo.bmBits, 0xff000000, m_BitmapInfo.bmWidth * m_BitmapInfo.bmHeight);
 
+	DrawMirrorWindows(); // MPC-3D: picture split by the TV
+
 	if (m_bSeekBarVisible) {
-		DrawSeekbar();
+		if (UpdateMirrorBarsRect()) {
+			DrawMirrorBars(); // MPC-3D: the main window's bars
+		} else {
+			DrawSeekbar();
+		}
 	}
 	if (m_bFlyBarVisible) {
 		DrawFlybar();
@@ -521,10 +757,165 @@ void COSD::InvalidateBitmapOSD()
 	DrawDebug();
 	// MPC-3D: the 3D menu is part of the OSD bitmap
 	DrawMenu3D();
+	DrawSoftSplit(); // MPC-3D: last, it squeezes everything drawn above
 
 	m_pMFVMB->SetAlphaBitmap(&m_MFVAlphaBitmap);
 
 	m_pMainFrame->RepaintVideo(m_llSeekPos == m_llSeekStop);
+}
+
+// MPC-3D: NVIDIA frame packing: the bars of the main window, laid out behind the exclusive fullscreen window at the same place
+// (CMainFrame::FPBarsLayout). Their area of the picture, in window pixels; empty when there are none.
+bool COSD::UpdateMirrorBarsRect()
+{
+	m_rectMirrorBars.SetRectEmpty();
+	if (!m_pWnd || !(m_pMainFrame->IsD3DFullScreenMode() || m_pMainFrame->IsWinStereoScreen())) {
+		return false;
+	}
+	std::vector<HWND> wnds;
+	m_pMainFrame->GetFPMirrorBars(wnds);
+	CRect rcView;
+	m_pWnd->GetWindowRect(&rcView);
+	for (const HWND hWnd : wnds) {
+		CRect rc;
+		::GetWindowRect(hWnd, &rc);
+		rc.OffsetRect(-rcView.left, -rcView.top);
+		m_rectMirrorBars.UnionRect(m_rectMirrorBars, rc);
+	}
+	m_rectMirrorBars.IntersectRect(m_rectMirrorBars, m_rectWnd);
+	return !m_rectMirrorBars.IsRectEmpty();
+}
+
+// the pictures are taken on the main thread only (the bars belong to it; from another thread PrintWindow would wait for it),
+// and the last ones are drawn from any other thread
+void COSD::DrawMirrorBars()
+{
+	if (!m_pWnd || !m_BitmapInfo.bmBits) {
+		return;
+	}
+	if (GetCurrentThreadId() == ::GetWindowThreadProcessId(m_pMainFrame->GetSafeHwnd(), nullptr)) {
+		m_MirrorBarPictures.clear();
+		std::vector<HWND> wnds;
+		m_pMainFrame->GetFPMirrorBars(wnds);
+		CRect rcView;
+		m_pWnd->GetWindowRect(&rcView);
+		for (const HWND hWnd : wnds) {
+			CRect rc;
+			::GetWindowRect(hWnd, &rc);
+			const int w = rc.Width();
+			const int h = rc.Height();
+			if (w <= 0 || h <= 0) {
+				continue;
+			}
+			rc.OffsetRect(-rcView.left, -rcView.top);
+			BITMAPINFO bmi = {};
+			bmi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
+			bmi.bmiHeader.biWidth = w;
+			bmi.bmiHeader.biHeight = -h; // top-down
+			bmi.bmiHeader.biPlanes = 1;
+			bmi.bmiHeader.biBitCount = 32;
+			bmi.bmiHeader.biCompression = BI_RGB;
+			DWORD* pSrc = nullptr;
+			HDC hdc = ::CreateCompatibleDC(nullptr);
+			HBITMAP hbm = ::CreateDIBSection(hdc, &bmi, DIB_RGB_COLORS, (void**)&pSrc, nullptr, 0);
+			if (hbm && pSrc) {
+				HGDIOBJ old = ::SelectObject(hdc, hbm);
+				::PrintWindow(hWnd, hdc, 0); // GDI bars: the plain way is enough, and about 20 times faster
+				::GdiFlush();
+				::SelectObject(hdc, old);
+				m_MirrorBarPictures.push_back({ rc, std::vector<DWORD>(pSrc, pSrc + (size_t)w * h) });
+			}
+			if (hbm) {
+				::DeleteObject(hbm);
+			}
+			::DeleteDC(hdc);
+		}
+	}
+
+	const int bw = m_BitmapInfo.bmWidth;
+	const int bh = m_BitmapInfo.bmHeight;
+	DWORD* const pDstBits = (DWORD*)m_BitmapInfo.bmBits;
+	for (const auto& pic : m_MirrorBarPictures) {
+		const int w = pic.rc.Width();
+		const int h = pic.rc.Height();
+		for (int y = 0; y < h; y++) {
+			const int dy = pic.rc.top + y;
+			if (dy < 0 || dy >= bh) {
+				continue;
+			}
+			for (int x = 0; x < w; x++) {
+				const int dx = pic.rc.left + x;
+				if (dx >= 0 && dx < bw) {
+					pDstBits[dy * bw + dx] = pic.bits[(size_t)y * w + x] & 0x00FFFFFF; // alpha 0: opaque for the renderer
+				}
+			}
+		}
+	}
+}
+
+// the deepest visible, enabled control of the bars under a point of the picture, and the point in its client pixels
+HWND COSD::MirrorBarsTarget(CPoint point, CPoint& ptTarget) const
+{
+	std::vector<HWND> wnds;
+	m_pMainFrame->GetFPMirrorBars(wnds);
+	CRect rcView;
+	m_pWnd->GetWindowRect(&rcView);
+	const CPoint ptScreen(point.x + rcView.left, point.y + rcView.top);
+	for (HWND hWnd : wnds) {
+		CRect rc;
+		::GetWindowRect(hWnd, &rc);
+		if (!rc.PtInRect(ptScreen)) {
+			continue;
+		}
+		for (;;) {
+			CPoint pt = ptScreen;
+			::ScreenToClient(hWnd, &pt);
+			const HWND hChild = ::ChildWindowFromPointEx(hWnd, pt, CWP_SKIPINVISIBLE | CWP_SKIPDISABLED | CWP_SKIPTRANSPARENT);
+			if (!hChild || hChild == hWnd) {
+				break;
+			}
+			hWnd = hChild;
+		}
+		ptTarget = ptScreen;
+		::ScreenToClient(hWnd, &ptTarget);
+		return hWnd;
+	}
+	return nullptr;
+}
+
+// a button press goes to the control under the pointer; the moves while it is held and the release go to that same control
+void COSD::SendMirrorBarsMouse(UINT msg, UINT nFlags, CPoint point)
+{
+	CPoint pt;
+	HWND hWnd = nullptr;
+	if (msg == WM_LBUTTONDOWN) {
+		hWnd = MirrorBarsTarget(point, pt);
+		m_hMirrorBarsTarget = hWnd;
+	} else if (m_hMirrorBarsTarget && ::IsWindow(m_hMirrorBarsTarget)) {
+		hWnd = m_hMirrorBarsTarget;
+		CRect rcView;
+		m_pWnd->GetWindowRect(&rcView);
+		pt.SetPoint(point.x + rcView.left, point.y + rcView.top);
+		::ScreenToClient(hWnd, &pt);
+	}
+	if (msg == WM_LBUTTONUP) {
+		m_hMirrorBarsTarget = nullptr;
+	}
+	if (hWnd) {
+		::SendMessageW(hWnd, msg, nFlags, MAKELPARAM(pt.x, pt.y));
+	}
+}
+
+bool COSD::IsOnShownMirrorBars(CPoint point)
+{
+	return m_pMFVMB && m_bSeekBarVisible && UpdateMirrorBarsRect() && m_rectMirrorBars.PtInRect(point);
+}
+
+void COSD::RefreshMirrorBars()
+{
+	if (m_pMFVMB && m_bSeekBarVisible && UpdateMirrorBarsRect()) {
+		InvalidateBitmapOSD();
+	}
 }
 
 void COSD::UpdateSeekBarPos(CPoint point)
@@ -548,11 +939,28 @@ bool COSD::OnMouseMove(UINT nFlags, CPoint point)
 	bool bRet = false;
 
 	if (m_pMFVMB) {
-		if (m_bCursorMoving) {
+		const bool bMirror = UpdateMirrorBarsRect(); // MPC-3D: the main window's bars in place of the seek bar
+		if (bMirror && m_hMirrorBarsTarget && (nFlags & MK_LBUTTON)) {
+			SendMirrorBarsMouse(WM_MOUSEMOVE, nFlags, point); // dragging the position or the volume
+			return true;
+		}
+		if (bMirror && m_rectMirrorBars.PtInRect(point)) {
+			if (!m_bSeekBarVisible) {
+				if (m_pMainFrame->IsD3DFullScreenMode()) {
+					m_pMainFrame->m_pFullscreenWnd->SetCursor(IDC_ARROW);
+				} else {
+					SetCursor(LoadCursorW(nullptr, IDC_ARROW));
+				}
+				m_bSeekBarVisible = true;
+				InvalidateBitmapOSD();
+			}
+			return true;
+		}
+		if (m_bCursorMoving && !bMirror) {
 			bRet = true;
 			UpdateSeekBarPos(point);
 			InvalidateBitmapOSD();
-		} else if (m_rectSeekBar.PtInRect(point)) {
+		} else if (!bMirror && m_rectSeekBar.PtInRect(point)) {
 			bRet = true;
 			if (!m_bSeekBarVisible) {
 				if (m_pMainFrame->IsD3DFullScreenMode()) {
@@ -618,6 +1026,17 @@ void COSD::OnMouseLeave()
 		SetCursor(LoadCursorW(nullptr, IDC_ARROW));
 	}
 
+	if (m_hMirrorBarsTarget) {
+		// MPC-3D: the pointer left the picture with the button held on one of the bars: end that click without acting on it
+		if (::IsWindow(m_hMirrorBarsTarget)) {
+			if (::GetCapture() == m_hMirrorBarsTarget) {
+				::ReleaseCapture();
+			}
+			::SendMessageW(m_hMirrorBarsTarget, WM_CANCELMODE, 0, 0);
+		}
+		m_hMirrorBarsTarget = nullptr;
+	}
+
 	const bool bHideBars = (m_pMFVMB && (m_bSeekBarVisible || m_bFlyBarVisible));
 
 	m_bCursorMoving			= false;
@@ -639,7 +1058,19 @@ bool COSD::OnLButtonDown(UINT nFlags, CPoint point)
 {
 	bool bRet = false;
 
+	m_hMirrorBarsTarget = nullptr; // MPC-3D: a control that had the mouse capture got its release directly: forget it
+
 	if (m_pMFVMB) {
+		if (UpdateMirrorBarsRect()) {
+			// MPC-3D: the main window's bars in place of the seek bar
+			if (m_rectMirrorBars.PtInRect(point)) {
+				m_bSeekBarVisible = true;
+				SendMirrorBarsMouse(WM_LBUTTONDOWN, nFlags, point);
+				InvalidateBitmapOSD();
+				return true;
+			}
+			return m_rectExitButton.PtInRect(point) || m_rectCloseButton.PtInRect(point);
+		}
 		if (m_rectCursor.PtInRect(point)) {
 			m_bCursorMoving		= true;
 			bRet				= true;
@@ -662,6 +1093,12 @@ bool COSD::OnLButtonUp(UINT nFlags, CPoint point)
 	if (m_pMFVMB) {
 		m_bCursorMoving = false;
 
+		if (m_hMirrorBarsTarget) {
+			SendMirrorBarsMouse(WM_LBUTTONUP, nFlags, point); // MPC-3D: the release goes to the control that got the press
+			InvalidateBitmapOSD();
+			return true;
+		}
+
 		if (m_rectFlyBar.PtInRect(point)) {
 			if (m_rectExitButton.PtInRect(point)) {
 				m_pMainFrame->PostMessageW(WM_COMMAND, ID_FILE_EXIT);
@@ -672,7 +1109,7 @@ bool COSD::OnLButtonUp(UINT nFlags, CPoint point)
 			}
 		}
 
-		bRet = (m_rectCursor.PtInRect(point) || m_rectSeekBar.PtInRect(point));
+		bRet = UpdateMirrorBarsRect() ? !!m_rectMirrorBars.PtInRect(point) : (m_rectCursor.PtInRect(point) || m_rectSeekBar.PtInRect(point));
 	}
 
 	return bRet;
@@ -1187,17 +1624,15 @@ void COSD::EndTimer()
 
 // MPC-3D: menu inside the frame packed 3D picture (drawn into the OSD bitmap, so it appears in both eyes)
 
-// Shows (or updates) the menu: title, lines, highlighted line and the wanted top-left position (-1: centred).
-// Called on the main thread; the bitmap is redrawn at once.
-void COSD::SetMenu3D(const CString& title, const std::vector<OSDMenu3DLine>& lines, int nSel, CPoint pt)
+// Shows (or updates) the menu: the first level and the open flyouts, and the wanted top-left of the first level
+// (-1: centred). Called on the main thread; the bitmap is redrawn at once.
+void COSD::SetMenu3D(const std::vector<OSDMenu3DPanel>& panels, CPoint pt)
 {
 	{
 		CAutoLock Lock(&m_Lock);
 		m_ptMenu3D = pt;
-		m_strMenu3DTitle = title;
-		m_OSDMenu3DLines = lines;
-		m_nMenu3DSel = nSel;
-		m_bMenu3DVisible = true;
+		m_Menu3DPanels = panels;
+		m_bMenu3DVisible = !panels.empty();
 	}
 	InvalidateBitmapOSD();
 }
@@ -1212,8 +1647,11 @@ void COSD::ClearMenu3D()
 			return;
 		}
 		m_bMenu3DVisible = false;
-		m_OSDMenu3DLines.clear();
+		m_Menu3DPanels.clear();
+		m_Menu3DFirst.clear();
+		m_Menu3DFirstKey.clear();
 		m_Menu3DItemRects.clear();
+		m_Menu3DPanelRects.clear();
 		bHasOther = m_bSeekBarVisible || m_bFlyBarVisible || m_nMessagePos != OSD_NOMESSAGE;
 	}
 	if (bHasOther) {
@@ -1224,11 +1662,15 @@ void COSD::ClearMenu3D()
 	}
 }
 
-// Draws the menu box into the OSD bitmap (m_MemDC) and records the rect of each visible line for HitTestMenu3D.
-// Long menus show a window of lines that follows the selection. The OSD bitmap is drawn by the renderer in both eyes.
+// Draws the menu boxes into the OSD bitmap (m_MemDC) and records the rect of each box and visible line for HitTestMenu3D.
+// The first level opens at the click point; each open submenu is a flyout beside the line that opened it, like a normal
+// popup menu (on the left when there is no room on the right). A box longer than the picture shows a window of lines that
+// follows the highlight. The OSD bitmap is drawn by the renderer in both eyes.
 void COSD::DrawMenu3D()
 {
-	if (!m_bMenu3DVisible || m_OSDMenu3DLines.empty()) {
+	m_Menu3DItemRects.clear();
+	m_Menu3DPanelRects.clear();
+	if (!m_bMenu3DVisible || m_Menu3DPanels.empty()) {
 		return;
 	}
 
@@ -1238,95 +1680,136 @@ void COSD::DrawMenu3D()
 	m_MemDC.DrawTextW(L"Hg", &rcCalc, DT_CALCRECT | DT_NOPREFIX | DT_SINGLELINE);
 	const int lineH = rcCalc.Height() + 8;
 	const int markW = rcCalc.Height() + 8; // room for the check mark / submenu arrow
+	const int pad = 10;
+	const int W = m_rectWnd.Width();
+	const int H = m_rectWnd.Height();
 
-	int textW = 0;
-	auto measure = [&](const CString& str) {
-		CRect rc;
-		m_MemDC.DrawTextW(str, &rc, DT_CALCRECT | DT_NOPREFIX | DT_SINGLELINE);
-		textW = std::max(textW, (int)rc.Width());
-	};
-	measure(m_strMenu3DTitle);
-	for (const auto& line : m_OSDMenu3DLines) {
-		measure(line.text);
-	}
+	m_Menu3DFirst.resize(m_Menu3DPanels.size(), 0);
+	m_Menu3DFirstKey.resize(m_Menu3DPanels.size(), 0);
 
-	// at most as many lines as fit; the selected one is kept visible
-	const int maxVisible = std::max(3, (m_rectWnd.Height() * 3 / 4) / lineH - 1);
-	const int count = (int)m_OSDMenu3DLines.size();
-	const int nVisible = std::min(count, maxVisible);
-	int first = 0;
-	if (m_nMenu3DSel >= nVisible) {
-		first = std::min(m_nMenu3DSel - nVisible / 2, count - nVisible);
-	}
+	CRect rcParentBox, rcParentSel;
+	for (size_t k = 0; k < m_Menu3DPanels.size(); k++) {
+		const auto& panel = m_Menu3DPanels[k];
+		if (panel.lines.empty()) {
+			break;
+		}
+		const bool bTitle = !panel.title.IsEmpty();
 
-	const int boxW = std::min(textW + markW * 2 + 40, m_rectWnd.Width() - 40);
-	const int boxH = lineH * (nVisible + 1) + 20;
-	CRect rcBox((m_rectWnd.Width() - boxW) / 2, (m_rectWnd.Height() - boxH) / 2, 0, 0);
-	if (m_ptMenu3D.x >= 0 && m_ptMenu3D.y >= 0) {
-		// open at the click point like a normal popup menu, kept inside the picture
-		rcBox.left = std::clamp((int)m_ptMenu3D.x, 0, std::max(0, m_rectWnd.Width() - boxW));
-		rcBox.top = std::clamp((int)m_ptMenu3D.y, 0, std::max(0, m_rectWnd.Height() - boxH));
-	}
-	rcBox.right = rcBox.left + boxW;
-	rcBox.bottom = rcBox.top + boxH;
-	m_Menu3DItemRects.clear();
-	DrawRect(rcBox, &m_brushBack, &m_penBorder);
-
-	CRect rcLine(rcBox.left + 10, rcBox.top + 10, rcBox.right - 10, rcBox.top + 10 + lineH);
-	m_MemDC.SetTextColor(OSD_COLOR_CURSOR);
-	m_MemDC.DrawTextW(m_strMenu3DTitle, &rcLine, DT_CENTER | DT_VCENTER | DT_NOPREFIX | DT_SINGLELINE | DT_END_ELLIPSIS);
-
-	for (int i = first; i < first + nVisible; i++) {
-		const auto& line = m_OSDMenu3DLines[i];
-		rcLine.OffsetRect(0, lineH);
-		m_Menu3DItemRects.emplace_back(i, rcLine);
-
-		if (i == m_nMenu3DSel) {
-			CRect rcSel(rcLine);
-			DrawRect(rcSel, &m_brushBar2);
+		int textW = 0;
+		auto measure = [&](const CString& str) {
+			CRect rc;
+			m_MemDC.DrawTextW(str, &rc, DT_CALCRECT | DT_NOPREFIX | DT_SINGLELINE);
+			textW = std::max(textW, (int)rc.Width());
+		};
+		if (bTitle) {
+			measure(panel.title);
+		}
+		for (const auto& line : panel.lines) {
+			measure(line.text);
 		}
 
-		m_MemDC.SetTextColor(line.bEnabled ? OSD_COLOR_TEXT : OSD_COLOR_DEBUGCLR);
+		// as many lines as fit in the picture; the highlighted one is kept visible
+		const int count = (int)panel.lines.size();
+		const int maxVisible = std::max(3, (H - pad * 2) / lineH - (bTitle ? 1 : 0));
+		const int nVisible = std::min(count, maxVisible);
+		if (m_Menu3DFirstKey[k] != panel.key) {
+			m_Menu3DFirstKey[k] = panel.key;
+			m_Menu3DFirst[k] = 0;
+		}
+		int first = std::clamp(m_Menu3DFirst[k], 0, count - nVisible);
+		if (panel.nSel >= 0 && panel.nSel < first) {
+			first = panel.nSel;
+		} else if (panel.nSel >= first + nVisible) {
+			first = panel.nSel - nVisible + 1;
+		}
+		m_Menu3DFirst[k] = first;
 
-		CRect rcMark(rcLine.left, rcLine.top, rcLine.left + markW, rcLine.bottom);
-		if (line.bChecked) {
-			m_MemDC.DrawTextW(L"\x2022", &rcMark, DT_CENTER | DT_VCENTER | DT_NOPREFIX | DT_SINGLELINE);
+		const int boxW = std::min(textW + markW * 2 + pad * 4, W);
+		const int boxH = std::min(lineH * (nVisible + (bTitle ? 1 : 0)) + pad * 2, H);
+		CRect rcBox;
+		if (k == 0) {
+			rcBox.left = (W - boxW) / 2;
+			rcBox.top = (H - boxH) / 2;
+			if (m_ptMenu3D.x >= 0 && m_ptMenu3D.y >= 0) {
+				// open at the click point like a normal popup menu, kept inside the picture
+				rcBox.left = m_ptMenu3D.x;
+				rcBox.top = m_ptMenu3D.y;
+			}
+		} else {
+			// flyout: beside the parent box, its first line level with the line that opened it
+			rcBox.left = rcParentBox.right - 2;
+			if (rcBox.left + boxW > W) {
+				rcBox.left = rcParentBox.left - boxW + 2;
+			}
+			rcBox.top = rcParentSel.top - pad;
 		}
-		CRect rcText(rcLine.left + markW, rcLine.top, rcLine.right - markW, rcLine.bottom);
-		m_MemDC.DrawTextW(line.text, &rcText, DT_LEFT | DT_VCENTER | DT_NOPREFIX | DT_SINGLELINE | DT_END_ELLIPSIS);
-		if (line.bSubMenu) {
-			CRect rcArrow(rcLine.right - markW, rcLine.top, rcLine.right, rcLine.bottom);
-			m_MemDC.DrawTextW(L"\x25B6", &rcArrow, DT_CENTER | DT_VCENTER | DT_NOPREFIX | DT_SINGLELINE);
+		rcBox.left = std::clamp((int)rcBox.left, 0, std::max(0, W - boxW));
+		rcBox.top = std::clamp((int)rcBox.top, 0, std::max(0, H - boxH));
+		rcBox.right = rcBox.left + boxW;
+		rcBox.bottom = rcBox.top + boxH;
+		m_Menu3DPanelRects.push_back(rcBox);
+		DrawRect(rcBox, &m_brushBack, &m_penBorder);
+
+		CRect rcLine(rcBox.left + pad, rcBox.top + pad, rcBox.right - pad, rcBox.top + pad + lineH);
+		if (bTitle) {
+			m_MemDC.SetTextColor(OSD_COLOR_CURSOR);
+			m_MemDC.DrawTextW(panel.title, &rcLine, DT_CENTER | DT_VCENTER | DT_NOPREFIX | DT_SINGLELINE | DT_END_ELLIPSIS);
+			rcLine.OffsetRect(0, lineH);
 		}
+
+		rcParentSel.SetRectEmpty();
+		for (int i = first; i < first + nVisible; i++) {
+			const auto& line = panel.lines[i];
+			m_Menu3DItemRects.push_back({ (int)k, i, rcLine });
+
+			if (i == panel.nSel) {
+				DrawRect(rcLine, &m_brushBar2);
+				rcParentSel = rcLine;
+			}
+
+			m_MemDC.SetTextColor(line.bEnabled ? OSD_COLOR_TEXT : OSD_COLOR_DEBUGCLR);
+
+			CRect rcMark(rcLine.left, rcLine.top, rcLine.left + markW, rcLine.bottom);
+			if (line.bChecked) {
+				m_MemDC.DrawTextW(L"\x2022", &rcMark, DT_CENTER | DT_VCENTER | DT_NOPREFIX | DT_SINGLELINE);
+			}
+			CRect rcText(rcLine.left + markW, rcLine.top, rcLine.right - markW, rcLine.bottom);
+			m_MemDC.DrawTextW(line.text, &rcText, DT_LEFT | DT_VCENTER | DT_NOPREFIX | DT_SINGLELINE | DT_END_ELLIPSIS);
+			if (line.bSubMenu) {
+				CRect rcArrow(rcLine.right - markW, rcLine.top, rcLine.right, rcLine.bottom);
+				m_MemDC.DrawTextW(L"\x25B6", &rcArrow, DT_CENTER | DT_VCENTER | DT_NOPREFIX | DT_SINGLELINE);
+			}
+			rcLine.OffsetRect(0, lineH);
+		}
+		if (rcParentSel.IsRectEmpty()) {
+			break; // nothing highlighted here: no flyout can hang from it
+		}
+		rcParentBox = rcBox;
 	}
 
 	m_MemDC.SetTextColor(OSD_COLOR_TEXT);
 }
 
-// Line index under pt (video window client coordinates), -1 if none. Only lines that are drawn can be hit.
-int COSD::HitTestMenu3D(CPoint pt)
+// The box and line under pt (video window client coordinates). Only drawn lines can be hit; the deepest box wins.
+bool COSD::HitTestMenu3D(CPoint pt, int& level, int& idx)
 {
 	CAutoLock Lock(&m_Lock);
+	level = -1;
+	idx = -1;
 	if (!m_bMenu3DVisible) {
-		return -1;
+		return false;
 	}
-	for (const auto& [idx, rc] : m_Menu3DItemRects) {
-		if (rc.PtInRect(pt)) {
-			return idx;
+	for (int k = (int)m_Menu3DPanelRects.size() - 1; k >= 0; k--) {
+		if (m_Menu3DPanelRects[k].PtInRect(pt)) {
+			level = k;
+			for (const auto& item : m_Menu3DItemRects) {
+				if (item.level == k && item.rc.PtInRect(pt)) {
+					idx = item.idx;
+					break;
+				}
+			}
+			return true;
 		}
 	}
-	return -1;
-}
-
-// Moves only the highlight (mouse hover, Up / Down).
-void COSD::SetMenu3DSel(int nSel)
-{
-	{
-		CAutoLock Lock(&m_Lock);
-		if (!m_bMenu3DVisible || nSel < 0 || nSel >= (int)m_OSDMenu3DLines.size() || nSel == m_nMenu3DSel) {
-			return;
-		}
-		m_nMenu3DSel = nSel;
-	}
-	InvalidateBitmapOSD();
+	return false;
 }

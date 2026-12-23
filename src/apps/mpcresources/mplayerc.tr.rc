@@ -1758,6 +1758,14 @@ BEGIN
                 MENUITEM "Depth +",                     ID_STEREO3D_SUBS_DEPTH_INC
                 MENUITEM "Depth -",                     ID_STEREO3D_SUBS_DEPTH_DEC
             END
+            MENUITEM SEPARATOR
+            POPUP "Per-eye controls (full screen)"
+            BEGIN
+                MENUITEM "Auto",                         ID_STEREO3D_PEREYE_AUTO
+                MENUITEM "Side by side",                 ID_STEREO3D_PEREYE_SBS
+                MENUITEM "Over/under",                   ID_STEREO3D_PEREYE_TB
+                MENUITEM "Off",                          ID_STEREO3D_PEREYE_OFF
+            END
         END
         MENUITEM SEPARATOR
         POPUP "Pencereyi Üstte Tut"
@@ -1962,6 +1970,14 @@ BEGIN
                 MENUITEM "Depth +",                     ID_STEREO3D_SUBS_DEPTH_INC
                 MENUITEM "Depth -",                     ID_STEREO3D_SUBS_DEPTH_DEC
             END
+            MENUITEM SEPARATOR
+            POPUP "Per-eye controls (full screen)"
+            BEGIN
+                MENUITEM "Auto",                         ID_STEREO3D_PEREYE_AUTO
+                MENUITEM "Side by side",                 ID_STEREO3D_PEREYE_SBS
+                MENUITEM "Over/under",                   ID_STEREO3D_PEREYE_TB
+                MENUITEM "Off",                          ID_STEREO3D_PEREYE_OFF
+            END
         END
         MENUITEM SEPARATOR
         MENUITEM "Özellikler",                 ID_FILE_PROPERTIES
@@ -2075,6 +2091,14 @@ BEGIN
                     MENUITEM "Depth +",                     ID_STEREO3D_SUBS_DEPTH_INC
                     MENUITEM "Depth -",                     ID_STEREO3D_SUBS_DEPTH_DEC
                 END
+                MENUITEM SEPARATOR
+                POPUP "Per-eye controls (full screen)"
+                BEGIN
+                    MENUITEM "Auto",                         ID_STEREO3D_PEREYE_AUTO
+                    MENUITEM "Side by side",                 ID_STEREO3D_PEREYE_SBS
+                    MENUITEM "Over/under",                   ID_STEREO3D_PEREYE_TB
+                    MENUITEM "Off",                          ID_STEREO3D_PEREYE_OFF
+                END
             END
             MENUITEM SEPARATOR
             POPUP "Pencereyi Üstte Tut"
@@ -2176,6 +2200,14 @@ BEGIN
                 MENUITEM SEPARATOR
                 MENUITEM "Depth +",                     ID_STEREO3D_SUBS_DEPTH_INC
                 MENUITEM "Depth -",                     ID_STEREO3D_SUBS_DEPTH_DEC
+            END
+            MENUITEM SEPARATOR
+            POPUP "Per-eye controls (full screen)"
+            BEGIN
+                MENUITEM "Auto",                         ID_STEREO3D_PEREYE_AUTO
+                MENUITEM "Side by side",                 ID_STEREO3D_PEREYE_SBS
+                MENUITEM "Over/under",                   ID_STEREO3D_PEREYE_TB
+                MENUITEM "Off",                          ID_STEREO3D_PEREYE_OFF
             END
         END
         MENUITEM SEPARATOR
@@ -3088,6 +3120,7 @@ BEGIN
     IDS_STEREO3D_SUBS_OSD_LEFT "3D subtitles: left copy in both eyes"
     IDS_STEREO3D_SUBS_DEPTH_OSD "3D subtitle depth: %d"
     IDS_STEREO3D_SUBS_DEPTH_OSD_ZERO "3D subtitle depth: 0 (at screen level)"
+    IDS_STEREO3D_AUTO_UNCONVERTED "unconverted"
     IDS_AG_STEREO3D_SUBS_DEPTH_INC "3D subtitle depth +"
     IDS_AG_STEREO3D_SUBS_DEPTH_DEC "3D subtitle depth -"
     IDS_WINSTEREO_NOT_AVAILABLE "Windows 3D display modes are not available on this display: move the player to a display connected to AMD graphics, or to Intel graphics older than 12th Gen Core (Intel removed 3D display modes from 12th Gen on)"

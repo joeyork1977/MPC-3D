@@ -399,11 +399,16 @@ public:
 		TIMER_PAUSE,
 		TIMER_MOUSE_LEFT_LONGPRESS_SPEED,
 		TIMER_BDNAV_RESUME,          // disc menus in frame packed 3D: start playing once the TV has locked on to 3D
+		TIMER_WINSTEREO_WINDOW,      // Windows stereo: the player's own window back where it was once the desktop mode has settled
 		TIMER_WINPOS_RESTORE,        // frame packed 3D: put the other applications' windows back once the desktop mode has settled
 		TIMER_WINSTEREO_MONITOR,     // Windows stereo: the window moved to another monitor, repaint so the renderer checks its adapter
 		TIMER_ELEVATED_CHECK,        // frame packed NV / Windows stereo: look for administrator programs on the player's monitor (startup, mode switch, monitor change)
+		TIMER_WINSTEREO_CONTROLS,    // Windows stereo fullscreen: refreshes the bars drawn in the picture, notices when the 3D screen is gone
+		TIMER_WINSTEREO_REPAINT,     // Windows stereo: the renderer's screen is new or resized (empty), show a paused picture in it
 		TIMER_PAUSED_REFRESH,        // a paused video lost its picture to a renderer device reset: show it again once the resets have stopped
-		TIMER_NV3D_PAUSED_PAINT      // NVIDIA frame packed fullscreen: keep presenting a paused frame so 3D Vision switches the TV to 3D
+		TIMER_NV3D_PAUSED_PAINT,     // NVIDIA frame packed fullscreen: keep presenting a paused frame so 3D Vision switches the TV to 3D
+		TIMER_NV3D_RECOVER,          // NVIDIA frame packed fullscreen: the TV dropped the 1080p 3D mode (an AV receiver or the TV switched on or off): set 3D up again
+		TIMER_FSSPLIT                // fullscreen picture split by the TV: moves the pointer drawn per eye, refreshes the per-eye bars
 	};
 
 	void SetColorMenu();
@@ -498,6 +503,48 @@ private:
 
 	// Stereo 3D source layout (side by side / top-bottom file) for the MPC-3D output modes (renderer: Stereo3DSettings::iSourceLayout)
 	int  m_iStereo3DDetected = 0;          // STEREO3D_SRC_*: layout found in the opened file (stream property, else file name)
+	bool m_bStereo3DMvcUndecoded = false;  // the file has a Blu-ray 3D (MVC) stream, but the MPC video decoder plays only the base view (2D)
+	bool HasMvcSourceStream();
+	bool m_bStereo3DMvcActive = false;     // the MVC decoder outputs both eyes (top-bottom) for the opened file
+
+	// Fullscreen picture split by the TV (side by side / top-bottom, STEREO3D_OSDSPLIT_*): the controls, messages and pointer are
+	// drawn by the renderer once per eye. The real control bars stay where they are, invisible (alpha 1) so clicks still reach them,
+	// over a video window that fills the screen; the OSD draws a picture of them into its bitmap.
+	int    m_iFSSplit = 0;
+	bool   m_bFSSplitSoft = false; // a renderer other than EVR (CP): the OSD squeezes its bitmap per eye itself and draws the pointer
+	bool   m_bFSSplitCursorHidden = false; // ShowCursor(FALSE) is in force
+	CPoint m_ptFSSplitPointer = { -1, -1 };
+	bool   m_bFSSplitPointerShown = false;
+	DWORD  m_dwFSSplitBarsTick = 0;
+	bool   m_bFSSplitBarsShown = false;
+	int    CalcFullscreenSplit() const;
+	void   UpdateFullscreenSplit(bool bForceOff = false);
+	void   SetFSSplitBarsInvisible(bool bInvisible);
+	void   SetFSSplitSystemCursor(bool bShow);
+	void   OnFSSplitTimer();
+	void   SetFSSplitPopupsInvisible(bool bInvisible);
+	bool   ForwardFSSplitMouse(const MSG* pMsg);
+public:
+	int    GetFullscreenSplit() const { return m_iFSSplit; }
+	// the split the OSD makes itself in its bitmap (renderers other than EVR (CP)), and the pointer it draws there (window pixels)
+	int    GetFSSplitSoft(CPoint& pt, bool& bPointer) const { pt = m_ptFSSplitPointer; bPointer = m_bFSSplitPointerShown; return m_bFSSplitSoft ? m_iFSSplit : 0; }
+	// the windows the OSD draws a picture of when the picture is split: the visible control bars and the fly bar
+	void   GetFSSplitMirrorWindows(std::vector<HWND>& wnds) const;
+	HWND   GetFlyBarHwnd() const;
+	// MPC-3D: NVIDIA frame packing: the main window is laid out behind the exclusive fullscreen window with its bars the width of
+	// the screen; the OSD draws their picture in place of its own seek bar and passes clicks on them on
+	void   GetFPMirrorBars(std::vector<HWND>& wnds) const;
+	// MPC-3D: Windows stereo: the 3D screen covers this window, so the bars, messages and menu are drawn in the picture, as above
+	bool   IsWinStereoScreen() const { return m_bWinStereoControls; }
+	// the 3D screen has to keep the focus (its fullscreen ends without it); it passes the keys on to this window
+	CWnd*  SetFocus();
+protected:
+	bool  m_bWinStereoControls = false;
+	void  UpdateWinStereoControls(bool bForceOff = false);
+	bool  m_bFPBarsLayout = false; // while set, the window position is not recorded in the settings
+	CRect m_rcFPBarsSaved;
+	void  FPBarsLayout(bool bOn);
+	void  FPBarsKeepLayout();
 	bool m_bStereo3DUndetected = false;    // a plain file in which no layout was found (a kept layout applies)
 	bool m_bStereo3DSourceCarried = false; // iStereo3DSource was kept from earlier files, not picked for this one
 	int  GetEffectiveStereo3DSource() const;
@@ -518,17 +565,19 @@ private:
 		HMENU hSubMenu = nullptr;
 		bool  bEnabled = true;
 	};
+	struct Menu3DLevel {
+		HMENU hMenu = nullptr;
+		OSDMenu3DPanel panel;              // what the OSD draws (title, lines, highlight)
+		std::vector<Menu3DEntry> entries;  // one per line
+	};
 	bool                     m_bMenu3D = false;
-	std::vector<HMENU>       m_Menu3DStack;     // current level is back()
-	std::vector<int>         m_Menu3DSelStack;  // selection of the parent levels
-	std::vector<CString>     m_Menu3DTitleStack;
-	std::vector<Menu3DEntry> m_Menu3DEntries;   // items of the current level
-	int                      m_nMenu3DSel = 0;
+	std::vector<Menu3DLevel> m_Menu3DLevels;    // the first level, then the open flyouts; keys act on back()
 	CPoint                   m_ptMenu3D = { -1, -1 }; // where the menu was opened (video window client coords)
-	std::vector<CString>     m_Menu3DTexts;     // text of the items of the current level
 	CPoint GetMenu3DCursorPos();
-	void OpenMenu3D();
-	void ShowMenu3DLevel(int nSel);
+	void OpenMenu3D(CMenu* pMenu);
+	Menu3DLevel BuildMenu3DLevel(HMENU hMenu, const CString& title);
+	void OpenMenu3DFlyout(size_t level, int nSel);
+	void ShowMenu3D();
 	void CloseMenu3D();
 	bool HandleMenu3DMessage(const MSG* pMsg);
 	// Asks the video decoder whether it is decoding MVC (two views) for this file.
@@ -547,12 +596,38 @@ private:
 	int   m_nWinPosWaitTicks = 0;
 	void  CaptureWindowPositions();
 	void  ScheduleWindowPositionRestore();
+	// Windows stereo: the player's window is placed while the display still has the small 3D mode, where its place can be on the monitor
+	// beside it; Windows then moves or resizes it. It is put back once more when the display has its desktop mode again.
+	bool  m_bWinStereoBackPending = false;
+	int   m_nWinStereoBackTicks = 0;
+	CRect m_rcWinStereoBackMonitor;    // the monitor as it was before fullscreen, and its device name
+	CString m_strWinStereoBackMonitor;
+	void  OnWinStereoWindowTimer();
 	void  OnWindowPositionTimer();
 	void ShowFramePackedRendererWarning();
 	void LeaveD3DFullscreenForDialog();
 	// Display mode replaced by ApplyFramePackedDispMode: the desktop mode to give back (m_dmFPPrev on m_strFPMonitor).
 	// m_bFPDispModeChanged is true only while that replacement is in force.
 	bool		m_bFPDispModeChanged = false;
+	int			m_nNV3DRecoverTries = 0;  // TIMER_NV3D_RECOVER: at most 6 tries in 2 minutes
+	bool		m_bNV3DRecoverReenter = false; // TIMER_NV3D_RECOVER: fullscreen was left, enter it again
+	bool		m_bNV3DRecoverVerify = false;  // TIMER_NV3D_RECOVER: fullscreen was entered again, check that 3D held
+	bool		m_bNV3DRecoverPlay = false;    // TIMER_NV3D_RECOVER: play again once 3D is back
+	REFERENCE_TIME	m_rtNV3DRecoverPos = -1; // TIMER_NV3D_RECOVER: where the video was paused (played again from 5 s earlier)
+	bool		m_bNV3DRecoverPaused = false;  // TIMER_NV3D_RECOVER: paused once for this link loss (never again, the user may have pressed play)
+	bool		m_bNV3DAbortWhilePlaying = false; // NVIDIA frame packed: playback was aborted by the lost device
+	DWORD		m_dwNV3DRecoverTick = 0;
+	// MPC-3D: the same recovery for all three frame packed modes (the m_bNV3D names are from the NVIDIA one)
+	bool		m_bFPCustomModeOn = false; // the custom 1920x2205 mode was reached (a later different mode is a dropped link)
+	bool		m_bWinStereoLost = false;  // the Windows stereo renderer lost its 3D fullscreen while the player was in front
+	bool		m_bFPRewound = false;      // TIMER_NV3D_RECOVER: the 5 s rewind was done already for this loss
+	bool		m_bFPRewindDue = false;    // TIMER_NV3D_RECOVER: fullscreen is back, rewind once the device has settled
+	int			m_nFPPlayStage = 0;        // TIMER_NV3D_RECOVER after the rewind: 1 waiting for the paused seek, 2 checking that it plays
+	int			m_nFPPlayTicks = 0;
+	int			m_nFPPlayTries = 0;
+	bool		FPRecoverLost(dispmode& cur);
+	bool		FPRecoverCanEnter();
+	void		FPRecoverPauseNow(LPCWSTR pszWhy);
 	// the monitor ApplyFramePackedDispMode() chose, used by CreateFullScreenWindow() (cleared when the mode is given back)
 	CString		m_strFPFullscreenMonitor;
 	// Windows stereo: the monitor the player window was last on (OnMove)
@@ -564,9 +639,12 @@ private:
 	bool		IsFramePackedDispModeSelected() const;
 	// the File layout "Auto" menu text: plain (as loaded from the menu resource) or naming the detected layout
 	CString		m_strStereo3DAutoText;
+	// the Stereo 3D mode "Auto" menu text as loaded from the menu resource (it then names what Auto does for a 3D file)
+	CString		m_strStereo3DModeAutoText;
 	CString		GetStereo3DAutoText() const;
 	void		CheckElevatedPrograms(bool bOnlyIfNotShown);
 	void		RefreshPausedPicture();
+	int			m_nWinStereoRepaints = 0; // paused repaints left (TIMER_WINSTEREO_REPAINT)
 	bool		m_bElevatedWarnShown = false;   // the box was shown in this session
 	bool		m_bElevatedBoxOpen = false;     // the box is open now (no second one)
 	bool		m_bElevatedCheckAlways = false; // the pending timer is for a startup / mode switch check: runs even after the box was shown
@@ -938,6 +1016,11 @@ private: // control bar embedded members
 public:
 	afx_msg int OnCreate(LPCREATESTRUCT lpCreateStruct);
 	afx_msg void OnDestroy();
+	HANDLE m_hWatchdogStop = nullptr; // MPC-3D: ends a hung player that holds exclusive fullscreen (see StartFullscreenWatchdog)
+	std::thread m_WatchdogThread;
+	void StartFullscreenWatchdog();
+	void StopFullscreenWatchdog();
+	void UpdateFPWatchdog();
 
 	afx_msg LRESULT OnTaskBarRestart(WPARAM, LPARAM);
 	afx_msg LRESULT OnNotifyIcon(WPARAM, LPARAM);
@@ -1141,6 +1224,9 @@ public:
 	afx_msg void OnUpdateViewStereo3DSubtitleDepth(CCmdUI* pCmdUI);
 	afx_msg void OnViewStereo3DSubtitles(UINT nID);
 	afx_msg void OnViewStereo3DSubtitleDepth(UINT nID);
+	afx_msg void OnUpdateViewStereo3DPerEye(CCmdUI* pCmdUI);
+	bool IsStereo3DPerEyeUsable() const;
+	afx_msg void OnViewStereo3DPerEye(UINT nID);
 	afx_msg void OnViewOntop(UINT nID);
 	afx_msg void OnUpdateViewOntop(CCmdUI* pCmdUI);
 	afx_msg void OnViewOptions();

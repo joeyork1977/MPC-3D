@@ -422,7 +422,7 @@ LRESULT CALLBACK CMenuEx::MenuWndProc(HWND hWnd, UINT Msg, WPARAM wParam, LPARAM
 			break;
 		case WM_ERASEBKGND:
 			{
-				if (!m_hMenuLast) {
+				if (!m_hMenuLast || !wParam) {
 					break;
 				}
 				MENUINFO MenuInfo = { sizeof(MenuInfo), MIM_BACKGROUND };
@@ -483,7 +483,8 @@ LRESULT CALLBACK CMenuEx::MenuWndProc(HWND hWnd, UINT Msg, WPARAM wParam, LPARAM
 			return 1;
 		case WM_PRINT:
 			if (lParam & PRF_NONCLIENT) {
-				if (!m_hMenuLast) {
+				// MPC-3D: no DC (GetWindowDC fails while a 3D Vision exclusive device owns the display): nothing to draw on
+				if (!m_hMenuLast || !wParam) {
 					break;
 				}
 				MENUINFO MenuInfo = { sizeof(MenuInfo), MIM_BACKGROUND };
@@ -519,6 +520,9 @@ LRESULT CALLBACK CMenuEx::MenuWndProc(HWND hWnd, UINT Msg, WPARAM wParam, LPARAM
 				}
 
 				HDC hDC = ::GetWindowDC(hWnd);
+				if (!hDC) {
+					break;
+				}
 				::SendMessageW(hWnd, WM_PRINT, (WPARAM)hDC, PRF_NONCLIENT);
 				::ReleaseDC(hWnd, hDC);
 

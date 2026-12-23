@@ -267,6 +267,7 @@
 #define IDS_RS_STEREO3D_KEEPSOURCE			L"Stereo3DKeepSource"
 #define IDS_RS_STEREO3D_SUBTITLEMODE		L"Stereo3DSubtitleMode" // new numbering; the old key "Stereo3DSubtitles" (1 = 2D, 2 = split) is no longer read
 #define IDS_RS_STEREO3D_SUBTITLEDEPTH		L"Stereo3DSubtitleDepth"
+#define IDS_RS_STEREO3D_PEREYE				L"Stereo3DPerEyeControls"
 #define IDS_RS_SHADERLIST					L"ShaderList"
 #define IDS_RS_SHADERLISTSCREENSPACE		L"ShaderListScreenSpace"
 #define IDS_RS_SHADERS11POSTSCALE			L"Shaders11PostScale"

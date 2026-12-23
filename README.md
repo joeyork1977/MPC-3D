@@ -29,10 +29,10 @@ Right-click the picture and choose **Stereo 3D Mode**. The menu lists these entr
 
 1. Auto
 2. Mono
-3. Row Interleaved
-4. Row Interleaved (2x)
-5. Half OverUnder
-6. OverUnder
+3. Row Interleaved, full (1920x1080 per eye)
+4. Row Interleaved, half (1920x540 per eye)
+5. Over-under, full (1920x2160)
+6. Over-under, half (1920x1080)
 7. **Frame packed (NVIDIA 3D Vision)**
 8. **Frame packed (custom 1920x2205 resolution)**
 9. **Frame packed (AMD, Intel before 12th Gen)**
@@ -41,8 +41,9 @@ Right-click the picture and choose **Stereo 3D Mode**. The menu lists these entr
 12. Swap Left/Right
 13. File layout (if not detected): Auto, 2D, Side by side, Top-bottom (see [3D source layout](#3d-source-layout))
 14. 3D subtitles: Auto, Split per eye, Left copy in both eyes, Whole in both eyes; Depth + / - (see [3D source layout](#3d-source-layout))
+15. Per-eye controls (full screen): Auto, Side by side, Over/under, Off (see [Controls when the TV splits the picture](#controls-when-the-tv-splits-the-picture))
 
-Auto through OverUnder are MPC-BE's own modes. The five modes added by MPC-3D are the ones in bold, numbers 7 to 11.
+Auto through Over-under are MPC-BE's own modes (MPC-3D renamed them: MPC-BE calls them Row Interleaved (2x), Row Interleaved, OverUnder and Half OverUnder). The five modes added by MPC-3D are the ones in bold, numbers 7 to 11. The sizes in brackets are what is sent to the TV; for row interleaved, which always fills the screen at its own resolution, they are the detail each eye keeps. Next to Auto the menu shows what Auto is doing with the file that is playing: a row interleaved mode for a 3D Blu-ray, "unconverted" for any other file (a side-by-side or over-under file goes to the TV as it is), or "Mono" if a 3D Blu-ray can only be decoded in 2D.
 
 | Mode | What it sends | What it needs | Who it is for |
 | --- | --- | --- | --- |
@@ -52,7 +53,9 @@ Auto through OverUnder are MPC-BE's own modes. The five modes added by MPC-3D ar
 | **Side by side, full (3840x1080)** | Left eye on the left half, right eye on the right half, full resolution each | A display that accepts 3840x1080 SBS | SBS-capable displays |
 | **Side by side, half (1920x1080)** | Both eyes squeezed horizontally into one 1920x1080 picture | A TV or projector set to its own SBS 3D mode | Passive TVs and similar |
 
-The existing **OverUnder** and **Half OverUnder** modes are the top-bottom equivalents of the side-by-side modes.
+The existing **Over-under, full** and **Over-under, half** modes are the top-bottom equivalents of the side-by-side modes.
+
+**Passive 3D TVs (row interleaved).** On a passive TV (one with polarized glasses, such as LG's 3D OLEDs), the row-interleaved modes give 3D without switching the TV to a 3D mode: each screen row goes to one eye. **Row Interleaved, full** keeps each eye at its full 1080 lines, so on a 4K passive TV every line of a 3D Blu-ray reaches the screen; **Row Interleaved, half** halves each eye first and needs a little less graphics work. Both send the TV a picture at the screen's own resolution (3840x2160 on a 4K TV), so the player's renderer, not the TV, scales the width from 1920 to 3840. **Auto** plays 3D Blu-ray (MVC) this way, as Row Interleaved, full with the EVR (CP) renderer (with other renderers, the half version); the menu then shows it, for example "Auto (Row Interleaved, full)". Row interleaving only lines up with the TV's rows in full screen.
 
 What the modes have in common:
 
@@ -61,6 +64,7 @@ What the modes have in common:
 - **Swap Left/Right** swaps the eyes.
 - With more than one display, the frame-packed modes look after your other windows. When the display mode changes for full screen, the desktop of that display shrinks, and Windows moves maximized windows to another display. MPC-3D puts them back afterwards. Windows does not let it move the windows of programs running as administrator, so it tells you about those: when the player starts or moves to another display, when you choose one of these modes, and before full screen (with **Continue anyway** or **Cancel**, asked once per window).
 - The NVIDIA and custom frame-packed modes run the display at 23.976 or 24 Hz, as 3D Blu-ray does. A video file at another frame rate (25, 30, 50, 60 fps) would stutter at that rate, so for such a file these modes step aside: it is shown as it is, at your normal refresh rate, with a short message. Use your TV's own SBS or OU 3D mode for it. 3D Blu-ray discs and 23.976/24 fps files are frame packed as usual.
+- If the HDMI link drops during frame-packed playback, for example when the AV receiver is switched on or off, the TV falls back to 2D (or the display leaves its 3D mode). MPC-3D pauses at once, leaves full screen while the link settles, rewinds 5 seconds, goes back to full screen and plays on. This works in all three frame-packed modes. If you press Play yourself first, it does not pause again. It tries up to 6 times in 2 minutes, then gives up, so a faulty cable or receiver cannot keep it looping.
 
 ### Frame packed (NVIDIA 3D Vision)
 
@@ -68,6 +72,7 @@ What the modes have in common:
 - Works only in exclusive full screen. In a window the picture is 2D (left eye only).
 - Full screen switches the display to 1920x1080 at 23.976 Hz (or 24 Hz). Press Esc to leave full screen and restore the desktop mode.
 - One 3D device is kept for the whole disc, including the menus.
+- Move the mouse to the bottom of the screen to show the player's control bars over the picture: the seek bar (the bar with the title on it), play/pause, stop, previous/next, volume and the time. Click them as usual.
 - Tested with: RTX 3080, GeForce driver 610.88, Windows 11, LG OLED65E6P through an Onkyo AV receiver.
 
 ### Frame packed (custom 1920x2205 resolution)
@@ -76,7 +81,7 @@ What the modes have in common:
 - The player draws the HDMI frame-packing layout itself: left eye on top, a 45-line gap, right eye below, 1920x2205 in total.
 - Only while in full screen, it switches the monitor to a custom 1920x2205 display mode. It prefers 23.976 Hz, then 24 Hz. The desktop mode is restored afterwards.
 - You must create that display mode once. See [One-time setup](#one-time-setup-for-each-frame-packed-mode).
-- Important: this works only with displays that switch to 3D from the 1920x2205 timing alone. Many projectors do. Displays that need the HDMI 3D flag stay in 2D and show only the top 1080 lines (the left eye). The LG OLED E6 used for testing is one of these. Use the NVIDIA mode or the SBS/OverUnder modes for such displays.
+- Important: this works only with displays that switch to 3D from the 1920x2205 timing alone. Many projectors do. Displays that need the HDMI 3D flag stay in 2D and show only the top 1080 lines (the left eye). The LG OLED E6 used for testing is one of these. Use the NVIDIA mode or the side-by-side or over-under modes for such displays.
 - The idea comes from users running MPC-BE with a custom 1920x2205 mode on projectors.
 
 ### Frame packed (AMD, Intel before 12th Gen)
@@ -92,7 +97,7 @@ What the modes have in common:
 The five MPC-3D modes need to know how the two eyes are stored in the video:
 
 - **3D Blu-ray and MVC files:** found automatically.
-- **Side-by-side and top-bottom files:** found from the file's own 3D tag (MKV files often have one), otherwise from the file name: `SBS`, `HSBS`, `Half-SBS`, `OU`, `HOU`, `Half-OU`, `TAB`, `TB` and similar words. Half formats (both eyes squeezed into one 1920x1080 picture) and full formats (3840x1080 or 1920x2160) both work.
+- **Side-by-side and top-bottom files:** found from the file's own 3D tag (MKV files often have one), otherwise from the file name: `SBS`, `HSBS`, `Half-SBS`, `OU`, `HOU`, `Half-OU`, `TAB`, `TB` and similar words. If neither tells, a full format is found from the shape of the picture: a very wide frame (3840x1080) is side by side, a tall one (1920x2160) top-bottom. Half formats (both eyes squeezed into one 1920x1080 picture) and full formats (3840x1080 or 1920x2160) both work.
 - **Anything else** plays as 2D in both eyes.
 
 If the guess is wrong or missing (some files have only "3D" in their name), right-click and choose **Stereo 3D Mode**, **File layout (if not detected)**, then **2D**, **Side by side** or **Top-bottom**. This says what the file *is*, it does not convert anything. **Auto** goes back to the automatic choice and shows what was found, for example "Auto (side by side)". A layout picked by hand applies to the current file only, unless you turn on the setting below. The file layout and subtitle items are greyed out unless one of the five MPC-3D modes is in use.
@@ -171,6 +176,8 @@ If your picture has the eyes the wrong way round, choose **Swap Left/Right**.
 
 Normal Windows menus cannot appear in exclusive full screen. Use the on-screen 3D menu instead.
 
+If the player ever stops responding in a frame-packed full screen (or any exclusive full screen), it closes itself after 15 seconds and puts the desktop's normal display mode back, so that the desktop comes back. (A frozen program in exclusive full screen would otherwise keep the screen black and ignore Alt+Tab, Task Manager and Close, and a frozen custom 1920x2205 mode cuts off half of the screen.)
+
 - Right-click opens the on-screen 3D menu at the click point. It follows the mouse.
 - Mouse wheel or arrow keys move through the menu.
 - Left-click or Enter chooses an item.
@@ -187,6 +194,16 @@ Normal Windows menus cannot appear in exclusive full screen. Use the on-screen 3
 | Esc | Leave full screen |
 | Alt+F4 | Quit, even in full screen |
 
+## Controls when the TV splits the picture
+
+When the TV splits the picture itself, in its own side-by-side or top-bottom 3D mode, it would also split the player's controls: half a control bar in each eye. In full screen MPC-3D draws them once per eye instead: the control bars, the on-screen messages, the right-click menus, the player's dialogs and the mouse pointer. Choose how under **Stereo 3D Mode**, **Per-eye controls (full screen)**:
+
+- **Auto**: in the two side-by-side modes; in the two **Over-under** modes with a 3D Blu-ray; and in **Auto**, **Mono** or the over-under modes when the file's layout is detected as side by side or top-bottom.
+- **Side by side** or **Over/under**: always, whatever the file, for files whose layout is not detected. In the two side-by-side modes the player draws each eye itself, so the controls follow the side-by-side layout there.
+- **Off**: never.
+
+The setting is greyed out where the TV does not split the screen: the frame-packed modes, the row-interleaved modes, and Auto with a 3D Blu-ray (row interleaved). It works with the EVR (CP) and MPC Video Renderer renderers, not in exclusive full screen. Menus and dialogs of other programs are still split by the TV.
+
 ## Settings specific to MPC-3D
 
 Go to Options, then **Playback**, then the **DVD-Video** page. MPC-3D adds three settings there:
@@ -200,6 +217,7 @@ Other changes from MPC-BE:
 - Window size and position are remembered by default.
 - The player stays full screen when a file ends (Options, **Player**, **Fullscreen**, **Exit fullscreen at the end of playback** is off by default). Leaving full screen while the TV is set to split side by side or top-bottom by hand would split the desktop too.
 - The MPC-BE online update check was removed.
+- **Auto** plays 3D Blu-ray as Row Interleaved, full (MPC-BE's Row Interleaved (2x)), full height per eye, instead of MPC-BE's half-height version (EVR (CP) renderer).
 
 ## Troubleshooting
 
@@ -213,13 +231,13 @@ Finish every page of the 3D Vision setup wizard. Make sure the player is in full
 Please report it as an issue.
 
 **A side-by-side or top-bottom file shows both halves in each eye, or a 2D file is split in half.**
-The layout was not found or was guessed wrong. Choose the right one under **Stereo 3D Mode**, **File layout (if not detected)**. **Auto** with nothing after it means the file has no 3D tag and its name has no layout word (such as SBS or TAB). To have a hand pick carry over to the next such files, turn on the setting under [Settings specific to MPC-3D](#settings-specific-to-mpc-3d).
+The layout was not found or was guessed wrong. Choose the right one under **Stereo 3D Mode**, **File layout (if not detected)**. **Auto** with nothing after it means the file has no 3D tag, its name has no layout word (such as SBS or TAB), and its picture shape is that of a 2D video (half formats always look like 2D). To have a hand pick carry over to the next such files, turn on the setting under [Settings specific to MPC-3D](#settings-specific-to-mpc-3d).
 
 **Subtitles appear twice in each eye, or cut in half.**
 Under **Stereo 3D Mode**, **3D subtitles**, choose **Whole in both eyes** (cut in half), **Left copy in both eyes** (twice, copies out of line) or **Split per eye** (twice).
 
 **The custom mode shows only the top picture, or stays 2D.**
-Your display needs the HDMI 3D flag, which the custom mode cannot send. Use the NVIDIA mode, or use the SBS or OverUnder modes with the TV's own 3D setting.
+Your display needs the HDMI 3D flag, which the custom mode cannot send. Use the NVIDIA mode, or use the side-by-side or over-under modes with the TV's own 3D setting.
 
 **Java menus do not appear, or the disc plays the main movie or a black screen.**
 Install a 64-bit Java. See [Requirements](#requirements).

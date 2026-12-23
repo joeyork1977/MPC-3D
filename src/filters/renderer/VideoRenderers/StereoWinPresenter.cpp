@@ -29,6 +29,8 @@
 namespace
 {
 	const wchar_t g_szStereoClass[] = L"MPC3DStereoWindow";
+	std::atomic<HWND> g_hScreenWnd { nullptr }; // see GetScreenWindow()
+	const UINT WM_WS_TAKEFOCUS = WM_APP + 0x3D7;
 
 	// messages to the UI thread (posted / sent to the child window)
 	const UINT WM_WS_APPLY   = WM_APP + 0x3D5; // bring the windows and the swap chain to the wanted state
@@ -58,6 +60,7 @@ struct CWinStereoPresenter::Impl
 	std::atomic<bool>   m_bPending { false };
 	std::atomic<bool>   m_bFailed  { false };  // the D3D11 side can not be used (no device on the adapter): the renderer shows 2D
 	std::atomic<bool>   m_bFSLost  { false };  // Present() saw the fullscreen state go away (alt-tab, display change)
+	std::atomic<bool>   m_bDeviceLost { false }; // Present() saw the device removed or reset (a dropped link): Apply() makes it again
 	std::atomic<LONG>   m_bufW { 0 };
 	std::atomic<LONG>   m_bufH { 0 };
 	std::atomic<bool>   m_bInFullscreen { false };
@@ -229,6 +232,19 @@ struct CWinStereoPresenter::Impl
 		// mouse arrive here: pass them on to the player's frame window, the same way the D3D fullscreen window does.
 		HWND hRoot = GetAncestor(m_hWndVideo, GA_ROOT);
 		switch (msg) {
+			case WM_KILLFOCUS:
+				// a control of the player's own window behind this one took the focus (a click on a bar): take it back, or the
+				// fullscreen ends. Dialogs and other programs are left alone.
+				if (g_hScreenWnd == hWnd && wParam && hRoot && GetAncestor((HWND)wParam, GA_ROOT) == hRoot && IsWindowEnabled(hRoot)) {
+					DLog(L"CWinStereoPresenter: the player's window %p took the focus from the 3D screen, taking it back", (HWND)wParam);
+					PostMessageW(hWnd, WM_WS_TAKEFOCUS, 0, 0);
+				}
+				break;
+			case WM_WS_TAKEFOCUS:
+				if (g_hScreenWnd == hWnd && GetForegroundWindow() == hRoot) {
+					SetFocus(hWnd);
+				}
+				return 0;
 			case WM_KEYDOWN: case WM_KEYUP: case WM_CHAR:
 			case WM_SYSKEYDOWN: case WM_SYSKEYUP: case WM_SYSCHAR:
 			case WM_MOUSEWHEEL: case WM_MOUSEHWHEEL:
@@ -327,6 +343,10 @@ struct CWinStereoPresenter::Impl
 	// Leaves fullscreen first (restores the desktop display mode), then drops the swap chain and hides the windows.
 	void ReleaseSwapChain()
 	{
+		if (m_hWndPopup) {
+			HWND hPopup = m_hWndPopup;
+			g_hScreenWnd.compare_exchange_strong(hPopup, nullptr); // first: the focus goes back to the player below
+		}
 		if (m_pSC) {
 			BOOL bFS = FALSE;
 			if (SUCCEEDED(m_pSC->GetFullscreenState(&bFS, nullptr)) && bFS) {
@@ -631,6 +651,7 @@ struct CWinStereoPresenter::Impl
 		m_bufW = (LONG)mode.Width;
 		m_bufH = (LONG)mode.Height;
 		m_bInFullscreen = true;
+		g_hScreenWnd = m_hWndPopup;
 		return true;
 	}
 
@@ -701,6 +722,11 @@ struct CWinStereoPresenter::Impl
 		if (!p.hWndVideo || m_bFailed || !m_hWndChild || !m_hWndPopup) {
 			return;
 		}
+		if (m_bDeviceLost) {
+			DLog(L"CWinStereoPresenter: Apply: the device was lost, making it again");
+			ReleaseDevice(); // EnsureDevice() below makes a new one; the eye textures are opened again with the next frame
+			m_bDeviceLost = false;
+		}
 
 		if (!EnsureDevice(p.luid)) {
 			m_bFailed = true;
@@ -715,7 +741,9 @@ struct CWinStereoPresenter::Impl
 			// another monitor: nothing of the old one stays (leave its fullscreen first)
 			ReleaseSwapChain();
 			FindOutput(strDevice);
-		} else if (p.bFullscreen && !m_bPrevFullscreen) {
+			m_bPrevFullscreen = false; // a player that is fullscreen already (a file opened in fullscreen) enters the 3D mode below
+		}
+		if (p.bFullscreen && !m_bPrevFullscreen) {
 			// entering fullscreen: list the stereo modes again. They exist only while Windows' "3D display mode" is on,
 			// which the user may have switched on (or off) after the player started.
 			ReleaseSwapChain();
@@ -773,6 +801,7 @@ struct CWinStereoPresenter::Impl
 		if (m_bFSLost.exchange(false)) {
 			DLog(L"CWinStereoPresenter: fullscreen was lost, back to the window until the player's fullscreen changes");
 			m_bFSSuppressed = true;
+			Notify(2); // the player recovers it if this was a dropped link (it leaves and enters fullscreen again)
 		}
 
 		Kind want = bWinStereo ? KindWindowedStereo : KindMono;
@@ -794,6 +823,7 @@ struct CWinStereoPresenter::Impl
 				ReleaseSwapChain();
 				if (BuildFullscreen(mode)) {
 					Notify(1, ModeRate(mode), mode.Width, mode.Height);
+					Notify(3, 0.0, mode.Width, mode.Height); // empty until the next frame: a paused video is drawn again
 				} else {
 					DLog(L"CWinStereoPresenter: could not go to the stereo display mode, staying in the window");
 					ReleaseSwapChain();
@@ -816,6 +846,9 @@ struct CWinStereoPresenter::Impl
 			if (m_kind != want || !m_pSC) {
 				ReleaseSwapChain();
 				BuildWindowed(want == KindWindowedStereo, p.rcWindow);
+				if (m_pSC) {
+					Notify(3, 0.0, w, h); // empty until the next frame
+				}
 			} else {
 				SetWindowPos(m_hWndChild, HWND_TOP, p.rcWindow.left, p.rcWindow.top, w, h, SWP_NOACTIVATE | SWP_SHOWWINDOW);
 				if (w != m_scW || h != m_scH) {
@@ -826,6 +859,7 @@ struct CWinStereoPresenter::Impl
 						m_scH = h;
 						m_bufW = (LONG)w;
 						m_bufH = (LONG)h;
+						Notify(3, 0.0, w, h); // empty until the next frame
 					} else {
 						ReleaseSwapChain(); // rebuilt with the next request
 						PostMessageW(m_hWndChild, WM_WS_APPLY, 0, 0);
@@ -909,7 +943,9 @@ struct CWinStereoPresenter::Impl
 			if (IntersectRect(&x, &r, &z->mon)) {
 				WCHAR cls[64] = {}, txt[48] = {};
 				GetClassNameW(h, cls, 64);
-				GetWindowTextW(h, txt, 48);
+				// not GetWindowText: for the player's own windows it sends WM_GETTEXT to the UI thread, which can be waiting for the render
+				// lock this thread holds (both then hang)
+				InternalGetWindowText(h, txt, 48);
 				DLog(L"    z-order #%d: %p '%s' '%s' rect %d,%d-%d,%d topmost=%d%s", z->idx, h, cls, txt, r.left, r.top, r.right, r.bottom,
 					 !!(GetWindowLongPtrW(h, GWL_EXSTYLE) & WS_EX_TOPMOST), h == z->popup ? L" <= stereo popup" : h == z->root ? L" <= player frame" : L"");
 				z->shown++;
@@ -980,7 +1016,7 @@ struct CWinStereoPresenter::Impl
 			why = 5;
 			return S_FALSE;
 		}
-		if (!m_pSC || !m_pDev || m_bFailed) {
+		if (!m_pSC || !m_pDev || m_bFailed || m_bDeviceLost) {
 			why = 1;
 			return S_FALSE;
 		}
@@ -1083,7 +1119,7 @@ struct CWinStereoPresenter::Impl
 			}
 			// the UI thread may be waiting for m_lock while DXGI waits for the UI thread: LockUI() answers DXGI's messages, this thread just waits
 			std::unique_lock<std::mutex> lk(m_lock);
-			if (m_pSC && m_pDev && !m_bFailed && m_kind == KindFullscreen) {
+			if (m_pSC && m_pDev && !m_bFailed && !m_bDeviceLost && m_kind == KindFullscreen) {
 				HRESULT hr = DoPresent(true);
 				if (FAILED(hr)) {
 					m_cErr++;
@@ -1117,8 +1153,15 @@ struct CWinStereoPresenter::Impl
 			}
 		}
 		if (hr == DXGI_ERROR_DEVICE_REMOVED || hr == DXGI_ERROR_DEVICE_RESET) {
-			DLog(L"CWinStereoPresenter: Present : device lost 0x%08x, the 2D picture is used", hr);
-			m_bFailed = true;
+			// MPC-3D: a dropped HDMI link (AV receiver or TV switched off and on) can take the device away. Make it again instead of
+			// staying in 2D for good; in fullscreen this also counts as a lost fullscreen, so the player recovers the 3D mode.
+			if (!m_bDeviceLost.exchange(true)) {
+				DLog(L"CWinStereoPresenter: Present : device lost 0x%08x, the device is made again", hr);
+				if (m_kind == KindFullscreen) {
+					m_bFSLost = true;
+				}
+				RequestApply();
+			}
 		}
 		(void)why;
 		return hr;
@@ -1176,6 +1219,40 @@ void CWinStereoPresenter::RecoverStereoSetting()
 	RegCloseKey(hk);
 }
 
+// see KeepOnDestroy() in the header
+static std::mutex g_keptLock;
+static bool       g_bKeepOnDestroy = false;
+
+std::shared_ptr<CWinStereoPresenter::Impl>& CWinStereoPresenter::Kept()
+{
+	static std::shared_ptr<Impl> s_kept;
+	return s_kept;
+}
+
+HWND CWinStereoPresenter::GetScreenWindow()
+{
+	return g_hScreenWnd;
+}
+
+void CWinStereoPresenter::KeepOnDestroy(bool bKeep)
+{
+	std::lock_guard<std::mutex> lk(g_keptLock);
+	g_bKeepOnDestroy = bKeep;
+}
+
+void CWinStereoPresenter::ReleaseKept()
+{
+	std::shared_ptr<Impl> p;
+	{
+		std::lock_guard<std::mutex> lk(g_keptLock);
+		p.swap(Kept());
+	}
+	if (p) {
+		DLog(L"CWinStereoPresenter::ReleaseKept() : the kept 3D screen was not taken over, closing it");
+		p->DestroyAll();
+	}
+}
+
 CWinStereoPresenter::CWinStereoPresenter()
 	: m_p(std::make_shared<Impl>())
 {
@@ -1188,6 +1265,17 @@ CWinStereoPresenter::~CWinStereoPresenter()
 
 bool CWinStereoPresenter::Create(HWND hWndVideo)
 {
+	if (!m_p->m_bWanted) {
+		std::lock_guard<std::mutex> lk(g_keptLock);
+		if (Kept() && Kept()->m_hWndVideo == hWndVideo) {
+			m_p.swap(Kept()); // this one has no windows yet
+			Kept().reset();
+			m_p->m_bWanted = true;
+			DLog(L"CWinStereoPresenter::Create() : the kept 3D screen is taken over (fullscreen %d)", m_p->m_bInFullscreen.load());
+			return true;
+		}
+	}
+
 	Impl& p = *m_p;
 	CWnd* pMain = AfxGetApp() ? AfxGetApp()->m_pMainWnd : nullptr;
 	if (!pMain || !pMain->m_hWnd) {
@@ -1211,6 +1299,19 @@ bool CWinStereoPresenter::Create(HWND hWndVideo)
 
 void CWinStereoPresenter::Destroy()
 {
+	{
+		std::lock_guard<std::mutex> lk(g_keptLock);
+		if (g_bKeepOnDestroy && !Kept() && m_p->m_bWanted && m_p->m_bInFullscreen && !m_p->m_bFailed && !m_p->m_bDeviceLost && !m_p->m_bFSLost) {
+			g_bKeepOnDestroy = false;
+			m_p->m_bWanted = false;
+			m_p->m_bTexturesStale = true; // the next renderer has its own eye textures
+			Kept() = m_p;
+			m_p = std::make_shared<Impl>();
+			DLog(L"CWinStereoPresenter::Destroy() : the 3D screen is kept for the next renderer");
+			return;
+		}
+	}
+
 	Impl& p = *m_p;
 	p.m_bWanted = false; // a creation still on its way does nothing
 	if (!p.m_hWndChild && !p.m_hWndPopup) {

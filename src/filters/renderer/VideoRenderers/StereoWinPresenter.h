@@ -39,6 +39,16 @@ public:
 	// the swap chain is in DXGI exclusive fullscreen on a stereo display mode right now
 	bool IsFullscreen() const;
 
+	// Disc menus: the next section of a disc gets a new renderer. With KeepOnDestroy(true) the next Destroy() of a presenter in stereo
+	// fullscreen parks its screen (last picture, display mode) instead of closing it, and the next Create() for the same window takes it
+	// over: the TV sees no change. ReleaseKept() (UI thread) closes a parked screen nobody took.
+	static void KeepOnDestroy(bool bKeep);
+	static void ReleaseKept();
+
+	// the window that shows the stereo fullscreen right now (also while it is kept between two renderers), or null. It covers the
+	// player's own window and must keep the focus.
+	static HWND GetScreenWindow();
+
 	// player start: switches Windows' 3D display mode off if a player that switched it on died without doing so
 	static void RecoverStereoSetting();
 
@@ -54,5 +64,6 @@ public:
 
 private:
 	struct Impl;
+	static std::shared_ptr<Impl>& Kept();
 	std::shared_ptr<Impl> m_p;
 };

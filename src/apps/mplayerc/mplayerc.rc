@@ -1724,10 +1724,10 @@ BEGIN
         BEGIN
             MENUITEM "Auto",                        ID_STEREO3D_AUTO
             MENUITEM "Mono",                        ID_STEREO3D_MONO
-            MENUITEM "Row Interleaved",             ID_STEREO3D_ROW_INTERLEAVED
-            MENUITEM "Row Interleaved (2x)",        ID_STEREO3D_ROW_INTERLEAVED_2X
-            MENUITEM "Half OverUnder",              ID_STEREO3D_HALFOVERUNDER
-            MENUITEM "OverUnder",                   ID_STEREO3D_OVERUNDER
+            MENUITEM "Row Interleaved, full (1920x1080 per eye)", ID_STEREO3D_ROW_INTERLEAVED_2X
+            MENUITEM "Row Interleaved, half (1920x540 per eye)", ID_STEREO3D_ROW_INTERLEAVED
+            MENUITEM "Over-under, full (1920x2160)",  ID_STEREO3D_OVERUNDER
+            MENUITEM "Over-under, half (1920x1080)",  ID_STEREO3D_HALFOVERUNDER
             MENUITEM "Frame packed (NVIDIA 3D Vision)", ID_STEREO3D_FRAMEPACKED_NV
             MENUITEM "Frame packed (custom 1920x2205 resolution)", ID_STEREO3D_FRAMEPACKED_CUSTOM
             MENUITEM "Frame packed (AMD, Intel before 12th Gen)", ID_STEREO3D_FRAMEPACKED_WIN
@@ -1753,6 +1753,14 @@ BEGIN
                 MENUITEM SEPARATOR
                 MENUITEM "Depth +",                     ID_STEREO3D_SUBS_DEPTH_INC
                 MENUITEM "Depth -",                     ID_STEREO3D_SUBS_DEPTH_DEC
+            END
+            MENUITEM SEPARATOR
+            POPUP "Per-eye controls (full screen)"
+            BEGIN
+                MENUITEM "Auto",                         ID_STEREO3D_PEREYE_AUTO
+                MENUITEM "Side by side",                 ID_STEREO3D_PEREYE_SBS
+                MENUITEM "Over/under",                   ID_STEREO3D_PEREYE_TB
+                MENUITEM "Off",                          ID_STEREO3D_PEREYE_OFF
             END
         END
         MENUITEM SEPARATOR
@@ -1928,10 +1936,10 @@ BEGIN
         BEGIN
             MENUITEM "Auto",                        ID_STEREO3D_AUTO
             MENUITEM "Mono",                        ID_STEREO3D_MONO
-            MENUITEM "Row Interleaved",             ID_STEREO3D_ROW_INTERLEAVED
-            MENUITEM "Row Interleaved (2x)",        ID_STEREO3D_ROW_INTERLEAVED_2X
-            MENUITEM "Half OverUnder",              ID_STEREO3D_HALFOVERUNDER
-            MENUITEM "OverUnder",                   ID_STEREO3D_OVERUNDER
+            MENUITEM "Row Interleaved, full (1920x1080 per eye)", ID_STEREO3D_ROW_INTERLEAVED_2X
+            MENUITEM "Row Interleaved, half (1920x540 per eye)", ID_STEREO3D_ROW_INTERLEAVED
+            MENUITEM "Over-under, full (1920x2160)",  ID_STEREO3D_OVERUNDER
+            MENUITEM "Over-under, half (1920x1080)",  ID_STEREO3D_HALFOVERUNDER
             MENUITEM "Frame packed (NVIDIA 3D Vision)", ID_STEREO3D_FRAMEPACKED_NV
             MENUITEM "Frame packed (custom 1920x2205 resolution)", ID_STEREO3D_FRAMEPACKED_CUSTOM
             MENUITEM "Frame packed (AMD, Intel before 12th Gen)", ID_STEREO3D_FRAMEPACKED_WIN
@@ -1957,6 +1965,14 @@ BEGIN
                 MENUITEM SEPARATOR
                 MENUITEM "Depth +",                     ID_STEREO3D_SUBS_DEPTH_INC
                 MENUITEM "Depth -",                     ID_STEREO3D_SUBS_DEPTH_DEC
+            END
+            MENUITEM SEPARATOR
+            POPUP "Per-eye controls (full screen)"
+            BEGIN
+                MENUITEM "Auto",                         ID_STEREO3D_PEREYE_AUTO
+                MENUITEM "Side by side",                 ID_STEREO3D_PEREYE_SBS
+                MENUITEM "Over/under",                   ID_STEREO3D_PEREYE_TB
+                MENUITEM "Off",                          ID_STEREO3D_PEREYE_OFF
             END
         END
         MENUITEM SEPARATOR
@@ -2041,10 +2057,10 @@ BEGIN
             BEGIN
                 MENUITEM "Auto",                        ID_STEREO3D_AUTO
                 MENUITEM "Mono",                        ID_STEREO3D_MONO
-                MENUITEM "Row Interleaved",             ID_STEREO3D_ROW_INTERLEAVED
-                MENUITEM "Row Interleaved (2x)",        ID_STEREO3D_ROW_INTERLEAVED_2X
-                MENUITEM "Half OverUnder",              ID_STEREO3D_HALFOVERUNDER
-                MENUITEM "OverUnder",                   ID_STEREO3D_OVERUNDER
+                MENUITEM "Row Interleaved, full (1920x1080 per eye)", ID_STEREO3D_ROW_INTERLEAVED_2X
+                MENUITEM "Row Interleaved, half (1920x540 per eye)", ID_STEREO3D_ROW_INTERLEAVED
+                MENUITEM "Over-under, full (1920x2160)",  ID_STEREO3D_OVERUNDER
+                MENUITEM "Over-under, half (1920x1080)",  ID_STEREO3D_HALFOVERUNDER
                 MENUITEM "Frame packed (NVIDIA 3D Vision)", ID_STEREO3D_FRAMEPACKED_NV
                 MENUITEM "Frame packed (custom 1920x2205 resolution)", ID_STEREO3D_FRAMEPACKED_CUSTOM
                 MENUITEM "Frame packed (AMD, Intel before 12th Gen)", ID_STEREO3D_FRAMEPACKED_WIN
@@ -2070,6 +2086,14 @@ BEGIN
                     MENUITEM SEPARATOR
                     MENUITEM "Depth +",                     ID_STEREO3D_SUBS_DEPTH_INC
                     MENUITEM "Depth -",                     ID_STEREO3D_SUBS_DEPTH_DEC
+                END
+                MENUITEM SEPARATOR
+                POPUP "Per-eye controls (full screen)"
+                BEGIN
+                    MENUITEM "Auto",                         ID_STEREO3D_PEREYE_AUTO
+                    MENUITEM "Side by side",                 ID_STEREO3D_PEREYE_SBS
+                    MENUITEM "Over/under",                   ID_STEREO3D_PEREYE_TB
+                    MENUITEM "Off",                          ID_STEREO3D_PEREYE_OFF
                 END
             END
             MENUITEM SEPARATOR
@@ -2143,10 +2167,10 @@ BEGIN
         BEGIN
             MENUITEM "Auto",                        ID_STEREO3D_AUTO
             MENUITEM "Mono",                        ID_STEREO3D_MONO
-            MENUITEM "Row Interleaved",             ID_STEREO3D_ROW_INTERLEAVED
-            MENUITEM "Row Interleaved (2x)",        ID_STEREO3D_ROW_INTERLEAVED_2X
-            MENUITEM "Half OverUnder",              ID_STEREO3D_HALFOVERUNDER
-            MENUITEM "OverUnder",                   ID_STEREO3D_OVERUNDER
+            MENUITEM "Row Interleaved, full (1920x1080 per eye)", ID_STEREO3D_ROW_INTERLEAVED_2X
+            MENUITEM "Row Interleaved, half (1920x540 per eye)", ID_STEREO3D_ROW_INTERLEAVED
+            MENUITEM "Over-under, full (1920x2160)",  ID_STEREO3D_OVERUNDER
+            MENUITEM "Over-under, half (1920x1080)",  ID_STEREO3D_HALFOVERUNDER
             MENUITEM "Frame packed (NVIDIA 3D Vision)", ID_STEREO3D_FRAMEPACKED_NV
             MENUITEM "Frame packed (custom 1920x2205 resolution)", ID_STEREO3D_FRAMEPACKED_CUSTOM
             MENUITEM "Frame packed (AMD, Intel before 12th Gen)", ID_STEREO3D_FRAMEPACKED_WIN
@@ -2172,6 +2196,14 @@ BEGIN
                 MENUITEM SEPARATOR
                 MENUITEM "Depth +",                     ID_STEREO3D_SUBS_DEPTH_INC
                 MENUITEM "Depth -",                     ID_STEREO3D_SUBS_DEPTH_DEC
+            END
+            MENUITEM SEPARATOR
+            POPUP "Per-eye controls (full screen)"
+            BEGIN
+                MENUITEM "Auto",                         ID_STEREO3D_PEREYE_AUTO
+                MENUITEM "Side by side",                 ID_STEREO3D_PEREYE_SBS
+                MENUITEM "Over/under",                   ID_STEREO3D_PEREYE_TB
+                MENUITEM "Off",                          ID_STEREO3D_PEREYE_OFF
             END
         END
         MENUITEM SEPARATOR
@@ -3101,6 +3133,7 @@ BEGIN
     IDS_STEREO3D_SUBS_OSD_LEFT "3D subtitles: left copy in both eyes"
     IDS_STEREO3D_SUBS_DEPTH_OSD "3D subtitle depth: %d"
     IDS_STEREO3D_SUBS_DEPTH_OSD_ZERO "3D subtitle depth: 0 (at screen level)"
+    IDS_STEREO3D_AUTO_UNCONVERTED "unconverted"
     IDS_AG_STEREO3D_SUBS_DEPTH_INC "3D subtitle depth +"
     IDS_AG_STEREO3D_SUBS_DEPTH_DEC "3D subtitle depth -"
     IDS_WINSTEREO_NOT_AVAILABLE "Windows 3D display modes are not available on this display: move the player to a display connected to AMD graphics, or to Intel graphics older than 12th Gen Core (Intel removed 3D display modes from 12th Gen on)"

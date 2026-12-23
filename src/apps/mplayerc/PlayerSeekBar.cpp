@@ -604,13 +604,15 @@ void CPlayerSeekBar::OnSize(UINT nType, int cx, int cy)
 void CPlayerSeekBar::OnLButtonDown(UINT nFlags, CPoint point)
 {
 	const REFERENCE_TIME pos = CalculatePosition(point);
+	DLog(L"CPlayerSeekBar::OnLButtonDown() : point %d,%d pos %I64d stop %I64d enabled %d on channel %d valid %d", point.x, point.y, pos, m_stop,
+		m_bEnabled, (GetChannelRect() | GetThumbRect()).PtInRect(point), m_pMainFrame->ValidateSeek(pos, m_stop));
 	if (m_pMainFrame->ValidateSeek(pos, m_stop)) {
 		if (m_bEnabled && (GetChannelRect() | GetThumbRect()).PtInRect(point)) {
 			SetCapture();
 			MoveThumb(point);
 			m_pMainFrame->PostMessageW(WM_HSCROLL, MAKEWPARAM((short)m_pos, SB_THUMBPOSITION), (LPARAM)m_hWnd);
 		} else {
-			if (!m_pMainFrame->m_bFullScreen && !m_pMainFrame->IsZoomed()) {
+			if (!m_pMainFrame->m_bFullScreen && !m_pMainFrame->IsD3DFullScreenMode() && !m_pMainFrame->IsZoomed()) {
 				MapWindowPoints(m_pMainFrame, &point, 1);
 				m_pMainFrame->PostMessageW(WM_NCLBUTTONDOWN, HTCAPTION, MAKELPARAM(point.x, point.y));
 			}

@@ -182,6 +182,7 @@ CDX9AllocatorPresenter::~CDX9AllocatorPresenter()
 	m_Font3D.InvalidateDeviceObjects();
 	m_pLine.Release();
 	m_pAlphaBitmapTexture.Release();
+	m_pPointerTexture.Release();
 	m_pOverlayTexture.Release();
 	WinStereoReleaseSurfaces();
 	m_WinStereo.Destroy(); // leaves the stereo display mode
@@ -645,6 +646,7 @@ HRESULT CDX9AllocatorPresenter::CreateDevice(CString &_Error)
 
 	m_bAlphaBitmapEnable = false;
 	m_pAlphaBitmapTexture.Release();
+	m_pPointerTexture.Release(); // D3DPOOL_DEFAULT: made again by DrawPointer()
 	WinStereoReleaseSurfaces(); // D3DPOOL_DEFAULT too: made again by Paint()
 	{
 		// The overlay texture is a D3DPOOL_DEFAULT resource and dies with the device; DrawMenuOverlay rebuilds it from m_OverlayData.
@@ -1760,7 +1762,35 @@ STDMETHODIMP_(bool) CDX9AllocatorPresenter::Paint(bool fAll)
 				rcTemp.OffsetRect(xOffsetInPixels * 2, 0);
 			}
 
+			if (!bStereoEye && m_Stereo3DSets.iOsdSplit == STEREO3D_OSDSPLIT_SBS) {
+				// MPC-3D: a 2D picture the TV splits side by side: the OSD once in each half, squeezed (the TV stretches it back)
+				CRect rcHalf(rcDst);
+				rcHalf.right = rcDst.left + rcDst.Width() / 2;
+				AlphaBlt(rSrcPri, rcHalf, m_pAlphaBitmapTexture);
+				rcDst.left = rcHalf.right;
+			} else if (!bStereoEye && m_Stereo3DSets.iOsdSplit == STEREO3D_OSDSPLIT_TB) {
+				CRect rcHalf(rcDst);
+				rcHalf.bottom = rcDst.top + rcDst.Height() / 2;
+				AlphaBlt(rSrcPri, rcHalf, m_pAlphaBitmapTexture);
+				rcDst.top = rcHalf.bottom;
+			}
+
 			AlphaBlt(rSrcPri, rcDst, m_pAlphaBitmapTexture);
+		}
+
+		// MPC-3D: the mouse pointer, last, at the same place in each eye (the system pointer would be split by the TV)
+		if (m_Stereo3DSets.bPointer) {
+			if (bStereoEye) {
+				DrawPointer(rcWnd);
+			} else if (m_Stereo3DSets.iOsdSplit == STEREO3D_OSDSPLIT_SBS) {
+				const int xMid = rcWnd.left + rcWnd.Width() / 2;
+				DrawPointer(CRect(rcWnd.left, rcWnd.top, xMid, rcWnd.bottom));
+				DrawPointer(CRect(xMid, rcWnd.top, rcWnd.right, rcWnd.bottom));
+			} else if (m_Stereo3DSets.iOsdSplit == STEREO3D_OSDSPLIT_TB) {
+				const int yMid = rcWnd.top + rcWnd.Height() / 2;
+				DrawPointer(CRect(rcWnd.left, rcWnd.top, rcWnd.right, yMid));
+				DrawPointer(CRect(rcWnd.left, yMid, rcWnd.right, rcWnd.bottom));
+			}
 		}
 	};
 
@@ -2215,7 +2245,7 @@ bool CDX9AllocatorPresenter::WinStereoWantsFullscreen()
 	MONITORINFO mi = { sizeof(mi) };
 	if (GetMonitorInfoW(MonitorFromWindow(hRoot, MONITOR_DEFAULTTONEAREST), &mi)
 			&& rw.left <= mi.rcMonitor.left && rw.top <= mi.rcMonitor.top && rw.right >= mi.rcMonitor.right && rw.bottom >= mi.rcMonitor.bottom) {
-		if (!m_WinStereo.IsFullscreen()) {
+		if (!m_WinStereo.IsFullscreen() || m_rcWSFullscreenRoot.IsRectEmpty()) { // empty: a 3D screen taken over from the last renderer
 			m_rcWSFullscreenRoot = rw;
 		}
 		return true;
@@ -2415,6 +2445,126 @@ STDMETHODIMP_(void) CDX9AllocatorPresenter::SetPosition(RECT w, RECT v)
 
 // Takes the new 3D state under the render lock. Entering or leaving the NV3D transform needs the other kind of D3D9 device,
 // so a device re-creation is requested then.
+// MPC-3D: the arrow pointer as a premultiplied texture in the convention of AlphaBlt (alpha 0 = opaque, 255 = transparent), at the
+// pointer size of the window's DPI. Drawn on black and on white to recover its alpha.
+HRESULT CDX9AllocatorPresenter::CreatePointerTexture()
+{
+	m_pPointerTexture.Release();
+
+	UINT dpi = 96;
+	using PFN_GetDpiForWindow = UINT(WINAPI*)(HWND);
+	static const auto pfnGetDpiForWindow = (PFN_GetDpiForWindow)GetProcAddress(GetModuleHandleW(L"user32.dll"), "GetDpiForWindow");
+	if (pfnGetDpiForWindow && m_hWnd) {
+		dpi = std::max(96u, pfnGetDpiForWindow(m_hWnd));
+	}
+	const int size = MulDiv(32, dpi, 96);
+
+	HCURSOR hCursor = ::LoadCursorW(nullptr, IDC_ARROW);
+	ICONINFO ii = {};
+	CPoint hot(0, 0);
+	if (::GetIconInfo(hCursor, &ii)) {
+		BITMAP bm = {};
+		if (::GetObjectW(ii.hbmMask, sizeof(bm), &bm) && bm.bmWidth > 0) {
+			hot.x = MulDiv(ii.xHotspot, size, bm.bmWidth);
+			hot.y = MulDiv(ii.yHotspot, size, bm.bmWidth); // the mask of a monochrome pointer is twice as high: use the width
+		}
+		if (ii.hbmMask) { ::DeleteObject(ii.hbmMask); }
+		if (ii.hbmColor) { ::DeleteObject(ii.hbmColor); }
+	}
+
+	// draw on black and on white
+	BITMAPINFO bmi = {};
+	bmi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
+	bmi.bmiHeader.biWidth = size;
+	bmi.bmiHeader.biHeight = -size; // top-down
+	bmi.bmiHeader.biPlanes = 1;
+	bmi.bmiHeader.biBitCount = 32;
+	bmi.bmiHeader.biCompression = BI_RGB;
+
+	HDC hdc = ::CreateCompatibleDC(nullptr);
+	if (!hdc) {
+		return E_FAIL;
+	}
+	DWORD* pBits[2] = {};
+	HBITMAP hbm[2] = {};
+	for (int i = 0; i < 2; i++) {
+		hbm[i] = ::CreateDIBSection(hdc, &bmi, DIB_RGB_COLORS, (void**)&pBits[i], nullptr, 0);
+		if (!hbm[i] || !pBits[i]) {
+			if (hbm[0]) { ::DeleteObject(hbm[0]); }
+			if (hbm[1]) { ::DeleteObject(hbm[1]); }
+			::DeleteDC(hdc);
+			return E_FAIL;
+		}
+		std::fill_n(pBits[i], size * size, i ? 0x00FFFFFFu : 0x00000000u);
+		HGDIOBJ old = ::SelectObject(hdc, hbm[i]);
+		::DrawIconEx(hdc, 0, 0, hCursor, size, size, 0, nullptr, DI_NORMAL);
+		::GdiFlush();
+		::SelectObject(hdc, old);
+	}
+
+	HRESULT hr = m_pDevice9->CreateTexture(size, size, 1, D3DUSAGE_DYNAMIC, D3DFMT_A8R8G8B8, D3DPOOL_DEFAULT, &m_pPointerTexture, nullptr);
+	if (SUCCEEDED(hr)) {
+		D3DLOCKED_RECT lr;
+		hr = m_pPointerTexture->LockRect(0, &lr, nullptr, D3DLOCK_DISCARD);
+		if (SUCCEEDED(hr)) {
+			for (int y = 0; y < size; y++) {
+				DWORD* dst = (DWORD*)((BYTE*)lr.pBits + y * lr.Pitch);
+				for (int x = 0; x < size; x++) {
+					const DWORD b = pBits[0][y * size + x];  // on black: colour * opacity
+					const DWORD w = pBits[1][y * size + x];  // on white: colour * opacity + 255 * (1 - opacity)
+					const int transparency = std::clamp(int((w >> 8) & 0xFF) - int((b >> 8) & 0xFF), 0, 255); // green channel
+					dst[x] = (DWORD(transparency) << 24) | (b & 0x00FFFFFF);
+				}
+			}
+			m_pPointerTexture->UnlockRect(0);
+		}
+	}
+	if (FAILED(hr)) {
+		m_pPointerTexture.Release();
+	}
+
+	::DeleteObject(hbm[0]);
+	::DeleteObject(hbm[1]);
+	::DeleteDC(hdc);
+
+	m_szPointer.SetSize(size, size);
+	m_ptPointerHot = hot;
+	return hr;
+}
+
+// MPC-3D: the pointer at Stereo3DSettings::ptPointer (window pixels) mapped into rcWnd, the window rect of one eye (a half of the
+// window when side by side / top-bottom): squeezed like the eye, so the TV stretches it back to its normal shape.
+void CDX9AllocatorPresenter::DrawPointer(const CRect& rcWnd)
+{
+	const CSize szWnd = m_windowRect.Size();
+	if (szWnd.cx <= 0 || szWnd.cy <= 0 || rcWnd.IsRectEmpty()) {
+		return;
+	}
+	if (!m_pPointerTexture && FAILED(CreatePointerTexture())) {
+		return;
+	}
+
+	const POINT pt = m_Stereo3DSets.ptPointer;
+	const int left = rcWnd.left + MulDiv(pt.x - m_ptPointerHot.x, rcWnd.Width(), szWnd.cx);
+	const int top  = rcWnd.top + MulDiv(pt.y - m_ptPointerHot.y, rcWnd.Height(), szWnd.cy);
+	CRect rcDst(left, top, left + MulDiv(m_szPointer.cx, rcWnd.Width(), szWnd.cx), top + MulDiv(m_szPointer.cy, rcWnd.Height(), szWnd.cy));
+	CRect rcSrc(CPoint(0, 0), m_szPointer);
+
+	// keep it inside the eye: a pointer at the right edge of the left half must not show at the left edge of the right eye
+	CRect rcClip;
+	if (!rcClip.IntersectRect(rcDst, rcWnd)) {
+		return;
+	}
+	if (rcClip != rcDst) {
+		rcSrc.left   += MulDiv(rcClip.left - rcDst.left, m_szPointer.cx, rcDst.Width());
+		rcSrc.right  -= MulDiv(rcDst.right - rcClip.right, m_szPointer.cx, rcDst.Width());
+		rcSrc.top    += MulDiv(rcClip.top - rcDst.top, m_szPointer.cy, rcDst.Height());
+		rcSrc.bottom -= MulDiv(rcDst.bottom - rcClip.bottom, m_szPointer.cy, rcDst.Height());
+		rcDst = rcClip;
+	}
+	AlphaBlt(rcSrc, rcDst, m_pPointerTexture);
+}
+
 STDMETHODIMP_(void) CDX9AllocatorPresenter::SetStereo3DSettings(Stereo3DSettings* pStereo3DSets)
 {
 	if (pStereo3DSets) {
