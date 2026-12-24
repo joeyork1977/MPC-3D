@@ -937,8 +937,12 @@ struct CWinStereoPresenter::Impl
 
 		const bool bModes = !m_modes.empty();
 		const bool bWinStereo = m_pFactory->IsWindowedStereoEnabled() != FALSE && GetTickCount64() >= m_stereoOffUntil; // the setting needs a moment to show
-		if (!bModes && !bWinStereo) {
-			if (m_strDeviceNoticed != strDevice) {
+		if (!p.bFullscreen) {
+			// In a window the lack of modes means nothing: Windows' 3D display mode is switched on only for fullscreen, and there are
+			// none before. Every fullscreen is a new try, with its own message.
+			m_strDeviceNoticed.clear();
+		} else if (!bModes && !bWinStereo) {
+			if (!m_bFSSuppressed && !m_bFSLost && m_strDeviceNoticed != strDevice) { // a 3D fullscreen that was lost: there was one
 				m_strDeviceNoticed = strDevice;
 				DLog(L"CWinStereoPresenter: no Windows stereo on this display: the left eye is shown in 2D");
 				Notify(0);
