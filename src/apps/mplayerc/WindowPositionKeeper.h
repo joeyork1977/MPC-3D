@@ -71,6 +71,7 @@ private:
 
 	static void GetMonitors(std::vector<MonitorEntry>& monitors);
 	static std::wstring MonitorNameOf(HWND hWnd);
+	static void KeepRestoreSpot(const WindowEntry& we);
 	// the window filter shared by Capture() and FindElevatedOnMonitor(): a visible, normal top level window of another process
 	static bool IsOtherAppWindow(HWND hWnd, DWORD pidSelf, DWORD& pid, WCHAR (&cls)[128], RECT& rc);
 

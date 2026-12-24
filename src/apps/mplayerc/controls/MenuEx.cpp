@@ -92,8 +92,11 @@ void CMenuEx::DrawMenuElement(CDC* pDC, const CRect& rect, const UINT uState, co
 						if (rcElement) {
 							*rcElement = CRect(CPoint(x, y), CSize(m_CXMENUCHECK, m_CYMENUCHECK));
 						}
+						::SelectObject(hdcMask, hbmPrevMask);
 					}
+					::DeleteObject(hbmMask); // MPC-3D: both were left behind for every mark and arrow drawn
 				}
+				::DeleteDC(hdcMask);
 			}
 			::SelectObject(hdcMem, hbmPrev);
 		}
@@ -105,22 +108,36 @@ void CMenuEx::DrawMenuElement(CDC* pDC, const CRect& rect, const UINT uState, co
 void CMenuEx::DrawItem(LPDRAWITEMSTRUCT lpDIS)
 {
 	CDC	dc;
-	CRect rect(lpDIS->rcItem);
 	dc.Attach(lpDIS->hDC);
+
+	bool bRadio = false;
+	if (lpDIS->itemState & ODS_CHECKED) {
+		MENUITEMINFO mii = { sizeof(mii), MIIM_TYPE };
+		::GetMenuItemInfoW(HMENU(lpDIS->hwndItem), lpDIS->itemID, MF_BYCOMMAND, &mii);
+		bRadio = !!(mii.fType & MFT_RADIOCHECK);
+	}
+	DrawItemOn(dc, lpDIS->rcItem, reinterpret_cast<LPMENUITEM>(lpDIS->itemData), lpDIS->itemState, bRadio);
+
+	const auto& rcItem = lpDIS->rcItem;
+	::ExcludeClipRect(dc.GetSafeHdc(), rcItem.left, rcItem.top, rcItem.right, rcItem.bottom);
+
+	dc.Detach();
+}
+
+void CMenuEx::DrawItemOn(CDC& dc, CRect rect, const MENUITEM* lpItem, const UINT itemState, const bool bRadio)
+{
 	CFont* pOldFont = dc.SelectObject(&m_font);
 
-	auto lpItem = reinterpret_cast<LPMENUITEM>(lpDIS->itemData);
-
-	const bool bSelected = lpDIS->itemState & ODS_SELECTED;
-	const bool bChecked = lpDIS->itemState & ODS_CHECKED;
-	const bool bGrayed = lpDIS->itemState & ODS_GRAYED;
-	const bool bHotlight = lpDIS->itemState & ODS_HOTLIGHT;
-	const bool bNoAccel = lpDIS->itemState & ODS_NOACCEL;
+	const bool bSelected = itemState & ODS_SELECTED;
+	const bool bChecked = itemState & ODS_CHECKED;
+	const bool bGrayed = itemState & ODS_GRAYED;
+	const bool bHotlight = itemState & ODS_HOTLIGHT;
+	const bool bNoAccel = itemState & ODS_NOACCEL;
 
 	if (bSelected) {
 		dc.SetTextColor(m_crTNL);
 	}
-	else if (bGrayed || lpDIS->itemState & ODS_DISABLED) {
+	else if (bGrayed || itemState & ODS_DISABLED) {
 		dc.SetTextColor(m_crTG);
 	}
 	else {
@@ -169,11 +186,8 @@ void CMenuEx::DrawItem(LPDRAWITEMSTRUCT lpDIS)
 		}
 
 		if (bChecked) {
-			MENUITEMINFO mii = { sizeof(mii), MIIM_TYPE };
-			::GetMenuItemInfoW(HMENU(lpDIS->hwndItem), lpDIS->itemID, MF_BYCOMMAND, &mii);
-
 			CRect rcMark;
-			DrawMenuElement(&dc, rect, (mii.fType & MFT_RADIOCHECK) ? DFCS_MENUBULLET : DFCS_MENUCHECK, bGrayed, bSelected, &rcMark);
+			DrawMenuElement(&dc, rect, bRadio ? DFCS_MENUBULLET : DFCS_MENUCHECK, bGrayed, bSelected, &rcMark);
 
 			rcMark.left -= 2;
 			rcMark.top -= 2;
@@ -191,11 +205,64 @@ void CMenuEx::DrawItem(LPDRAWITEMSTRUCT lpDIS)
 		}
 	}
 
-	const auto& rcItem = lpDIS->rcItem;
-	::ExcludeClipRect(dc.GetSafeHdc(), rcItem.left, rcItem.top, rcItem.right, rcItem.bottom);
-
 	dc.SelectObject(pOldFont);
-	dc.Detach();
+}
+
+// The dark menu has its own colours; without it the normal menu is drawn by Windows, so its colours are used here.
+void CMenuEx::SetPictureColors()
+{
+	if (m_bUseDrawHook) {
+		return;
+	}
+	const COLORREF crMenu = ::GetSysColor(COLOR_MENU);
+	const COLORREF crSel = ::GetSysColor(COLOR_HIGHLIGHT);
+	const COLORREF crText = ::GetSysColor(COLOR_MENUTEXT);
+	const COLORREF crGray = ::GetSysColor(COLOR_GRAYTEXT);
+	SetColorMenu(
+		crMenu,
+		crMenu, ::GetSysColor(COLOR_3DHILIGHT), ::GetSysColor(COLOR_3DSHADOW),
+		crSel, crSel, crSel,
+		crMenu, crMenu, crMenu,
+		crText, crText, crGray, crGray, ::GetSysColor(COLOR_HIGHLIGHTTEXT));
+}
+
+CSize CMenuEx::MeasurePicture(const CString& strText, const bool bSeparator, const bool bSubMenu)
+{
+	MENUITEM item;
+	item.strText = strText;
+	item.uID = bSeparator ? 0 : 1;
+	item.bPopupMenu = bSubMenu;
+
+	MEASUREITEMSTRUCT mis = {};
+	mis.CtlType = ODT_MENU;
+	mis.itemData = (ULONG_PTR)&item;
+	MeasureItem(&mis);
+
+	return CSize(mis.itemWidth + (bSeparator ? 0 : m_CXMENUCHECK), mis.itemHeight); // Windows adds the check mark's width too
+}
+
+void CMenuEx::DrawPicture(CDC& dc, const CRect& rect, const CString& strText, const bool bSeparator, const bool bSubMenu,
+						  const bool bSelected, const bool bChecked, const bool bRadio, const bool bGrayed)
+{
+	MENUITEM item;
+	item.strText = strText;
+	item.uID = bSeparator ? 0 : 1;
+	item.bPopupMenu = bSubMenu;
+
+	const UINT state = ODS_NOACCEL | (bSelected ? ODS_SELECTED : 0) | (bChecked ? ODS_CHECKED : 0) | (bGrayed ? ODS_GRAYED | ODS_DISABLED : 0);
+	SetPictureColors();
+	const int nSaved = dc.SaveDC();
+	DrawItemOn(dc, rect, &item, state, bRadio);
+	dc.RestoreDC(nSaved);
+}
+
+void CMenuEx::DrawPictureFrame(CDC& dc, const CRect& rect)
+{
+	SetPictureColors();
+	const int nSaved = dc.SaveDC();
+	dc.FillSolidRect(&rect, m_crBN);
+	dc.Draw3dRect(&rect, m_crBNL, m_crBND);
+	dc.RestoreDC(nSaved);
 }
 
 void CMenuEx::TextMenu(CDC *pDC, const CRect &rect, CRect rtText, const bool bSelected, const bool bGrayed, const bool bNoAccel, const MENUITEM* lpItem)

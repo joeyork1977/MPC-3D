@@ -30,6 +30,8 @@ namespace
 {
 	const wchar_t g_szStereoClass[] = L"MPC3DStereoWindow";
 	std::atomic<HWND> g_hScreenWnd { nullptr }; // see GetScreenWindow()
+	std::atomic<bool> g_bPlayerFullscreen { false };
+	std::atomic<unsigned> g_nPlayerFullscreenEntries { 0 }; // counts every time the player goes fullscreen
 	const UINT WM_WS_TAKEFOCUS = WM_APP + 0x3D7;
 
 	// messages to the UI thread (posted / sent to the child window)
@@ -101,6 +103,7 @@ struct CWinStereoPresenter::Impl
 	bool                         m_scStereo = false;
 	bool                         m_bPrevFullscreen = false;
 	bool                         m_bFSSuppressed = false; // fullscreen was lost or refused: stay windowed until the player's fullscreen changes
+	unsigned m_nFullscreenEntries = 0; // g_nPlayerFullscreenEntries at the last Apply()
 
 	CComPtr<ID3D11Texture2D>     m_pTex[2];
 	HANDLE                       m_hTex[2] = {};
@@ -722,6 +725,18 @@ struct CWinStereoPresenter::Impl
 		if (!p.hWndVideo || m_bFailed || !m_hWndChild || !m_hWndPopup) {
 			return;
 		}
+		// a loss counts only for the fullscreen it happened in: leaving fullscreen, or entering it anew, ends it
+		const unsigned nEntries = g_nPlayerFullscreenEntries;
+		if (!p.bPlayerFullscreen || nEntries != m_nFullscreenEntries) {
+			m_bFSSuppressed = false;
+		}
+		m_nFullscreenEntries = nEntries;
+		if (m_bFSSuppressed && p.bPlayerFullscreen) {
+			// The 3D fullscreen was lost and the player has not left its own fullscreen since. The desktop mode comes back meanwhile, so
+			// the frame window does not cover the monitor for a moment: that is no new fullscreen. (Taking it for one made an endless
+			// loop of mode changes: no signal on the TV, the other monitor blinking.)
+			p.bFullscreen = m_bPrevFullscreen;
+		}
 		if (m_bDeviceLost) {
 			DLog(L"CWinStereoPresenter: Apply: the device was lost, making it again");
 			ReleaseDevice(); // EnsureDevice() below makes a new one; the eye textures are opened again with the next frame
@@ -741,7 +756,7 @@ struct CWinStereoPresenter::Impl
 			// another monitor: nothing of the old one stays (leave its fullscreen first)
 			ReleaseSwapChain();
 			FindOutput(strDevice);
-			m_bPrevFullscreen = false; // a player that is fullscreen already (a file opened in fullscreen) enters the 3D mode below
+			m_bPrevFullscreen = m_bFSSuppressed && p.bPlayerFullscreen && p.bFullscreen; // a player that is fullscreen already (a file opened in fullscreen) enters the 3D mode below
 		}
 		if (p.bFullscreen && !m_bPrevFullscreen) {
 			// entering fullscreen: list the stereo modes again. They exist only while Windows' "3D display mode" is on,
@@ -800,7 +815,7 @@ struct CWinStereoPresenter::Impl
 		}
 		if (m_bFSLost.exchange(false)) {
 			DLog(L"CWinStereoPresenter: fullscreen was lost, back to the window until the player's fullscreen changes");
-			m_bFSSuppressed = true;
+			m_bFSSuppressed = p.bPlayerFullscreen; // (leaving fullscreen ends it too: that must not block the next one)
 			Notify(2); // the player recovers it if this was a dropped link (it leaves and enters fullscreen again)
 		}
 
@@ -1229,6 +1244,19 @@ std::shared_ptr<CWinStereoPresenter::Impl>& CWinStereoPresenter::Kept()
 	return s_kept;
 }
 
+void CWinStereoPresenter::SetPlayerFullscreen(bool bFullscreen)
+{
+	if (bFullscreen && !g_bPlayerFullscreen) {
+		g_nPlayerFullscreenEntries++;
+	}
+	g_bPlayerFullscreen = bFullscreen;
+}
+
+bool CWinStereoPresenter::IsPlayerFullscreen()
+{
+	return g_bPlayerFullscreen;
+}
+
 HWND CWinStereoPresenter::GetScreenWindow()
 {
 	return g_hScreenWnd;
@@ -1343,6 +1371,7 @@ void CWinStereoPresenter::SetTarget(const Params& params)
 				   || p.m_want.luid.LowPart != params.luid.LowPart || p.m_want.luid.HighPart != params.luid.HighPart
 				   || !EqualRect(&p.m_want.rcWindow, &params.rcWindow)
 				   || p.m_want.bFullscreen != params.bFullscreen
+				   || p.m_want.bPlayerFullscreen != params.bPlayerFullscreen
 				   || fabs(p.m_want.fps - params.fps) > 0.01;
 		if (bChanged) {
 			p.m_want = params;

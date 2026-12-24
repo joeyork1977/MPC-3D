@@ -24,6 +24,7 @@
 #include "DSUtil/FileHandle.h"
 #include "WicUtils.h"
 #include "PlayerVolumeCtrl.h"
+#include "filters/renderer/VideoRenderers/StereoWinPresenter.h"
 
 // CVolumeCtrl
 
@@ -424,11 +425,17 @@ void CVolumeCtrl::OnLButtonDown(UINT nFlags, CPoint point)
 {
 	SetPosInternal(point);
 
+	// MPC-3D: any window that appears over the exclusive 3D fullscreen ends it, a tooltip too (the volume is shown in the picture instead)
+	const bool b3DScreen = CWinStereoPresenter::GetScreenWindow() != nullptr;
+	if (m_toolTipHandle) {
+		SendMessageW(TBM_SETTOOLTIPS, (WPARAM)(b3DScreen ? nullptr : m_toolTipHandle), 0);
+	}
+
 	if (AfxGetAppSettings().bUseDarkTheme) {
 		m_bDrag = true;
 		SetCapture();
 
-		if (m_toolTipHandle) {
+		if (m_toolTipHandle && !b3DScreen) {
 			TOOLINFOW ti = { sizeof(TOOLINFOW) };
 			ti.uFlags = TTF_TRACK | TTF_IDISHWND | TTF_ABSOLUTE;
 			ti.hwnd = m_hWnd;

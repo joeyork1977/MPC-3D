@@ -22,6 +22,7 @@ public:
 		LUID   luid        = {};      // adapter of the renderer's D3D9Ex device: the D3D11 device is created on the same one
 		RECT   rcWindow    = {};      // the renderer's window rect (client coordinates of hWndVideo)
 		bool   bFullscreen = false;   // the player's fullscreen window covers the monitor: use a stereo display mode
+		bool   bPlayerFullscreen = false; // the player is in its fullscreen state, whatever size its window has at the moment
 		double fps         = 0.0;     // frame rate of the video (0: unknown), picks the display mode
 	};
 
@@ -48,6 +49,9 @@ public:
 	// the window that shows the stereo fullscreen right now (also while it is kept between two renderers), or null. It covers the
 	// player's own window and must keep the focus.
 	static HWND GetScreenWindow();
+	// the player's fullscreen state, set by the player's frame window whenever it changes
+	static void SetPlayerFullscreen(bool bFullscreen);
+	static bool IsPlayerFullscreen();
 
 	// player start: switches Windows' 3D display mode off if a player that switched it on died without doing so
 	static void RecoverStereoSetting();

@@ -158,6 +158,8 @@ static LPCWSTR s_strPlayerTitle = "MPC-3D "
 /////////////////////////////////////////////////////////////////////////////
 // CMainFrame
 
+static const UINT WM_FPWATCHDOG_PING = WM_APP + 0x3E1; // see StartFullscreenWatchdog
+
 IMPLEMENT_DYNAMIC(CMainFrame, CFrameWnd)
 
 BEGIN_MESSAGE_MAP(CMainFrame, CFrameWnd)
@@ -216,6 +218,7 @@ BEGIN_MESSAGE_MAP(CMainFrame, CFrameWnd)
 	ON_MESSAGE(WM_INFO_NO_3DVISION, OnInfoNo3DVision)
 	ON_MESSAGE(WM_INFO_NO_FPCUSTOM, OnInfoNoFramePackedCustom)
 	ON_MESSAGE(WM_INFO_WINSTEREO, OnInfoWinStereo)
+	ON_MESSAGE(WM_FPWATCHDOG_PING, OnFPWatchdogPing)
 	ON_MESSAGE(WM_WINSTEREO_FS, OnWinStereoFS)
 	ON_MESSAGE(WM_RUN_ON_UI, OnRunOnUI)
 
@@ -1008,6 +1011,46 @@ int CMainFrame::OnCreate(LPCREATESTRUCT lpCreateStruct)
 // MPC-3D: armed whenever a frame packed mode (any of them, now or later) is in fullscreen, exclusive or not. Set on the main
 // thread (UpdateFPWatchdog); the watchdog only reads it, so a hung main thread leaves it armed.
 static std::atomic<bool> g_bFPWatchdogArmed { false };
+static std::atomic<ULONGLONG> g_ullFPWatchdogPong { 0 }; // when the main thread last took a posted message out of its queue
+
+// The watchdog posts this. A sent message is no proof of life: code that waits for a lock and answers sent messages meanwhile (or a hung
+// loop that does) would look alive for ever, with the keyboard, the mouse and Close dead.
+LRESULT CMainFrame::OnFPWatchdogPing(WPARAM, LPARAM)
+{
+	g_ullFPWatchdogPong = GetTickCount64();
+	return 0;
+}
+
+// runs f on a thread of its own and waits for it no longer than ms: whatever the hung player holds (the log, the heap) must not hold the watchdog
+static void FPWatchdogStep(LPTHREAD_START_ROUTINE f, DWORD ms)
+{
+	if (HANDLE h = CreateThread(nullptr, 0, f, nullptr, 0, nullptr)) {
+		WaitForSingleObject(h, ms);
+		CloseHandle(h);
+	}
+}
+
+#ifdef DEBUG_OR_LOG
+// logging builds: what every thread was doing, in mpc-3d-hang.dmp next to the player
+static DWORD WINAPI FPWatchdogDump(LPVOID)
+{
+	WCHAR path[MAX_PATH] = {};
+	GetModuleFileNameW(nullptr, path, MAX_PATH);
+	if (WCHAR* p = wcsrchr(path, L'\\')) {
+		*p = 0;
+	}
+	wcscat_s(path, L"\\mpc-3d-hang.dmp");
+	typedef BOOL (WINAPI *PFN)(HANDLE, DWORD, HANDLE, DWORD, void*, void*, void*);
+	const HMODULE hLib = LoadLibraryW(L"dbghelp.dll");
+	const PFN pfn = hLib ? (PFN)GetProcAddress(hLib, "MiniDumpWriteDump") : nullptr;
+	const HANDLE hFile = pfn ? CreateFileW(path, GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr) : INVALID_HANDLE_VALUE;
+	if (hFile != INVALID_HANDLE_VALUE) {
+		pfn(GetCurrentProcess(), GetCurrentProcessId(), hFile, 0x1000 /*MiniDumpWithThreadInfo*/, nullptr, nullptr, nullptr);
+		CloseHandle(hFile);
+	}
+	return 0;
+}
+#endif
 static wchar_t g_szFPWatchdogDevice[64] = {};
 
 static void ArmFPWatchdog(bool bArm, LPCWSTR pszDevice = nullptr)
@@ -1057,16 +1100,23 @@ void CMainFrame::StartFullscreenWatchdog()
 				}
 			}
 			const bool bArmed = g_bFPWatchdogArmed;
-			DWORD_PTR res = 0;
-			if (!(bExclusive || bArmed) || ::SendMessageTimeoutW(hMain, WM_NULL, 0, 0, SMTO_ABORTIFHUNG, 1000, &res)) {
+			if (!(bExclusive || bArmed)) {
 				lastOK = GetTickCount64();
 				continue;
 			}
+			lastOK = std::max<ULONGLONG>(lastOK, g_ullFPWatchdogPong);
+			::PostMessageW(hMain, WM_FPWATCHDOG_PING, 0, 0);
 			if (WaitForSingleObject(hStop, 0) == WAIT_OBJECT_0) {
 				break; // closing: OnDestroy is waiting for this thread
 			}
 			if (GetTickCount64() - lastOK >= 15000) {
-				DLog(L"Fullscreen watchdog : no answer for 15 s while in %s, ending the player to give the screen back", bArmed ? L"frame packed fullscreen" : L"exclusive fullscreen");
+#ifdef DEBUG_OR_LOG
+				FPWatchdogStep(FPWatchdogDump, 8000);
+				FPWatchdogStep([](LPVOID) -> DWORD {
+					DLog(L"Fullscreen watchdog : no answer for 15 s while in 3D or exclusive fullscreen, ending the player to give the screen back");
+					return 0;
+				}, 2000);
+#endif
 				if (bArmed && g_szFPWatchdogDevice[0]) {
 					// the desktop mode back first (its own thread: the display change is announced to our hung window too)
 					static wchar_t szDevice[64];
@@ -2378,7 +2428,7 @@ void CMainFrame::OnDisplayChange() // untested, not sure if it's working...
 							   mi.rcMonitor.top,
 							   mi.rcMonitor.right - mi.rcMonitor.left,
 							   mi.rcMonitor.bottom - mi.rcMonitor.top,
-							   SWP_NOZORDER);
+							   SWP_NOZORDER | (CWinStereoPresenter::GetScreenWindow() ? SWP_NOACTIVATE : 0)); // (the 3D screen keeps the focus)
 			MoveVideoWindow();
 		}
 	}
@@ -3424,6 +3474,21 @@ void CMainFrame::OnTimer(UINT_PTR nIDEvent)
 					SetTimer(TIMER_NV3D_RECOVER, IsFramePackedWin() ? 5000 : 2000, nullptr); // check that it held (Windows stereo waits up to 5 s for its modes)
 					break;
 				}
+			}
+			if (IsFramePackedWin() && m_bWinStereoLost && m_bFullScreen && (GetAsyncKeyState(VK_MENU) & 0x8000)) {
+				SetTimer(TIMER_NV3D_RECOVER, 200, nullptr); // Alt+Tab still held: the window must not change while the user is choosing
+				break;
+			}
+			if (IsFramePackedWin() && m_bWinStereoLost) {
+				// Something took the screen (another program, Alt+Tab, Ctrl+Alt+Del). Never fight for it: leave fullscreen, paused; 3D comes
+				// back when the user goes fullscreen again. (A receiver switched off and on does not end this fullscreen.)
+				DLog(L"CMainFrame::OnTimer() : the 3D fullscreen was lost: %s, paused", m_bFullScreen ? L"leaving fullscreen" : L"fullscreen was left already");
+				m_bNV3DRecoverVerify = m_bNV3DRecoverPlay = m_bNV3DRecoverPaused = m_bNV3DAbortWhilePlaying = m_bWinStereoLost = m_bFPRewound = m_bFPRewindDue = false;
+				m_rtNV3DRecoverPos = -1;
+				if (m_bFullScreen) {
+					OnViewFullscreen();
+				}
+				break;
 			}
 			dispmode cur;
 			// still the 3D mode (NVIDIA: 1920x1080 @ 23.976 / 24 Hz, custom: 1920x2205, Windows stereo: the renderer's 3D fullscreen)?
@@ -10046,7 +10111,16 @@ void CMainFrame::OnPlayPause()
 	if (GetEnvironmentVariableW(L"MPC3D_TEST_HANG", nullptr, 0) && (IsD3DFullScreenMode() || (m_bFullScreen && IsFramePackedDispModeSelected()))) {
 		// MPC-3D test only: freeze the main thread for 40 s in exclusive or frame packed fullscreen, so the fullscreen watchdog can be checked
 		DLog(L"CMainFrame::OnPlayPause() : MPC3D_TEST_HANG, freezing for 40 s");
-		Sleep(40000);
+		WCHAR szHang[4] = {};
+		GetEnvironmentVariableW(L"MPC3D_TEST_HANG", szHang, 4);
+		if (szHang[0] == L'2') { // hung, but still answering sent messages
+			for (const ULONGLONG t0 = GetTickCount64(); GetTickCount64() - t0 < 40000; Sleep(10)) {
+				MSG msg;
+				PeekMessageW(&msg, nullptr, 0, 0, PM_NOREMOVE | PM_QS_SENDMESSAGE);
+			}
+		} else {
+			Sleep(40000);
+		}
 	}
 
 	OAFilterState fs = GetMediaState();
@@ -12903,6 +12977,7 @@ void CMainFrame::ToggleFullscreen(bool fToNearest, bool fSwitchScreenResWhenHasT
 	m_bAudioOnly = true;
 
 	m_bFullScreen = !m_bFullScreen;
+	CWinStereoPresenter::SetPlayerFullscreen(m_bFullScreen);
 
 	ModifyStyle(dwRemove, dwAdd, SWP_NOZORDER);
 
@@ -13752,18 +13827,19 @@ LRESULT CMainFrame::OnInfoWinStereo(WPARAM wParam, LPARAM lParam)
 		return 0;
 	}
 	if (kind == 2) {
-		// the renderer's 3D fullscreen went away. Alt-tab does this too: recover only while the player is still in front (a dropped link).
+		// the renderer's 3D fullscreen went away while the player is still fullscreen: pause, and TIMER_NV3D_RECOVER leaves fullscreen
 		DWORD pid = 0;
 		const HWND hFg = ::GetForegroundWindow();
 		if (hFg) {
 			::GetWindowThreadProcessId(hFg, &pid);
 		}
-		if (m_eMediaLoadState == MLS_LOADED && m_bFullScreen && pid == GetCurrentProcessId() && !m_bNV3DRecoverReenter) {
+		if (m_eMediaLoadState == MLS_LOADED && m_bFullScreen && !m_bNV3DRecoverReenter) {
+			DLog(L"CMainFrame::OnInfoWinStereo() : 3D fullscreen lost, foreground process %u, ours %u", pid, GetCurrentProcessId());
 			m_bWinStereoLost = true;
 			FPRecoverPauseNow(L"CMainFrame::OnInfoWinStereo() : the 3D fullscreen was lost, pausing");
 			SetTimer(TIMER_NV3D_RECOVER, 2000, nullptr);
 		} else {
-			DLog(L"CMainFrame::OnInfoWinStereo() : the 3D fullscreen was lost, the player is not in front (alt-tab): left alone");
+			DLog(L"CMainFrame::OnInfoWinStereo() : the 3D fullscreen ended, the player has left fullscreen itself");
 		}
 		return 0;
 	}
@@ -22519,6 +22595,9 @@ CString CMainFrame::FillMessage()
 
 bool CMainFrame::CanPreviewUse()
 {
+	if (m_bWinStereoControls) {
+		return false; // a preview window over the exclusive 3D fullscreen would end it
+	}
 	return (m_pGB_preview && m_bWndPreViewOn
 			&& m_eMediaLoadState == MLS_LOADED
 			&& !m_bAudioOnly);
@@ -23931,7 +24010,7 @@ void CMainFrame::Stop()
 // MPC-3D: menu inside the frame packed 3D picture.
 // It shows the player's normal context menu (same items, same check marks, same commands) as OSD text,
 // which the renderer draws into both eyes. Mouse wheel / Up / Down move, left click / Enter / Right open or choose,
-// right click / Backspace / Left go back, Esc closes. Items that open dialogs ("...") are left out:
+// right click / Backspace / Left go back, Esc closes. Items that open dialogs ("...") are grayed:
 // dialogs can't be seen in exclusive fullscreen.
 
 // Opens the in-picture menu at the cursor. It shows the menu the right click would have opened (the player's own
@@ -23945,16 +24024,15 @@ void CMainFrame::OpenMenu3D(CMenu* pMenu)
 	m_bMenu3D = true;
 	m_ptMenu3D = GetMenu3DCursorPos();
 	m_Menu3DLevels.clear();
-	m_Menu3DLevels.push_back(BuildMenu3DLevel(pMenu->GetSafeHmenu(), L"MPC-3D"));
+	m_Menu3DLevels.push_back(BuildMenu3DLevel(pMenu->GetSafeHmenu()));
 	ShowMenu3D();
 }
 
-// The lines of one menu level. Separators and items that would open a dialog are dropped (see the note above).
-CMainFrame::Menu3DLevel CMainFrame::BuildMenu3DLevel(HMENU hMenu, const CString& title)
+// The lines of one menu level, all of them as in the real popup. Items that would open a dialog are grayed (see the note above).
+CMainFrame::Menu3DLevel CMainFrame::BuildMenu3DLevel(HMENU hMenu)
 {
 	Menu3DLevel level;
 	level.hMenu = hMenu;
-	level.panel.title = title;
 	level.panel.key = (UINT_PTR)hMenu;
 
 	// fill the dynamic submenus (audio, subtitles, chapters ...) and update check marks like a real popup does
@@ -23967,7 +24045,14 @@ CMainFrame::Menu3DLevel CMainFrame::BuildMenu3DLevel(HMENU hMenu, const CString&
 		mii.fMask = MIIM_FTYPE | MIIM_STATE | MIIM_ID | MIIM_SUBMENU | MIIM_STRING;
 		mii.dwTypeData = buf;
 		mii.cch = (UINT)std::size(buf) - 1;
-		if (!::GetMenuItemInfoW(hMenu, i, TRUE, &mii) || (mii.fType & MFT_SEPARATOR)) {
+		if (!::GetMenuItemInfoW(hMenu, i, TRUE, &mii)) {
+			continue;
+		}
+		if (mii.fType & MFT_SEPARATOR) {
+			OSDMenu3DLine line;
+			line.bSeparator = true;
+			level.panel.lines.push_back(line);
+			level.entries.push_back({ 0, nullptr, false, true });
 			continue;
 		}
 
@@ -23976,18 +24061,17 @@ CMainFrame::Menu3DLevel CMainFrame::BuildMenu3DLevel(HMENU hMenu, const CString&
 		if (tab >= 0) {
 			text.Truncate(tab);
 		}
-		text.Replace(L"&&", L"\x0001");
-		text.Remove(L'&');
-		text.Replace(L"\x0001", L"&");
 		text.Trim();
-		if (text.IsEmpty() || (!mii.hSubMenu && text.Right(3) == L"...") || (!mii.hSubMenu && text.Right(1) == L"\x2026")) {
+		if (text.IsEmpty()) {
 			continue;
 		}
+		const bool bDialog = !mii.hSubMenu && (text.Right(3) == L"..." || text.Right(1) == L"\x2026");
 
 		OSDMenu3DLine line;
-		line.text = text;
+		line.text = buf;
 		line.bChecked = !!(mii.fState & MFS_CHECKED);
-		line.bEnabled = !(mii.fState & MFS_DISABLED);
+		line.bRadio = !!(mii.fType & MFT_RADIOCHECK);
+		line.bEnabled = !(mii.fState & MFS_DISABLED) && !bDialog;
 		line.bSubMenu = mii.hSubMenu != nullptr;
 		level.panel.lines.push_back(line);
 		level.entries.push_back({ mii.wID, mii.hSubMenu, line.bEnabled });
@@ -24016,8 +24100,7 @@ void CMainFrame::OpenMenu3DFlyout(size_t level, int nSel)
 	if (nSel >= 0 && nSel < (int)lv.entries.size()) {
 		const Menu3DEntry entry = lv.entries[nSel];
 		if (entry.hSubMenu && entry.bEnabled) {
-			const CString title; // flyouts have no title line
-			m_Menu3DLevels.push_back(BuildMenu3DLevel(entry.hSubMenu, title));
+			m_Menu3DLevels.push_back(BuildMenu3DLevel(entry.hSubMenu));
 		}
 	}
 }
@@ -24088,7 +24171,7 @@ bool CMainFrame::HandleMenu3DMessage(const MSG* pMsg)
 		// the highlight follows the mouse and a submenu opens as a flyout
 		int level, idx;
 		if (m_OSD.HitTestMenu3D(GetMenu3DCursorPos(), level, idx) && idx >= 0 && level < (int)m_Menu3DLevels.size()
-				&& m_Menu3DLevels[level].panel.nSel != idx) {
+				&& m_Menu3DLevels[level].panel.nSel != idx && !m_Menu3DLevels[level].entries[idx].bSeparator) {
 			OpenMenu3DFlyout(level, idx);
 			ShowMenu3D();
 		}
@@ -24107,7 +24190,7 @@ bool CMainFrame::HandleMenu3DMessage(const MSG* pMsg)
 		if (entry.bEnabled && !entry.hSubMenu && entry.id) {
 			CloseMenu3D();
 			PostMessageW(WM_COMMAND, entry.id);
-		} else if (m_Menu3DLevels[level].panel.nSel != idx) {
+		} else if (m_Menu3DLevels[level].panel.nSel != idx && !entry.bSeparator) {
 			OpenMenu3DFlyout(level, idx);
 			ShowMenu3D();
 		}
@@ -24134,18 +24217,28 @@ bool CMainFrame::HandleMenu3DMessage(const MSG* pMsg)
 	auto& lv = m_Menu3DLevels[level];
 	const int count = (int)lv.entries.size();
 	const int sel = lv.panel.nSel;
+	auto step = [&lv, count](int from, int dir) { // the next line that is not a separator, around the ends
+		int i = from;
+		for (int n = 0; n < count; n++) {
+			i = (i + dir + count) % count;
+			if (!lv.entries[i].bSeparator) {
+				return i;
+			}
+		}
+		return from;
+	};
 	switch (action) {
 	case Up:
-		lv.panel.nSel = sel > 0 ? sel - 1 : count - 1;
+		lv.panel.nSel = step(std::max(sel, 0), -1);
 		break;
 	case Down:
-		lv.panel.nSel = sel >= 0 && sel < count - 1 ? sel + 1 : 0;
+		lv.panel.nSel = step(sel, 1);
 		break;
 	case Home:
-		lv.panel.nSel = 0;
+		lv.panel.nSel = step(-1, 1);
 		break;
 	case End:
-		lv.panel.nSel = count - 1;
+		lv.panel.nSel = step(0, -1);
 		break;
 	case Enter:
 		if (sel < 0 || sel >= count) {

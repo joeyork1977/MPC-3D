@@ -564,10 +564,11 @@ protected:
 		UINT  id = 0;
 		HMENU hSubMenu = nullptr;
 		bool  bEnabled = true;
+		bool  bSeparator = false;
 	};
 	struct Menu3DLevel {
 		HMENU hMenu = nullptr;
-		OSDMenu3DPanel panel;              // what the OSD draws (title, lines, highlight)
+		OSDMenu3DPanel panel;              // what the OSD draws (lines, highlight)
 		std::vector<Menu3DEntry> entries;  // one per line
 	};
 	bool                     m_bMenu3D = false;
@@ -575,7 +576,7 @@ protected:
 	CPoint                   m_ptMenu3D = { -1, -1 }; // where the menu was opened (video window client coords)
 	CPoint GetMenu3DCursorPos();
 	void OpenMenu3D(CMenu* pMenu);
-	Menu3DLevel BuildMenu3DLevel(HMENU hMenu, const CString& title);
+	Menu3DLevel BuildMenu3DLevel(HMENU hMenu);
 	void OpenMenu3DFlyout(size_t level, int nSel);
 	void ShowMenu3D();
 	void CloseMenu3D();
@@ -1547,6 +1548,7 @@ public:
 	afx_msg LRESULT OnInfoNoFramePackedCustom(WPARAM wParam, LPARAM lParam);
 	afx_msg LRESULT OnInfoWinStereo(WPARAM wParam, LPARAM lParam);
 	afx_msg LRESULT OnWinStereoFS(WPARAM wParam, LPARAM lParam);
+	afx_msg LRESULT OnFPWatchdogPing(WPARAM wParam, LPARAM lParam);
 	afx_msg LRESULT OnRunOnUI(WPARAM wParam, LPARAM lParam);
 	BOOL OpenBD(const CString& path, REFERENCE_TIME rtStart, BOOL bAddRecent);
 

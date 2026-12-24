@@ -51,6 +51,12 @@ public:
 	static void ChangeStyle(CMenu *pMenu, const bool bMainMenu = false);
 	static void MeasureItem(LPMEASUREITEMSTRUCT  lpMIS);
 	static void DrawItem(LPDRAWITEMSTRUCT lpDIS);
+
+	// MPC-3D: the menu drawn inside the frame packed 3D picture (COSD::DrawMenu3D) looks like the normal popup menu: same code, no window
+	static CSize MeasurePicture(const CString& strText, const bool bSeparator, const bool bSubMenu);
+	static void DrawPicture(CDC& dc, const CRect& rect, const CString& strText, const bool bSeparator, const bool bSubMenu,
+							const bool bSelected, const bool bChecked, const bool bRadio, const bool bGrayed);
+	static void DrawPictureFrame(CDC& dc, const CRect& rect);
 	static void SetColorMenu(
 				const COLORREF crBkBar,
 				const COLORREF crBN, const COLORREF crBNL, const COLORREF crBND,
@@ -101,6 +107,8 @@ protected:
 
 	static inline CString m_strModuleName;
 
+	static void DrawItemOn(CDC& dc, CRect rect, const MENUITEM* lpItem, const UINT itemState, const bool bRadio);
+	static void SetPictureColors();
 	static void DrawMenuElement(CDC* pDC, const CRect& rect, const UINT uState, const bool bGrayed, const bool bSelected, CRect* rcElement);
 	static void TextMenu(CDC *pDC, const CRect &rect, CRect rcText, const bool bSelected, const bool bGrayed, const bool bNoAccel, const MENUITEM* lpItem);
 };

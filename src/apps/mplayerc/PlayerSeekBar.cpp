@@ -655,6 +655,10 @@ void CPlayerSeekBar::OnRButtonDown(UINT nFlags, CPoint point)
 
 void CPlayerSeekBar::UpdateTooltip(CPoint point)
 {
+	if (m_pMainFrame->IsWinStereoScreen()) {
+		HideToolTip(); // MPC-3D: any window that appears over the exclusive 3D fullscreen ends it
+		return;
+	}
 	m_tooltipPos = CalculatePosition(point);
 	if (m_bEnabled && m_stop > 0 && (GetChannelRect() | GetThumbRect()).PtInRect(point)) {
 		if (m_tooltipState == TOOLTIP_HIDDEN && m_tooltipPos != m_tooltipLastPos) {

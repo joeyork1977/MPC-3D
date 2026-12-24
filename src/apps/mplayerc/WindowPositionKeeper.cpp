@@ -88,6 +88,47 @@ std::wstring CWindowPositionKeeper::MonitorNameOf(HWND hWnd)
 	return std::wstring();
 }
 
+// A maximized window also keeps the place it is restored to. When that place is on another monitor, Windows moves the maximized
+// window there at every change of the display mode, so putting only the window back is not enough: it would be moved again the
+// next time. The window itself is not touched (not restored, not activated).
+void CWindowPositionKeeper::KeepRestoreSpot(const WindowEntry& we)
+{
+	if (we.wp.showCmd != SW_SHOWMAXIMIZED) {
+		return;
+	}
+	WINDOWPLACEMENT wp = { sizeof(wp) };
+	if (!GetWindowPlacement(we.hWnd, &wp) || wp.showCmd != SW_SHOWMAXIMIZED) {
+		return;
+	}
+	const HMONITOR hMonitor = MonitorFromRect(&we.rc, MONITOR_DEFAULTTONEAREST);
+	if (MonitorFromRect(&wp.rcNormalPosition, MONITOR_DEFAULTTONEAREST) == hMonitor) {
+		return;
+	}
+
+	RECT rc = we.wp.rcNormalPosition; // where it was before the display change
+	if (MonitorFromRect(&rc, MONITOR_DEFAULTTONEAREST) != hMonitor) {
+		// on the other monitor already then: the same size, in the middle of the monitor the window is on
+		MONITORINFO mi = { sizeof(mi) };
+		if (!GetMonitorInfoW(hMonitor, &mi)) {
+			return;
+		}
+		const LONG maxW = mi.rcWork.right - mi.rcWork.left;
+		const LONG maxH = mi.rcWork.bottom - mi.rcWork.top;
+		const LONG w = std::clamp(rc.right - rc.left, std::min(200L, maxW), maxW);
+		const LONG h = std::clamp(rc.bottom - rc.top, std::min(150L, maxH), maxH);
+		rc.left = mi.rcWork.left + (maxW - w) / 2;
+		rc.top = mi.rcWork.top + (maxH - h) / 2;
+		rc.right = rc.left + w;
+		rc.bottom = rc.top + h;
+	}
+	wp.rcNormalPosition = rc;
+	wp.showCmd = SW_SHOWNA; // stays maximized, not activated
+	wp.flags = WPF_ASYNCWINDOWPLACEMENT;
+	const BOOL bOk = SetWindowPlacement(we.hWnd, &wp);
+	DLog(L"CWindowPositionKeeper::KeepRestoreSpot() : %s window of process %u, restored place %d,%d-%d,%d (error %u)", we.className.c_str(), we.pid,
+		 rc.left, rc.top, rc.right, rc.bottom, bOk ? 0 : GetLastError());
+}
+
 bool CWindowPositionKeeper::IsOtherAppWindow(HWND hWnd, DWORD pidSelf, DWORD& pid, WCHAR (&cls)[128], RECT& rc)
 {
 	if (!IsWindowVisible(hWnd) || IsIconic(hWnd)) {
@@ -317,6 +358,7 @@ int CWindowPositionKeeper::Restore()
 			continue; // maximized or restored by the user since: not Windows' doing
 		}
 		if (EqualRect2(rcNow, we.rc) && MonitorNameOf(we.hWnd) == we.monitor) {
+			KeepRestoreSpot(we);
 			continue; // was not moved
 		}
 
@@ -334,6 +376,7 @@ int CWindowPositionKeeper::Restore()
 		}
 
 		if (bOk) {
+			KeepRestoreSpot(we);
 			nMoved++;
 			DLog(L"CWindowPositionKeeper::Restore() : moved back %s window of process %u%s", we.className.c_str(), we.pid, bWasMax ? L" (maximized)" : L"");
 		} else {

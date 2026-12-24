@@ -28,15 +28,16 @@
 
 // MPC-3D: one line of the menu drawn inside the frame packed 3D picture
 struct OSDMenu3DLine {
-	CString text;
+	CString text;                     // as in the menu: with & and the shortcut after a tab
 	bool bChecked = false;
+	bool bRadio = false;              // the check mark is a dot
 	bool bEnabled = true;
 	bool bSubMenu = false;
+	bool bSeparator = false;
 };
 
 // MPC-3D: one box of that menu: the first level, then one flyout per open submenu
 struct OSDMenu3DPanel {
-	CString title;                    // only the first level has one
 	std::vector<OSDMenu3DLine> lines;
 	int nSel = -1;                    // highlighted line, -1: none
 	UINT_PTR key = 0;                 // the menu it shows (a new menu at the same level starts scrolled to the top)

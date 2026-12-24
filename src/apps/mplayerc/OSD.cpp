@@ -25,6 +25,9 @@
 #include "DSUtil/FileHandle.h"
 #include "WicUtils.h"
 #include "OSD.h"
+#include "controls/MenuEx.h"
+
+#include <numeric>
 
 #define SEEKBAR_HEIGHT       60
 #define SLIDER_BAR_HEIGHT    10
@@ -884,6 +887,15 @@ HWND COSD::MirrorBarsTarget(CPoint point, CPoint& ptTarget) const
 }
 
 // a button press goes to the control under the pointer; the moves while it is held and the release go to that same control
+// MPC-3D: the volume slider takes the keyboard focus when it is clicked, and Windows ends an exclusive 3D fullscreen that loses the focus
+static LRESULT CALLBACK KeepFocusHook(int nCode, WPARAM wParam, LPARAM lParam)
+{
+	if (nCode == HCBT_SETFOCUS) {
+		return 1; // no
+	}
+	return CallNextHookEx(nullptr, nCode, wParam, lParam);
+}
+
 void COSD::SendMirrorBarsMouse(UINT msg, UINT nFlags, CPoint point)
 {
 	CPoint pt;
@@ -902,7 +914,12 @@ void COSD::SendMirrorBarsMouse(UINT msg, UINT nFlags, CPoint point)
 		m_hMirrorBarsTarget = nullptr;
 	}
 	if (hWnd) {
+		// only for the press: releasing a button can leave fullscreen, which has to move the focus
+		const HHOOK hHook = msg == WM_LBUTTONDOWN ? SetWindowsHookExW(WH_CBT, KeepFocusHook, nullptr, GetCurrentThreadId()) : nullptr;
 		::SendMessageW(hWnd, msg, nFlags, MAKELPARAM(pt.x, pt.y));
+		if (hHook) {
+			UnhookWindowsHookEx(hHook);
+		}
 	}
 }
 
@@ -1663,9 +1680,11 @@ void COSD::ClearMenu3D()
 }
 
 // Draws the menu boxes into the OSD bitmap (m_MemDC) and records the rect of each box and visible line for HitTestMenu3D.
-// The first level opens at the click point; each open submenu is a flyout beside the line that opened it, like a normal
-// popup menu (on the left when there is no room on the right). A box longer than the picture shows a window of lines that
-// follows the highlight. The OSD bitmap is drawn by the renderer in both eyes.
+// The boxes are painted with the code of the normal popup menu (CMenuEx), so they look the same, but no window is opened: any
+// window over the exclusive 3D screen would end the 3D.
+// The first level opens at the click point; each open submenu is a flyout beside the line that opened it (on the left when there
+// is no room on the right). A box longer than the picture shows a window of lines that follows the highlight. The OSD bitmap is
+// drawn by the renderer in both eyes.
 void COSD::DrawMenu3D()
 {
 	m_Menu3DItemRects.clear();
@@ -1674,13 +1693,7 @@ void COSD::DrawMenu3D()
 		return;
 	}
 
-	m_MemDC.SelectObject(m_MainFont);
-
-	CRect rcCalc;
-	m_MemDC.DrawTextW(L"Hg", &rcCalc, DT_CALCRECT | DT_NOPREFIX | DT_SINGLELINE);
-	const int lineH = rcCalc.Height() + 8;
-	const int markW = rcCalc.Height() + 8; // room for the check mark / submenu arrow
-	const int pad = 10;
+	const int border = 4;
 	const int W = m_rectWnd.Width();
 	const int H = m_rectWnd.Height();
 
@@ -1693,39 +1706,43 @@ void COSD::DrawMenu3D()
 		if (panel.lines.empty()) {
 			break;
 		}
-		const bool bTitle = !panel.title.IsEmpty();
+		const int count = (int)panel.lines.size();
 
-		int textW = 0;
-		auto measure = [&](const CString& str) {
-			CRect rc;
-			m_MemDC.DrawTextW(str, &rc, DT_CALCRECT | DT_NOPREFIX | DT_SINGLELINE);
-			textW = std::max(textW, (int)rc.Width());
-		};
-		if (bTitle) {
-			measure(panel.title);
-		}
+		int itemW = 0;
+		std::vector<int> heights;
 		for (const auto& line : panel.lines) {
-			measure(line.text);
+			const CSize size = CMenuEx::MeasurePicture(line.text, line.bSeparator, line.bSubMenu);
+			itemW = std::max(itemW, (int)size.cx);
+			heights.emplace_back(size.cy);
 		}
+		auto sum = [&heights](int from, int to) {
+			return std::accumulate(heights.cbegin() + from, heights.cbegin() + to, 0);
+		};
 
 		// as many lines as fit in the picture; the highlighted one is kept visible
-		const int count = (int)panel.lines.size();
-		const int maxVisible = std::max(3, (H - pad * 2) / lineH - (bTitle ? 1 : 0));
-		const int nVisible = std::min(count, maxVisible);
+		const int room = std::max(H - border * 2, 1);
 		if (m_Menu3DFirstKey[k] != panel.key) {
 			m_Menu3DFirstKey[k] = panel.key;
 			m_Menu3DFirst[k] = 0;
 		}
-		int first = std::clamp(m_Menu3DFirst[k], 0, count - nVisible);
-		if (panel.nSel >= 0 && panel.nSel < first) {
-			first = panel.nSel;
-		} else if (panel.nSel >= first + nVisible) {
-			first = panel.nSel - nVisible + 1;
+		int first = std::clamp(m_Menu3DFirst[k], 0, count - 1);
+		if (panel.nSel >= 0 && panel.nSel < count) {
+			first = std::min(first, panel.nSel);
+			while (first < panel.nSel && sum(first, panel.nSel + 1) > room) {
+				first++;
+			}
+		}
+		while (first > 0 && sum(first - 1, count) <= room) {
+			first--; // no empty space at the end
+		}
+		int last = first + 1;
+		while (last < count && sum(first, last + 1) <= room) {
+			last++;
 		}
 		m_Menu3DFirst[k] = first;
 
-		const int boxW = std::min(textW + markW * 2 + pad * 4, W);
-		const int boxH = std::min(lineH * (nVisible + (bTitle ? 1 : 0)) + pad * 2, H);
+		const int boxW = std::min(itemW + border * 2, W);
+		const int boxH = std::min(sum(first, last) + border * 2, H);
 		CRect rcBox;
 		if (k == 0) {
 			rcBox.left = (W - boxW) / 2;
@@ -1737,57 +1754,55 @@ void COSD::DrawMenu3D()
 			}
 		} else {
 			// flyout: beside the parent box, its first line level with the line that opened it
-			rcBox.left = rcParentBox.right - 2;
+			rcBox.left = rcParentBox.right - border;
 			if (rcBox.left + boxW > W) {
-				rcBox.left = rcParentBox.left - boxW + 2;
+				rcBox.left = rcParentBox.left - boxW + border;
 			}
-			rcBox.top = rcParentSel.top - pad;
+			rcBox.top = rcParentSel.top - border;
 		}
 		rcBox.left = std::clamp((int)rcBox.left, 0, std::max(0, W - boxW));
 		rcBox.top = std::clamp((int)rcBox.top, 0, std::max(0, H - boxH));
 		rcBox.right = rcBox.left + boxW;
 		rcBox.bottom = rcBox.top + boxH;
 		m_Menu3DPanelRects.push_back(rcBox);
-		DrawRect(rcBox, &m_brushBack, &m_penBorder);
-
-		CRect rcLine(rcBox.left + pad, rcBox.top + pad, rcBox.right - pad, rcBox.top + pad + lineH);
-		if (bTitle) {
-			m_MemDC.SetTextColor(OSD_COLOR_CURSOR);
-			m_MemDC.DrawTextW(panel.title, &rcLine, DT_CENTER | DT_VCENTER | DT_NOPREFIX | DT_SINGLELINE | DT_END_ELLIPSIS);
-			rcLine.OffsetRect(0, lineH);
-		}
+		CMenuEx::DrawPictureFrame(m_MemDC, rcBox);
 
 		rcParentSel.SetRectEmpty();
-		for (int i = first; i < first + nVisible; i++) {
+		CRect rcLine(rcBox.left + border, rcBox.top + border, rcBox.right - border, rcBox.top + border);
+		for (int i = first; i < last; i++) {
 			const auto& line = panel.lines[i];
+			rcLine.top = rcLine.bottom;
+			rcLine.bottom += heights[i];
 			m_Menu3DItemRects.push_back({ (int)k, i, rcLine });
-
 			if (i == panel.nSel) {
-				DrawRect(rcLine, &m_brushBar2);
 				rcParentSel = rcLine;
 			}
-
-			m_MemDC.SetTextColor(line.bEnabled ? OSD_COLOR_TEXT : OSD_COLOR_DEBUGCLR);
-
-			CRect rcMark(rcLine.left, rcLine.top, rcLine.left + markW, rcLine.bottom);
-			if (line.bChecked) {
-				m_MemDC.DrawTextW(L"\x2022", &rcMark, DT_CENTER | DT_VCENTER | DT_NOPREFIX | DT_SINGLELINE);
-			}
-			CRect rcText(rcLine.left + markW, rcLine.top, rcLine.right - markW, rcLine.bottom);
-			m_MemDC.DrawTextW(line.text, &rcText, DT_LEFT | DT_VCENTER | DT_NOPREFIX | DT_SINGLELINE | DT_END_ELLIPSIS);
-			if (line.bSubMenu) {
-				CRect rcArrow(rcLine.right - markW, rcLine.top, rcLine.right, rcLine.bottom);
-				m_MemDC.DrawTextW(L"\x25B6", &rcArrow, DT_CENTER | DT_VCENTER | DT_NOPREFIX | DT_SINGLELINE);
-			}
-			rcLine.OffsetRect(0, lineH);
+			CMenuEx::DrawPicture(m_MemDC, rcLine, line.text, line.bSeparator, line.bSubMenu, i == panel.nSel, line.bChecked, line.bRadio, !line.bEnabled);
 		}
+
+		// opaque for the renderer (alpha 0) whatever GDI left in the alpha byte, except the rounded corners
+		::GdiFlush();
+		if (m_BitmapInfo.bmBits) {
+			DWORD* const pBits = (DWORD*)m_BitmapInfo.bmBits;
+			const int bw = m_BitmapInfo.bmWidth;
+			CRect rc;
+			rc.IntersectRect(rcBox, CRect(0, 0, bw, m_BitmapInfo.bmHeight));
+			const int r = SysVersion::IsWin11orLater() ? 6 : 0;
+			for (int y = rc.top; y < rc.bottom; y++) {
+				for (int x = rc.left; x < rc.right; x++) {
+					DWORD& px = pBits[(size_t)y * bw + x];
+					const int cx = r - std::min(x - (int)rcBox.left, (int)rcBox.right - 1 - x);
+					const int cy = r - std::min(y - (int)rcBox.top, (int)rcBox.bottom - 1 - y);
+					px = (cx > 0 && cy > 0 && cx * cx + cy * cy > r * r) ? 0xFF000000 : (px & 0x00FFFFFF);
+				}
+			}
+		}
+
 		if (rcParentSel.IsRectEmpty()) {
 			break; // nothing highlighted here: no flyout can hang from it
 		}
 		rcParentBox = rcBox;
 	}
-
-	m_MemDC.SetTextColor(OSD_COLOR_TEXT);
 }
 
 // The box and line under pt (video window client coordinates). Only drawn lines can be hit; the deepest box wins.
