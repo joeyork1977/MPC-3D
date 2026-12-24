@@ -1520,6 +1520,15 @@ BOOL CMainFrame::PreTranslateMessage(MSG* pMsg)
 			const bool bEscapeNotAssigned = !AssignedKeyToCmd(VK_ESCAPE);
 			if (bEscapeNotAssigned
 					&& (m_bFullScreen || IsD3DFullScreenMode())) {
+				// MPC-3D: Windows stereo takes a second or two to leave the 3D mode: pause first, or the video runs on unseen meanwhile
+				const bool bPauseFirst = m_bWinStereoControls && m_eMediaLoadState == MLS_LOADED;
+				if (bPauseFirst) {
+					const REFERENCE_TIME rtBefore = GetPos();
+					SendMessageW(WM_COMMAND, ID_PLAY_PAUSE);
+					OnViewFullscreen();
+					DLog(L"CMainFrame::PreTranslateMessage() : Esc in 3D: position %I64d ms before, %I64d ms after leaving", rtBefore / 10000, GetPos() / 10000);
+					return TRUE;
+				}
 				OnViewFullscreen();
 				if (m_eMediaLoadState == MLS_LOADED) {
 					PostMessageW(WM_COMMAND, ID_PLAY_PAUSE);
