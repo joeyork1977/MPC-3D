@@ -2370,6 +2370,30 @@ void CMainFrame::OnSize(UINT nType, int cx, int cy)
 void CMainFrame::OnDisplayChange() // untested, not sure if it's working...
 {
 	DLog(L"CMainFrame::OnDisplayChange() : start");
+#if defined(_DEBUG_LOGFILE)
+	if (CWinStereoPresenter::GetScreenWindow()) {
+		// what changed while the 3D screen is up
+		for (DWORD i = 0; ; i++) {
+			DISPLAY_DEVICEW dd = { sizeof(dd) };
+			if (!EnumDisplayDevicesW(nullptr, i, &dd, 0)) {
+				break;
+			}
+			DEVMODEW dm = {};
+			dm.dmSize = sizeof(dm);
+			if ((dd.StateFlags & DISPLAY_DEVICE_ATTACHED_TO_DESKTOP) && EnumDisplaySettingsW(dd.DeviceName, ENUM_CURRENT_SETTINGS, &dm)) {
+				DLog(L"    %s (%s): %ux%u @ %u Hz at %d,%d", dd.DeviceName, dd.DeviceString, dm.dmPelsWidth, dm.dmPelsHeight, dm.dmDisplayFrequency, dm.dmPosition.x, dm.dmPosition.y);
+			}
+		}
+		LASTINPUTINFO li = { sizeof(li) };
+		GetLastInputInfo(&li);
+		const HWND hFg = ::GetForegroundWindow();
+		WCHAR cls[64] = {};
+		DWORD pid = 0;
+		::GetClassNameW(hFg, cls, 64);
+		::GetWindowThreadProcessId(hFg, &pid);
+		DLog(L"    last mouse or key input %u ms ago; foreground window '%s' of process %u (ours %u)", GetTickCount() - li.dwTime, cls, pid, GetCurrentProcessId());
+	}
+#endif
 	{
 		dispmode dmNow;
 		if (!m_strFPFullscreenMonitor.IsEmpty() && GetCurDispMode(dmNow, m_strFPFullscreenMonitor)) {
@@ -9183,6 +9207,19 @@ void CMainFrame::FillStereo3DSource(Stereo3DSettings& sets) const
 	// subtitles stay 2D with the depth offsets of the disc.
 	sets.iSubtitleMode = (s.iStereo3DSubtitles == STEREO3D_SUBS_AUTO && !m_bSubtitlePictureBased) ? STEREO3D_SUBS_WHOLE : s.iStereo3DSubtitles;
 	sets.iSubtitleDepth = s.iStereo3DSubtitleDepth;
+
+	sets.iOffsetNV = s.iStereo3DOffsetNVIDIA;
+	sets.iOffsetWS = s.iStereo3DOffsetAMD;
+	sets.iOffsetCustom = s.iStereo3DOffsetCustom;
+}
+
+void CMainFrame::ApplyStereo3DOffsets()
+{
+	Stereo3DSettings& sets = AfxGetAppSettings().m_VRSettings.Stereo3DSets;
+	FillStereo3DSource(sets);
+	if (m_pCAP) {
+		m_pCAP->SetStereo3DSettings(&sets);
+	}
 }
 
 // True when the renderer transform is one of the five MPC-3D outputs (frame packed NV, side by side full / half,

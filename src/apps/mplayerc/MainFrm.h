@@ -536,6 +536,10 @@ public:
 	void   GetFPMirrorBars(std::vector<HWND>& wnds) const;
 	// MPC-3D: Windows stereo: the 3D screen covers this window, so the bars, messages and menu are drawn in the picture, as above
 	bool   IsWinStereoScreen() const { return m_bWinStereoControls; }
+	// MPC-3D: the bars are drawn into the picture: the time tooltip of the seek bar is drawn there too (COSD::DrawHoverTip)
+	void   ApplyStereo3DOffsets(); // the video offsets were changed in the options
+	bool   IsSeekTipDrawn() const { return m_bWinStereoControls || m_bFPBarsLayout || m_iFSSplit; }
+	CPlayerSeekBar& GetSeekBar() { return m_wndSeekBar; }
 	// the 3D screen has to keep the focus (its fullscreen ends without it); it passes the keys on to this window
 	CWnd*  SetFocus();
 protected:

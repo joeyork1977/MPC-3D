@@ -40,6 +40,11 @@ public:
 	// the swap chain is in DXGI exclusive fullscreen on a stereo display mode right now
 	bool IsFullscreen() const;
 
+	// lip sync: how much earlier than its time a frame has to be drawn, and when the frame painted next should be on the screen
+	// (100 ns, the clock of GetPerfCounter())
+	LONGLONG GetAdvance() const;
+	void SetFrameDue(LONGLONG llDue);
+
 	// Disc menus: the next section of a disc gets a new renderer. With KeepOnDestroy(true) the next Destroy() of a presenter in stereo
 	// fullscreen parks its screen (last picture, display mode) instead of closing it, and the next Create() for the same window takes it
 	// over: the TV sees no change. ReleaseKept() (UI thread) closes a parked screen nobody took.
@@ -52,6 +57,14 @@ public:
 	// the player's fullscreen state, set by the player's frame window whenever it changes
 	static void SetPlayerFullscreen(bool bFullscreen);
 	static bool IsPlayerFullscreen();
+
+	// Logging builds: where the time of a frame goes, one log line a second. Milliseconds, except PerfQueue (frames decoded and waiting).
+	enum PerfItem { PerfLate, PerfQueue, PerfDraw, PerfVBlank, PerfGpu9, PerfCopy, PerfPresent, PerfDropped, PerfMerged, PerfShown, PerfError, PerfItems };
+#if defined(_DEBUG_LOGFILE)
+	static void Perf(PerfItem item, double value);
+#else
+	static void Perf(PerfItem, double) {}
+#endif
 
 	// player start: switches Windows' 3D display mode off if a player that switched it on died without doing so
 	static void RecoverStereoSetting();

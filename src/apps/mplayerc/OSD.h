@@ -247,6 +247,13 @@ private:
 	HWND  m_hMirrorBarsTarget = nullptr; // the bar control a click went to, until the button is released
 	struct MirrorBarPicture { CRect rc; std::vector<DWORD> bits; };
 	std::vector<MirrorBarPicture> m_MirrorBarPictures; // taken on the main thread only, drawn from any
+	// MPC-3D: the time tooltip of the seek bar, drawn into the picture above the bar (a window would cover both eyes, or end the 3D)
+	bool UpdateHoverTip(); // main thread only; true: it is not what is drawn now
+	void RefreshHoverTip();
+	void DrawHoverTip();
+	CStringW  m_strHoverTip; // empty: no tooltip
+	CPoint    m_ptHoverTip;  // the pointer's x and the top of the bar, window pixels
+	ULONGLONG m_tHoverTip = 0;
 	void DrawSoftSplit();
 	void DrawSoftPointer(DWORD* pBits, int bw, int bh, CPoint pt);
 	std::vector<DWORD> m_SoftPointer; // the arrow pointer: colour premultiplied, alpha = transparency (0 opaque)

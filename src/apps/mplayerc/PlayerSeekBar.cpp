@@ -655,8 +655,8 @@ void CPlayerSeekBar::OnRButtonDown(UINT nFlags, CPoint point)
 
 void CPlayerSeekBar::UpdateTooltip(CPoint point)
 {
-	if (m_pMainFrame->IsWinStereoScreen()) {
-		HideToolTip(); // MPC-3D: any window that appears over the exclusive 3D fullscreen ends it
+	if (m_pMainFrame->IsSeekTipDrawn() && !m_pMainFrame->CanPreviewUse()) {
+		HideToolTip(); // MPC-3D: drawn in the picture instead, for each eye (COSD::DrawHoverTip)
 		return;
 	}
 	m_tooltipPos = CalculatePosition(point);
@@ -964,17 +964,51 @@ void CPlayerSeekBar::UpdateToolTipPosition(CPoint point)
 	m_tooltipLastPos = m_tooltipPos;
 }
 
-void CPlayerSeekBar::UpdateToolTipText()
+CString CPlayerSeekBar::GetTooltipTime(const REFERENCE_TIME pos)
 {
 	GUID timeFormat = m_pMainFrame->GetTimeFormat();
-	CString tooltipText;
+	CString text;
 	if (timeFormat == TIME_FORMAT_MEDIA_TIME) {
-		tooltipText = ReftimeToString2(m_tooltipPos, false);
+		text = ReftimeToString2(pos, false);
 	} else if (timeFormat == TIME_FORMAT_FRAME) {
-		tooltipText.Format(L"%I64d", m_tooltipPos);
+		text.Format(L"%I64d", pos);
 	} else {
 		ASSERT(FALSE);
 	}
+	return text;
+}
+
+bool CPlayerSeekBar::GetHoverTip(CPoint ptScreen, CString& text, CRect& rcBar)
+{
+	if (!m_bEnabled || m_stop <= 0 || !AfxGetAppSettings().fUseTimeTooltip || !::IsWindow(m_hWnd) || !IsWindowVisible()) {
+		return false;
+	}
+	CPoint pt(ptScreen);
+	ScreenToClient(&pt);
+	rcBar = GetChannelRect();
+	if (!(rcBar | GetThumbRect()).PtInRect(pt)) {
+		return false;
+	}
+	ClientToScreen(&rcBar);
+
+	const REFERENCE_TIME pos = CalculatePosition(pt);
+	text = GetTooltipTime(pos);
+
+	CAutoLock lock(&m_CBLock);
+	if (!AfxGetAppSettings().bUseDarkTheme && m_pChapterBag && m_pChapterBag->ChapGetCount()) {
+		CComBSTR chapterName;
+		REFERENCE_TIME rt = pos;
+		m_pChapterBag->ChapLookup(&rt, &chapterName);
+		if (chapterName.Length() > 0) {
+			text.AppendFormat(L" - %s", chapterName);
+		}
+	}
+	return true;
+}
+
+void CPlayerSeekBar::UpdateToolTipText()
+{
+	CString tooltipText = GetTooltipTime(m_tooltipPos);
 
 	const auto& s = AfxGetAppSettings();
 

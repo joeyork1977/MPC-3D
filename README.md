@@ -70,6 +70,7 @@ What the modes have in common:
 
 - Uses the NVIDIA 3D Vision stereo driver to send a true HDMI 1.4a frame-packed signal with the 3D flag. Any HDMI 1.4a 3D TV switches into 3D.
 - Works only in exclusive full screen. In a window the picture is 2D (left eye only).
+- On a PC with more than one monitor, you cannot use the other monitors while the 3D is playing. A click in a window on another monitor (or Alt+Tab) takes the focus from the player, which ends exclusive full screen and with it the 3D. NVIDIA 3D Vision has no other way to send 3D, so the player cannot avoid this.
 - Full screen switches the display to 1920x1080 at 23.976 Hz (or 24 Hz). Press Esc to leave full screen and restore the desktop mode.
 - One 3D device is kept for the whole disc, including the menus.
 - Move the mouse to the bottom of the screen to show the player's control bars over the picture: the seek bar (the bar with the title on it), play/pause, stop, previous/next, volume and the time. Click them as usual.
@@ -90,6 +91,7 @@ What the modes have in common:
 - Needs graphics whose driver offers Windows stereo 3D. Tested with the Radeon graphics built into a Ryzen 7 9800X3D (AMD Adrenalin driver), through the motherboard's HDMI port. Radeon graphics cards use the same driver and are expected to work, but are not tested yet. Intel graphics only up to 11th Gen Core, with a driver that still offers 3D display modes (expected to work, not tested): Intel removed stereo 3D from its drivers from 12th Gen Core on, so 12th Gen and later, Core Ultra and Arc graphics do not offer it (confirmed on a Core Ultra 7). Current NVIDIA drivers do not offer it.
 - Only while in full screen, the player turns Windows' 3D display mode on and switches the display to a 3D mode: 1920x1080 at 23.976 or 24 Hz for films, 1280x720 at 50 or 60 Hz for other frame rates (so 25, 30, 50 and 60 fps files are frame packed too). Leaving full screen turns it off again and restores the desktop. If you turned 3D display mode on yourself, it is left on.
 - In a window the picture is 2D (left eye only). On a display without Windows stereo 3D, for example one connected to an NVIDIA card, the player says so and shows the left eye in 2D.
+- On a PC with more than one monitor, you can use the other monitors while the 3D is playing. The 3D ends when you switch to another program on the same display as the player.
 - A PC with both an NVIDIA card and Radeon graphics (or Intel graphics before 12th Gen) can use both: connect the second HDMI port to a free input of the TV or AV receiver, move the player to that display and go full screen. Enable the built-in graphics in the BIOS first if needed, and install the graphics driver from AMD or Intel.
 
 ### 3D source layout
@@ -206,11 +208,12 @@ The setting is greyed out where the TV does not split the screen: the frame-pack
 
 ## Settings specific to MPC-3D
 
-Go to Options, then **Playback**, then the **DVD-Video** page. MPC-3D adds three settings there:
+Go to Options, then **Playback**, then the **DVD-Video** page. MPC-3D adds these settings there:
 
 - **Blu-ray: show the disc menu (otherwise play the main movie)**. On by default.
 - **Blu-ray: let MPC-3D choose the subtitles (else follow the disc)**. Off by default, so the disc menu's own subtitle choice is followed.
 - **3D: use a file layout picked by hand also for the next files in which none is detected; keep the 3D subtitle choice**. Off by default, so a hand pick applies to the current file only. Turned on, pick **Side by side** once for an untagged file, and the next untagged files play the same way; files whose layout is detected (from the file's 3D tag or its name), MVC files and discs keep their own.
+- **Frame packed 3D: video offset in ms**, one for each frame-packed mode: NVIDIA (0 by default), AMD, Intel (100 by default) and 1920x2205 (0 by default). If the lips do not match the sound in 3D full screen, raise the number when the picture is late and lower it when the picture is early. The TV shows a new picture only every 42 ms, so a small change may show no difference.
 
 Other changes from MPC-BE:
 

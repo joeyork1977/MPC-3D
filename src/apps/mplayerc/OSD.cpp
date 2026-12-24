@@ -741,6 +741,10 @@ void COSD::InvalidateBitmapOSD()
 		return;
 	}
 
+	if (GetCurrentThreadId() == ::GetWindowThreadProcessId(m_pMainFrame->GetSafeHwnd(), nullptr)) {
+		UpdateHoverTip(); // the seek bar belongs to the main thread; other threads draw the last one
+	}
+
 	fill_u32(m_BitmapInfo.bmBits, 0xff000000, m_BitmapInfo.bmWidth * m_BitmapInfo.bmHeight);
 
 	DrawMirrorWindows(); // MPC-3D: picture split by the TV
@@ -756,6 +760,7 @@ void COSD::InvalidateBitmapOSD()
 		DrawFlybar();
 	}
 
+	DrawHoverTip();
 	DrawMessage();
 	DrawDebug();
 	// MPC-3D: the 3D menu is part of the OSD bitmap
@@ -765,6 +770,92 @@ void COSD::InvalidateBitmapOSD()
 	m_pMFVMB->SetAlphaBitmap(&m_MFVAlphaBitmap);
 
 	m_pMainFrame->RepaintVideo(m_llSeekPos == m_llSeekStop);
+}
+
+// MPC-3D: the time under the pointer on the seek bar
+bool COSD::UpdateHoverTip()
+{
+	CStringW text;
+	CPoint pt;
+	CPoint ptCursor;
+	if (m_pWnd && !m_bMenu3DVisible && ::GetCursorPos(&ptCursor)) {
+		CRect rcView;
+		m_pWnd->GetWindowRect(&rcView);
+		const int split = m_pMainFrame->GetFullscreenSplit();
+		if (split || (m_bSeekBarVisible && UpdateMirrorBarsRect())) {
+			// the main window's bars. Split picture: not where a menu or a dialog of the player covers them
+			if (!split || ::GetAncestor(::WindowFromPoint(ptCursor), GA_ROOT) == m_pMainFrame->GetSafeHwnd()) {
+				CRect rcBar;
+				if (m_pMainFrame->GetSeekBar().GetHoverTip(ptCursor, text, rcBar)) {
+					pt.SetPoint(ptCursor.x - rcView.left, rcBar.top - rcView.top);
+				}
+			}
+		} else if (m_bSeekBarVisible && m_llSeekStop > 0 && AfxGetAppSettings().fUseTimeTooltip) {
+			// the OSD's own seek bar
+			const CPoint p(ptCursor.x - rcView.left, ptCursor.y - rcView.top);
+			const __int64 w = (__int64)m_rectSlider.Width() - SliderCursorWidth;
+			if (w > 0 && m_rectSeekBar.PtInRect(p)) {
+				text = ReftimeToString2(std::clamp(m_llSeekStop * (p.x - m_rectSlider.left) / w, 0ll, m_llSeekStop), false);
+				pt.SetPoint(p.x, m_rectSeekBar.top);
+			}
+		}
+	}
+
+	CAutoLock Lock(&m_Lock);
+	if (text == m_strHoverTip && (text.IsEmpty() || pt == m_ptHoverTip)) {
+		return false;
+	}
+	m_strHoverTip = text;
+	m_ptHoverTip = pt;
+	return true;
+}
+
+// the pointer moved over the bar: 30 times a second at most (the bars' own refresh draws a move that is left out here)
+void COSD::RefreshHoverTip()
+{
+	const ULONGLONG now = GetTickCount64();
+	if (now - m_tHoverTip >= 33 && UpdateHoverTip()) {
+		m_tHoverTip = now;
+		InvalidateBitmapOSD();
+	}
+}
+
+void COSD::DrawHoverTip()
+{
+	if (m_strHoverTip.IsEmpty() || !m_BitmapInfo.bmBits) {
+		return;
+	}
+
+	LOGFONTW lf = {};
+	lf.lfPitchAndFamily = DEFAULT_PITCH | FF_SWISS;
+	lf.lfHeight = -m_pMainFrame->ScaleY(13);
+	lf.lfQuality = ANTIALIASED_QUALITY;
+	wcscpy_s(lf.lfFaceName, LF_FACESIZE, L"Segoe UI");
+	CFont font;
+	if (!font.CreateFontIndirectW(&lf)) {
+		return;
+	}
+	CFont* pOldFont = m_MemDC.SelectObject(&font);
+
+	CRect rcText;
+	m_MemDC.DrawText(m_strHoverTip, &rcText, DT_CALCRECT | DT_SINGLELINE | DT_NOPREFIX);
+	CRect rc(0, 0, rcText.Width() + 2 * m_pMainFrame->ScaleX(6), rcText.Height() + 2 * m_pMainFrame->ScaleY(3));
+	const int margin = m_pMainFrame->ScaleX(4);
+	const int x = std::max(margin, std::min((int)m_ptHoverTip.x - rc.Width() / 2, m_rectWnd.Width() - rc.Width() - margin));
+	const int y = std::max(0, (int)m_ptHoverTip.y - rc.Height() - m_pMainFrame->ScaleY(10));
+	rc.MoveToXY(x, y);
+
+	CBrush brush(RGB(43, 43, 43));
+	CPen pen(PS_SOLID, 1, RGB(118, 118, 118));
+	CBrush* pOldBrush = m_MemDC.SelectObject(&brush);
+	CPen* pOldPen = m_MemDC.SelectObject(&pen);
+	m_MemDC.Rectangle(rc);
+	m_MemDC.SelectObject(pOldPen);
+	m_MemDC.SelectObject(pOldBrush);
+
+	m_MemDC.SetTextColor(RGB(255, 255, 255));
+	m_MemDC.DrawText(m_strHoverTip, &rc, DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
+	m_MemDC.SelectObject(pOldFont);
 }
 
 // MPC-3D: NVIDIA frame packing: the bars of the main window, laid out behind the exclusive fullscreen window at the same place
@@ -970,6 +1061,8 @@ bool COSD::OnMouseMove(UINT nFlags, CPoint point)
 				}
 				m_bSeekBarVisible = true;
 				InvalidateBitmapOSD();
+			} else {
+				RefreshHoverTip();
 			}
 			return true;
 		}
@@ -987,6 +1080,8 @@ bool COSD::OnMouseMove(UINT nFlags, CPoint point)
 				}
 				m_bSeekBarVisible = true;
 				InvalidateBitmapOSD();
+			} else {
+				RefreshHoverTip();
 			}
 		} else if (m_rectFlyBar.PtInRect(point)) {
 			bRet = true;

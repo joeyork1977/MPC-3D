@@ -171,6 +171,11 @@ void CPPageDVD::DoDataExchange(CDataExchange* pDX)
 	DDX_Check(pDX, IDC_CHECK_BD_MENU, m_bBDShowMenu);
 	DDX_Check(pDX, IDC_CHECK_BD_PLAYER_SUBS, m_bBDPlayerSubtitles);
 	DDX_Check(pDX, IDC_CHECK_STEREO3D_KEEP_SOURCE, m_bStereo3DKeepSource);
+	if (GetDlgItem(IDC_EDIT_3DOFFSET_NVIDIA)) { // not in an older language file
+		DDX_Text(pDX, IDC_EDIT_3DOFFSET_NVIDIA, m_iOffsetNVIDIA);
+		DDX_Text(pDX, IDC_EDIT_3DOFFSET_AMD, m_iOffsetAMD);
+		DDX_Text(pDX, IDC_EDIT_3DOFFSET_CUSTOM, m_iOffsetCustom);
+	}
 }
 
 void CPPageDVD::UpdateLCIDList()
@@ -218,6 +223,9 @@ BOOL CPPageDVD::OnInitDialog()
 	m_bBDShowMenu		= s.bBDShowMenu;
 	m_bBDPlayerSubtitles = s.bBDPlayerSubtitles;
 	m_bStereo3DKeepSource = s.bStereo3DKeepSource;
+	m_iOffsetNVIDIA		= s.iStereo3DOffsetNVIDIA;
+	m_iOffsetAMD		= s.iStereo3DOffsetAMD;
+	m_iOffsetCustom		= s.iStereo3DOffsetCustom;
 
 	UpdateData(FALSE);
 
@@ -264,6 +272,18 @@ BOOL CPPageDVD::OnApply()
 	s.bBDShowMenu		= !!m_bBDShowMenu;
 	s.bBDPlayerSubtitles = !!m_bBDPlayerSubtitles;
 	s.bStereo3DKeepSource = !!m_bStereo3DKeepSource;
+
+	const int maxOffset = CAppSettings::STEREO3D_OFFSET_MAX;
+	m_iOffsetNVIDIA = std::clamp(m_iOffsetNVIDIA, -maxOffset, maxOffset);
+	m_iOffsetAMD    = std::clamp(m_iOffsetAMD, -maxOffset, maxOffset);
+	m_iOffsetCustom = std::clamp(m_iOffsetCustom, -maxOffset, maxOffset);
+	if (m_iOffsetNVIDIA != s.iStereo3DOffsetNVIDIA || m_iOffsetAMD != s.iStereo3DOffsetAMD || m_iOffsetCustom != s.iStereo3DOffsetCustom) {
+		s.iStereo3DOffsetNVIDIA = m_iOffsetNVIDIA;
+		s.iStereo3DOffsetAMD    = m_iOffsetAMD;
+		s.iStereo3DOffsetCustom = m_iOffsetCustom;
+		AfxGetMainFrame()->ApplyStereo3DOffsets(); // heard and seen at once
+	}
+	UpdateData(FALSE);
 
 	AfxGetMainFrame()->SetClosedCaptions(s.bClosedCaptions);
 

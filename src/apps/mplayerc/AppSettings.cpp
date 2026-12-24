@@ -767,6 +767,9 @@ void CAppSettings::ResetSettings()
 	iStereo3DSubtitles = 0;
 	iStereo3DSubtitleDepth = 0;
 	iStereo3DPerEye = STEREO3D_PEREYE_AUTO;
+	iStereo3DOffsetNVIDIA = 0;
+	iStereo3DOffsetAMD = STEREO3D_OFFSET_AMD_DEFAULT;
+	iStereo3DOffsetCustom = 0;
 	bStereo3DKeepSource = false; // when on, only used for files in which no layout is detected (MainFrm GetEffectiveStereo3DSource)
 	iFramePackedPrevRenderer = -1;
 	bFramePackedPrevMvc = false;
@@ -1436,6 +1439,9 @@ void CAppSettings::LoadSettings(bool bForce/* = false*/)
 	profile.ReadInt(IDS_R_SETTINGS, IDS_RS_STEREO3D_SUBTITLEMODE, iStereo3DSubtitles, 0, 3);
 	profile.ReadInt(IDS_R_SETTINGS, IDS_RS_STEREO3D_SUBTITLEDEPTH, iStereo3DSubtitleDepth, -20, 60);
 	profile.ReadInt(IDS_R_SETTINGS, IDS_RS_STEREO3D_PEREYE, iStereo3DPerEye, STEREO3D_PEREYE_AUTO, STEREO3D_PEREYE_OFF);
+	profile.ReadInt(IDS_R_SETTINGS, IDS_RS_STEREO3D_OFFSET_NVIDIA, iStereo3DOffsetNVIDIA, -STEREO3D_OFFSET_MAX, STEREO3D_OFFSET_MAX);
+	profile.ReadInt(IDS_R_SETTINGS, IDS_RS_STEREO3D_OFFSET_AMD, iStereo3DOffsetAMD, -STEREO3D_OFFSET_MAX, STEREO3D_OFFSET_MAX);
+	profile.ReadInt(IDS_R_SETTINGS, IDS_RS_STEREO3D_OFFSET_CUSTOM, iStereo3DOffsetCustom, -STEREO3D_OFFSET_MAX, STEREO3D_OFFSET_MAX);
 	if (!bStereo3DKeepSource) {
 		iStereo3DSource = STEREO3D_SRC_AUTO;
 		iStereo3DSubtitles = 0;
@@ -1834,6 +1840,9 @@ void CAppSettings::SaveSettings()
 	profile.WriteInt(IDS_R_SETTINGS, IDS_RS_STEREO3D_SUBTITLEMODE, bStereo3DKeepSource ? iStereo3DSubtitles : 0);
 	profile.WriteInt(IDS_R_SETTINGS, IDS_RS_STEREO3D_SUBTITLEDEPTH, iStereo3DSubtitleDepth);
 	profile.WriteInt(IDS_R_SETTINGS, IDS_RS_STEREO3D_PEREYE, iStereo3DPerEye);
+	profile.WriteInt(IDS_R_SETTINGS, IDS_RS_STEREO3D_OFFSET_NVIDIA, iStereo3DOffsetNVIDIA);
+	profile.WriteInt(IDS_R_SETTINGS, IDS_RS_STEREO3D_OFFSET_AMD, iStereo3DOffsetAMD);
+	profile.WriteInt(IDS_R_SETTINGS, IDS_RS_STEREO3D_OFFSET_CUSTOM, iStereo3DOffsetCustom);
 	profile.WriteInt(IDS_R_SETTINGS, IDS_RS_FRAMEPACKED_PREV_RENDERER, iFramePackedPrevRenderer);
 	profile.WriteBool(IDS_R_SETTINGS, IDS_RS_FRAMEPACKED_PREV_MVC, bFramePackedPrevMvc);
 

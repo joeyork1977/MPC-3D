@@ -53,6 +53,9 @@ public:
 	BOOL m_bBDShowMenu = TRUE;
 	BOOL m_bBDPlayerSubtitles = FALSE;
 	BOOL m_bStereo3DKeepSource = FALSE;
+	int m_iOffsetNVIDIA = 0; // ms
+	int m_iOffsetAMD    = 0;
+	int m_iOffsetCustom = 0;
 
 	enum { IDD = IDD_PPAGEDVD};
 

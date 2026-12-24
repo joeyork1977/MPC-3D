@@ -118,6 +118,10 @@ public:
 	REFERENCE_TIME GetPosReal() const { return m_posreal; }
 	BOOL HasDuration() const { return m_stop > 0; }
 
+	// MPC-3D: the text of the time tooltip for a point of the screen, and where the bar is there. False: the point is not on the bar.
+	bool GetHoverTip(CPoint ptScreen, CString& text, CRect& rcBar);
+	CString GetTooltipTime(const REFERENCE_TIME pos);
+
 	void HideToolTip();
 	void UpdateToolTipPosition(CPoint point);
 	void UpdateToolTipText();

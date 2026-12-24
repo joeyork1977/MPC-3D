@@ -1865,6 +1865,9 @@
 #define IDC_CHECK_BD_MENU               22054
 #define IDC_CHECK_BD_PLAYER_SUBS        22055
 #define IDC_CHECK_STEREO3D_KEEP_SOURCE  22056
+#define IDC_EDIT_3DOFFSET_NVIDIA        22057
+#define IDC_EDIT_3DOFFSET_AMD           22058
+#define IDC_EDIT_3DOFFSET_CUSTOM        22059
 
 // Next default values for new objects
 //
@@ -1872,7 +1875,7 @@
 #ifndef APSTUDIO_READONLY_SYMBOLS
 #define _APS_NEXT_RESOURCE_VALUE        44135
 #define _APS_NEXT_COMMAND_VALUE         1204
-#define _APS_NEXT_CONTROL_VALUE         22057
+#define _APS_NEXT_CONTROL_VALUE         22060
 #define _APS_NEXT_SYMED_VALUE           24044
 #endif
 #endif

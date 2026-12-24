@@ -648,6 +648,11 @@ public:
 	// 0 Auto (from the 3D mode and the detected layout), 1 always side by side, 2 always over/under, 3 off
 	int				iStereo3DPerEye;
 	enum { STEREO3D_PEREYE_AUTO = 0, STEREO3D_PEREYE_SBS, STEREO3D_PEREYE_TB, STEREO3D_PEREYE_OFF };
+	// video offset of the frame packed modes in full screen, ms: how much earlier the picture is sent, to match the sound
+	int				iStereo3DOffsetNVIDIA;
+	int				iStereo3DOffsetAMD;
+	int				iStereo3DOffsetCustom;
+	enum { STEREO3D_OFFSET_MAX = 500 };
 	bool			bStereo3DKeepSource; // keep the source / subtitle layout picked by hand for the next files (otherwise Auto after opening a new file)
 
 	// Fullscreen

@@ -2009,7 +2009,12 @@ STDMETHODIMP_(bool) CDX9AllocatorPresenter::Paint(bool fAll)
 	HANDLE lockOwner = nullptr;
 	if (fAll) {
 		// Only sync to refresh when redrawing all
+		const LONGLONG llVBlank = GetPerfCounter();
 		bool bTest = WaitForVBlank(bWaited, lockOwner);
+		if (bWS) {
+			CWinStereoPresenter::Perf(CWinStereoPresenter::PerfDraw, (llVBlank - StartPaint) / 10000.0);
+			CWinStereoPresenter::Perf(CWinStereoPresenter::PerfVBlank, (GetPerfCounter() - llVBlank) / 10000.0);
+		}
 		ASSERT(bTest == bDoVSyncInPresent);
 		if (!bDoVSyncInPresent) {
 			LONGLONG Time = GetPerfCounter();
@@ -2279,6 +2284,7 @@ HRESULT CDX9AllocatorPresenter::WinStereoPresent(bool bVSync)
 			}
 			Sleep(0);
 		}
+		CWinStereoPresenter::Perf(CWinStereoPresenter::PerfGpu9, (GetPerfCounter() - llStart) / 10000.0);
 	}
 	return m_WinStereo.Present(m_hWSShared[0], m_hWSShared[1], bVSync);
 }

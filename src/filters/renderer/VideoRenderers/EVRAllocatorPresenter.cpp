@@ -2054,6 +2054,22 @@ void CEVRAllocatorPresenter::RenderThread()
 									SyncOffset = (nsSampleTime - llClockTime);
 								}
 
+								if (IsWinStereo()) {
+									// MPC-3D: in 3D a frame needs some time to the screen: draw it earlier
+									if (const LONGLONG llAdvance = m_WinStereo.GetAdvance()) {
+										// the user's offset: the difference to the one with which picture and sound match
+										const LONGLONG llShift = (m_Stereo3DSets.iOffsetWS - STEREO3D_OFFSET_AMD_DEFAULT) * 10000LL;
+										m_WinStereo.SetFrameDue(CurrentCounter + nsSampleTime - llClockTime - llShift);
+										SyncOffset -= llAdvance + llShift;
+									}
+								} else if (IsNV3DMode()) {
+									if (m_bIsFullscreen) {
+										SyncOffset -= m_Stereo3DSets.iOffsetNV * 10000LL;
+									}
+								} else if (IsFramePackedCustom() && (m_bIsFullscreen || CWinStereoPresenter::IsPlayerFullscreen())) {
+									SyncOffset -= m_Stereo3DSets.iOffsetCustom * 10000LL;
+								}
+
 								//LONGLONG SyncOffset = nsSampleTime - llClockTime;
 								TRACE_EVR("EVR: SyncOffset: %I64d SampleFrame: %I64d ClockFrame: %I64d\n", SyncOffset, TimePerFrame!=0 ? nsSampleTime/TimePerFrame : 0, TimePerFrame!=0 ? llClockTime /TimePerFrame : 0);
 								if (SampleDuration > 1 && !m_DetectedLock) {
@@ -2085,6 +2101,10 @@ void CEVRAllocatorPresenter::RenderThread()
 
 								LONGLONG VSyncOffset0 = 0;
 								bool bDoVSyncCorrection = false;
+								if (IsWinStereo()) {
+									CWinStereoPresenter::Perf(CWinStereoPresenter::PerfLate, -SyncOffset / 10000.0);
+									CWinStereoPresenter::Perf(CWinStereoPresenter::PerfQueue, nSamplesLeft);
+								}
 								if ((SyncOffset < -(TimePerFrame + TimePerFrameMargin0 - TimePerFrameMargin1)) && nSamplesLeft > 0) { // Only drop if we have something else to display at once
 									// Drop frame
 									TRACE_EVR("EVR: Dropped frame\n");
@@ -2092,6 +2112,9 @@ void CEVRAllocatorPresenter::RenderThread()
 									bStepForward = true;
 									++m_nDroppedUpdate;
 									NextSleepTime = 0;
+									if (IsWinStereo()) {
+										CWinStereoPresenter::Perf(CWinStereoPresenter::PerfDropped, -SyncOffset / 10000.0);
+									}
 									//VSyncOffset0 = (-SyncOffset) - VSyncTime;
 									//VSyncOffset0 = (-SyncOffset) - VSyncTime + TimePerFrameMargin1;
 									//m_LastPredictedSync = VSyncOffset0;

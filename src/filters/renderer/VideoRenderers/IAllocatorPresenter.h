@@ -124,6 +124,8 @@ struct SubpicSettings {
 	bool  bAllowDrop         = true;
 };
 
+enum { STEREO3D_OFFSET_AMD_DEFAULT = 100 }; // ms: the picture and the sound match (measured on Radeon graphics)
+
 struct Stereo3DSettings {
 	int   iMode      = SUBPIC_STEREO_NONE;
 	int   iTransform = STEREO3D_AsIs; // not saved
@@ -141,6 +143,10 @@ struct Stereo3DSettings {
 	// the mouse pointer drawn by the renderer (the system pointer is hidden): in window pixels (m_windowRect), drawn into each eye
 	bool  bPointer  = false;          // not saved
 	POINT ptPointer = {};             // not saved
+	// ms, frame packed modes in fullscreen: how much earlier the picture is sent (NVIDIA, Windows stereo, custom resolution)
+	int   iOffsetNV     = 0;          // not saved here
+	int   iOffsetWS     = STEREO3D_OFFSET_AMD_DEFAULT; // not saved here
+	int   iOffsetCustom = 0;          // not saved here
 };
 
 enum {

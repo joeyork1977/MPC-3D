@@ -406,6 +406,21 @@ HACCEL HandlerForCreateAcceleratorTable(std::vector<ACCEL>& Accel)
 		}
 	}
 
+	// MPC-3D: the audio delay keys (+ and - of the number pad) also on the main keys, for keyboards without a number pad
+	auto AddKey = [&Accel](const WORD cmd, const WORD keyPad, const WORD keyMain) {
+		const auto it = std::find_if(Accel.cbegin(), Accel.cend(), [&](const ACCEL& a) { return a.cmd == cmd && a.key == keyPad; });
+		if (it == Accel.cend() || std::any_of(Accel.cbegin(), Accel.cend(), [&](const ACCEL& a) { return a.key == keyMain; })) {
+			return; // the user gave the command or the key another use
+		}
+		ACCEL a = *it;
+		a.key = keyMain;
+		Accel.emplace_back(a);
+		a.fVirt |= FSHIFT; // "+" is Shift and "=" on many keyboards
+		Accel.emplace_back(a);
+	};
+	AddKey(ID_PLAY_AUDIODELAY_PLUS, VK_ADD, VK_OEM_PLUS);
+	AddKey(ID_PLAY_AUDIODELAY_MINUS, VK_SUBTRACT, VK_OEM_MINUS);
+
 	return CreateAcceleratorTableW(Accel.data(), Accel.size());
 }
 
