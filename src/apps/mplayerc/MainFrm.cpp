@@ -5242,6 +5242,7 @@ void CMainFrame::OnFilePostOpenMedia(std::unique_ptr<OpenMediaData>& pOMD)
 	// MPC-3D: the source layout (side by side / top-bottom) is detected now that the splitter exists, and the renderer
 	// transform and layout are pushed before the first frame is shown.
 	DetectStereo3DSource();
+	m_bStereo3DMvcActive = !!bMvcActive; // FillStereo3DSource() needs it
 	rs.Stereo3DSets.iTransform = GetStereo3DTransform(s.iStereo3DMode, bMvcActive);
 	rs.Stereo3DSets.bSwapLR = s.bStereo3DSwapLR;
 	FillStereo3DSource(rs.Stereo3DSets);
@@ -5249,7 +5250,6 @@ void CMainFrame::OnFilePostOpenMedia(std::unique_ptr<OpenMediaData>& pOMD)
 		m_pCAP->SetStereo3DSettings(&rs.Stereo3DSets);
 	}
 	ShowStereo3DSourceOSD(false);
-	m_bStereo3DMvcActive = !!bMvcActive;
 	// MPC-3D: a 3D source the MPC video decoder plays in 2D (only the base view), named "Mono" next to Auto in the menu
 	m_bStereo3DMvcUndecoded = !bMvcActive && FindFilter(__uuidof(CMPCVideoDecFilter), m_pGB) && HasMvcSourceStream();
 	UpdateFullscreenSplit();
@@ -9208,6 +9208,8 @@ void CMainFrame::FillStereo3DSource(Stereo3DSettings& sets) const
 	sets.iSubtitleMode = (s.iStereo3DSubtitles == STEREO3D_SUBS_AUTO && !m_bSubtitlePictureBased) ? STEREO3D_SUBS_WHOLE : s.iStereo3DSubtitles;
 	sets.iSubtitleDepth = s.iStereo3DSubtitleDepth;
 
+	sets.bStackedEyes = m_bStereo3DMvcActive && (s.iStereo3DMode == STEREO3D_OVERUNDER || s.iStereo3DMode == STEREO3D_HALFOVERUNDER);
+
 	sets.iOffsetNV = s.iStereo3DOffsetNVIDIA;
 	sets.iOffsetWS = s.iStereo3DOffsetAMD;
 	sets.iOffsetCustom = s.iStereo3DOffsetCustom;
@@ -12840,6 +12842,20 @@ CSize CMainFrame::GetVideoSize()
 		if (arxy.cx > 0 && arxy.cy > 0) {
 			// the AR of the stacked frame is W:2H, per eye it is twice as wide
 			arxy.cx *= 2;
+		}
+	}
+
+	// Full side by side is a picture twice as wide as the film (3840x1080). Only a screen of that shape shows it so. On any other the
+	// TV stretches each half to the whole screen, so the picture has the shape of one eye, as the over/under modes have.
+	if (iMode3D == STEREO3D_SBS_FULL && m_pCAP && s.m_VRSettings.iVideoRenderer == VIDRNDT_EVR_CP) {
+		const CWnd* pWnd = IsD3DFullScreenMode() ? (const CWnd*)m_pFullscreenWnd : this;
+		MONITORINFO mi = { sizeof(mi) };
+		if (::GetMonitorInfoW(::MonitorFromWindow(pWnd->GetSafeHwnd(), MONITOR_DEFAULTTONEAREST), &mi)) {
+			const CRect rcScreen(mi.rcMonitor);
+			if (rcScreen.Width() < 3 * rcScreen.Height()) {
+				wh.cx /= 2;
+				arxy.cx = std::max(1L, arxy.cx / 2);
+			}
 		}
 	}
 

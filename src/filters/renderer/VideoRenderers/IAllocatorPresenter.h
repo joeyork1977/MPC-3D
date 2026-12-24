@@ -140,6 +140,9 @@ struct Stereo3DSettings {
 	// picture: the OSD bitmap and the pointer are then drawn once in each half (STEREO3D_OSDSPLIT_*). The MPC-3D side by side
 	// output draws them per eye anyway.
 	int   iOsdSplit = 0;              // not saved
+	// the frame has both eyes one above the other and is shown as it is (Over/Under of a Blu-ray 3D): disc menus and
+	// subtitles are drawn once per eye
+	bool  bStackedEyes = false;       // not saved
 	// the mouse pointer drawn by the renderer (the system pointer is hidden): in window pixels (m_windowRect), drawn into each eye
 	bool  bPointer  = false;          // not saved
 	POINT ptPointer = {};             // not saved

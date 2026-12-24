@@ -42,6 +42,12 @@ BOOL CPlayerStatusBar::Create(CWnd* pParentWnd)
 		return FALSE;
 	}
 
+	using PFN_GetDpiForWindow = UINT(WINAPI*)(HWND);
+	if (const auto pfn = (PFN_GetDpiForWindow)GetProcAddress(GetModuleHandleW(L"user32.dll"), "GetDpiForWindow")) {
+		m_iCreateDPI = (int)pfn(m_hWnd);
+	}
+	DLog(L"CPlayerStatusBar::Create() : DPI %d, height %d", m_iCreateDPI, (int)m_sizeDefault.cy);
+
 	ScaleFontInternal();
 
 	return TRUE;
@@ -60,7 +66,8 @@ BOOL CPlayerStatusBar::PreCreateWindow(CREATESTRUCT& cs)
 CSize CPlayerStatusBar::CalcFixedLayout(BOOL bStretch, BOOL bHorz)
 {
 	CSize ret = __super::CalcFixedLayout(bStretch, bHorz);
-	ret.cy = m_pMainFrame->ScaleSystemToMonitorY(ret.cy);
+	// MPC-3D: the height is the one of the display on which the bar was made, not always the main display
+	ret.cy = m_iCreateDPI ? MulDiv(ret.cy, m_pMainFrame->ScaleY(96), m_iCreateDPI) : m_pMainFrame->ScaleSystemToMonitorY(ret.cy);
 	return ret;
 }
 

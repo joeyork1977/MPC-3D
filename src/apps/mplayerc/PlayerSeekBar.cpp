@@ -39,6 +39,12 @@ BOOL CPlayerSeekBar::Create(CWnd* pParentWnd)
 {
 	VERIFY(CDialogBar::Create(pParentWnd, IDD_PLAYERSEEKBAR, WS_CHILD | WS_VISIBLE | CBRS_ALIGN_BOTTOM, IDD_PLAYERSEEKBAR));
 
+	using PFN_GetDpiForWindow = UINT(WINAPI*)(HWND);
+	if (const auto pfn = (PFN_GetDpiForWindow)GetProcAddress(GetModuleHandleW(L"user32.dll"), "GetDpiForWindow")) {
+		m_iCreateDPI = (int)pfn(m_hWnd);
+	}
+	DLog(L"CPlayerSeekBar::Create() : DPI %d, height %d", m_iCreateDPI, (int)m_sizeDefault.cy);
+
 	ModifyStyleEx(WS_EX_LAYOUTRTL, WS_EX_NOINHERITLAYOUT);
 
 	m_tooltip.Create(this, TTS_NOPREFIX | TTS_ALWAYSTIP);
@@ -75,7 +81,8 @@ BOOL CPlayerSeekBar::PreCreateWindow(CREATESTRUCT& cs)
 CSize CPlayerSeekBar::CalcFixedLayout(BOOL bStretch, BOOL bHorz)
 {
 	CSize ret = __super::CalcFixedLayout(bStretch, bHorz);
-	ret.cy = m_pMainFrame->ScaleSystemToMonitorY(ret.cy);
+	// MPC-3D: the height is the one of the display on which the bar was made, not always the main display
+	ret.cy = m_iCreateDPI ? MulDiv(ret.cy, m_pMainFrame->ScaleY(96), m_iCreateDPI) : m_pMainFrame->ScaleSystemToMonitorY(ret.cy);
 	return ret;
 }
 

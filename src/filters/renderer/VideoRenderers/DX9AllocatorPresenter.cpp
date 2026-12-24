@@ -1586,6 +1586,13 @@ STDMETHODIMP CDX9AllocatorPresenter::EnablePreviewModeInitialization()
 	return S_OK;
 }
 
+// the upper (0) or lower (1) half
+static CRect HalfRect(const CRect& rc, const int half)
+{
+	const int yMid = rc.top + rc.Height() / 2;
+	return half ? CRect(rc.left, yMid, rc.right, rc.bottom) : CRect(rc.left, rc.top, rc.right, yMid);
+}
+
 STDMETHODIMP_(bool) CDX9AllocatorPresenter::Paint(bool fAll)
 {
 	if (m_bPendingResetDevice) {
@@ -1666,7 +1673,12 @@ STDMETHODIMP_(bool) CDX9AllocatorPresenter::Paint(bool fAll)
 		// paint subtitles on the backbuffer
 		CComPtr<ISubPic> pSubPic;
 		if (m_bEnableSubPic && LookupCurrentSubPic(pSubPic)) {
-			if (!IsSBSTBSource()) {
+			if (!bStereoEye && m_Stereo3DSets.bStackedEyes && m_Stereo3DSets.iMode == SUBPIC_STEREO_NONE) {
+				// both eyes one above the other (left on top): once in each half, with the depth offset of the disc
+				for (int half = 0; half < 2; half++) {
+					AlphaBltSubPic(pSubPic, HalfRect(rcWnd, half), HalfRect(rcVid, half), half ? -xSubtitlesOffset : xSubtitlesOffset, true);
+				}
+			} else if (!IsSBSTBSource()) {
 				// 2D, MVC and stacked frames: one picture drawn whole, with the depth offset of the disc
 				AlphaBltSubPic(pSubPic, rcWnd, rcVid, xSubtitlesOffset);
 			} else {
@@ -1736,7 +1748,13 @@ STDMETHODIMP_(bool) CDX9AllocatorPresenter::Paint(bool fAll)
 		}
 
 		// Blu-ray menu graphics, over the video frame (same place in both eyes)
-		DrawMenuOverlay(rcVid);
+		if (!bStereoEye && (m_Stereo3DSets.bStackedEyes || m_Stereo3DSets.iTransform == STEREO3D_HalfOverUnder_to_Interlace)) {
+			// both eyes one above the other
+			DrawMenuOverlay(HalfRect(rcVid, 0));
+			DrawMenuOverlay(HalfRect(rcVid, 1));
+		} else {
+			DrawMenuOverlay(rcVid);
+		}
 
 		if (m_bAlphaBitmapEnable && m_pAlphaBitmapTexture) {
 			const int xOffsetInPixels = 4;

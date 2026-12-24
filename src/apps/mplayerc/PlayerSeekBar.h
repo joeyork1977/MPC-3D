@@ -131,6 +131,7 @@ public:
 
 	virtual BOOL Create(CWnd* pParentWnd);
 	virtual CSize CalcFixedLayout(BOOL bStretch, BOOL bHorz) override;
+	int m_iCreateDPI = 0; // DPI of the window when it was made, 0: unknown
 
 	BOOL OnPlayStop(UINT nID);
 

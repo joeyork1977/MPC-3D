@@ -65,6 +65,7 @@ public:
 	virtual BOOL Create(CWnd* pParentWnd);
 	virtual BOOL PreCreateWindow(CREATESTRUCT& cs);
 	virtual CSize CalcFixedLayout(BOOL bStretch, BOOL bHorz);
+	int m_iCreateDPI = 0; // DPI of the window when it was made, 0: unknown
 
 	void ScaleFont();
 	void SetMenu();

@@ -2191,7 +2191,9 @@ HRESULT CDX9RenderingEngine::AlphaBlt(RECT* pSrc, RECT* pDst, IDirect3DTexture9*
 	hr = m_pDevice9->SetTextureStageState(0, D3DTSS_ALPHAARG1, D3DTA_TEXTURE);
 
 	hr = m_pDevice9->SetSamplerState(0, D3DSAMP_MAGFILTER, D3DTEXF_POINT);
-	hr = m_pDevice9->SetSamplerState(0, D3DSAMP_MINFILTER, D3DTEXF_POINT);
+	// MPC-3D: squeezed into the picture of one eye: average the lines, leaving every other one out cuts parts off the letters
+	const bool bShrink = dst.Width() < src.Width() || dst.Height() < src.Height();
+	hr = m_pDevice9->SetSamplerState(0, D3DSAMP_MINFILTER, bShrink ? D3DTEXF_LINEAR : D3DTEXF_POINT);
 	hr = m_pDevice9->SetSamplerState(0, D3DSAMP_MIPFILTER, D3DTEXF_NONE);
 
 	hr = m_pDevice9->SetSamplerState(0, D3DSAMP_ADDRESSU, D3DTADDRESS_CLAMP);

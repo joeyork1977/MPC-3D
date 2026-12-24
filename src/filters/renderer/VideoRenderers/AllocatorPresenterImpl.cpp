@@ -291,7 +291,8 @@ int CAllocatorPresenterImpl::GetStereoSubtitlesOffset(REFERENCE_TIME rtNow)
 			&& m_Stereo3DSets.iTransform != STEREO3D_TopBottom_to_SBS_Full
 			&& m_Stereo3DSets.iTransform != STEREO3D_TopBottom_to_SBS_Half
 			&& m_Stereo3DSets.iTransform != STEREO3D_TopBottom_to_FramePacked
-			&& m_Stereo3DSets.iTransform != STEREO3D_TopBottom_to_WinStereo) {
+			&& m_Stereo3DSets.iTransform != STEREO3D_TopBottom_to_WinStereo
+			&& !m_Stereo3DSets.bStackedEyes) {
 		return 0;
 	}
 

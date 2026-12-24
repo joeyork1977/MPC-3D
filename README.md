@@ -50,7 +50,7 @@ Auto through Over-under are MPC-BE's own modes (MPC-3D renamed them: MPC-BE call
 | **Frame packed (NVIDIA 3D Vision)** | True HDMI 1.4a frame-packed signal with the 3D flag, 1920x1080 per eye | NVIDIA GPU, the 3D Vision stereo driver, exclusive full screen | Any HDMI 1.4a 3D TV |
 | **Frame packed (custom 1920x2205 resolution)** | The frame-packing layout drawn by the player at 1920x2205, in a custom display mode | Any GPU (AMD, Intel, NVIDIA), a custom 1920x2205 mode created once, a display that switches to 3D from the timing alone | Many projectors |
 | **Frame packed (AMD, Intel before 12th Gen)** | True HDMI 1.4a frame-packed signal with the 3D flag, through Windows' own stereo 3D | AMD graphics (tested); Intel only before 12th Gen Core; not NVIDIA | Any HDMI 1.4a 3D TV |
-| **Side by side, full (3840x1080)** | Left eye on the left half, right eye on the right half, full resolution each | A display that accepts 3840x1080 SBS | SBS-capable displays |
+| **Side by side, full (3840x1080)** | Left eye on the left half, right eye on the right half, full resolution each. On a normal 16:9 screen it fills the screen like the half mode | A display that accepts 3840x1080 SBS, or a TV or projector set to its own SBS 3D mode | SBS-capable displays |
 | **Side by side, half (1920x1080)** | Both eyes squeezed horizontally into one 1920x1080 picture | A TV or projector set to its own SBS 3D mode | Passive TVs and similar |
 
 The existing **Over-under, full** and **Over-under, half** modes are the top-bottom equivalents of the side-by-side modes.
