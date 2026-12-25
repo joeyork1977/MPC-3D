@@ -410,6 +410,7 @@ public:
 		TIMER_PAUSED_REFRESH,        // a paused video lost its picture to a renderer device reset: show it again once the resets have stopped
 		TIMER_NV3D_PAUSED_PAINT,     // NVIDIA frame packed fullscreen: keep presenting a paused frame so 3D Vision switches the TV to 3D
 		TIMER_NV3D_RECOVER,          // NVIDIA frame packed fullscreen: the TV dropped the 1080p 3D mode (an AV receiver or the TV switched on or off): set 3D up again
+		TIMER_FRAME_CHECK,           // after a change of the scaling or the display mode: do the title bar and the menu have the right size
 		TIMER_FSSPLIT                // fullscreen picture split by the TV: moves the pointer drawn per eye, refreshes the per-eye bars
 	};
 
@@ -597,6 +598,11 @@ protected:
 	// Forces the display mode of the frame packed outputs (1920x1080 or 1920x2205 at 23.976 / 24 Hz) and reports it in strOSD.
 	bool ApplyFramePackedDispMode(CString& strOSD, bool* pbChanged = nullptr);
 	void RestoreFramePackedDispMode();
+	void StartFrameCheck();
+	void OnFrameCheckTimer();
+	int m_nFrameCheckTicks = 0;
+	int m_nFrameCheckRepairs = 0;
+	bool m_bFrameCheckMoving = false; // the window keeps its size when the scaling changes now
 	// Frame packed modes shrink the desktop of their monitor and Windows moves other applications' windows away and never back.
 	// CaptureWindowPositions() runs just before such a display mode change (NV / custom: ApplyFramePackedDispMode, Windows stereo: the
 	// renderer's WM_WINSTEREO_FS), ScheduleWindowPositionRestore() when the desktop mode is given back. The restore runs from a timer

@@ -2500,10 +2500,88 @@ BOOL CMainFrame::OnQueryEndSession()
 	return TRUE;
 }
 
+// MPC-3D: frame packed 3D changes the display mode and with it the scaling. Windows tells a window about the new scaling only when the
+// window is moved after that. On the way back from 3D the window has its old place already before the mode changes, so it kept the
+// scaling of the 3D mode (title and buttons cut off, tiny menu). Look for that for two seconds and move the window a little.
+void CMainFrame::StartFrameCheck()
+{
+	m_nFrameCheckTicks = 0;
+	m_nFrameCheckRepairs = 0;
+	SetTimer(TIMER_FRAME_CHECK, 200, nullptr);
+}
+
+void CMainFrame::OnFrameCheckTimer()
+{
+	typedef UINT (WINAPI *PFN_GetDpiForWindow)(HWND);
+	typedef BOOL (WINAPI *PFN_AdjustWindowRectExForDpi)(LPRECT, DWORD, BOOL, DWORD, UINT);
+	static const HMODULE hUser = GetModuleHandleW(L"user32.dll");
+	static const auto pGetDpiForWindow = (PFN_GetDpiForWindow)GetProcAddress(hUser, "GetDpiForWindow");
+	static const auto pAdjustWindowRectExForDpi = (PFN_AdjustWindowRectExForDpi)GetProcAddress(hUser, "AdjustWindowRectExForDpi");
+
+	if (++m_nFrameCheckTicks >= 10 || !pGetDpiForWindow || !pAdjustWindowRectExForDpi) {
+		KillTimer(TIMER_FRAME_CHECK);
+	}
+	if (!pGetDpiForWindow || !pAdjustWindowRectExForDpi || !IsWindowVisible() || IsIconic() || m_bFullScreen || IsD3DFullScreenMode()
+			|| !(GetStyle() & WS_CAPTION)) {
+		return;
+	}
+
+	typedef HRESULT (WINAPI *PFN_GetDpiForMonitor)(HMONITOR, int, UINT*, UINT*);
+	static const HMODULE hShcore = LoadLibraryW(L"shcore.dll");
+	static const auto pGetDpiForMonitor = hShcore ? (PFN_GetDpiForMonitor)GetProcAddress(hShcore, "GetDpiForMonitor") : nullptr;
+
+	UINT dpi = pGetDpiForWindow(m_hWnd);
+	UINT dpiMonitor = dpi;
+	UINT dpiMonitorY = dpi;
+	if (!pGetDpiForMonitor || FAILED(pGetDpiForMonitor(MonitorFromWindow(m_hWnd, MONITOR_DEFAULTTONEAREST), 0 /*MDT_EFFECTIVE_DPI*/, &dpiMonitor, &dpiMonitorY))) {
+		dpiMonitor = dpi;
+	}
+	const bool bMenu = ::GetMenu(m_hWnd) != nullptr;
+	CRect rcNeed;
+	pAdjustWindowRectExForDpi(&rcNeed, GetStyle(), bMenu, GetExStyle(), dpiMonitor);
+	CRect rcWnd;
+	GetWindowRect(&rcWnd);
+	CPoint ptClient(0, 0);
+	ClientToScreen(&ptClient);
+	const int nHave = ptClient.y - rcWnd.top;
+	const int nNeed = -rcNeed.top;
+	const bool bWrong = dpi != dpiMonitor || ScaleX(96) != (int)dpi || nHave < nNeed * 8 / 10 || nHave > nNeed * 15 / 10;
+	if (m_nFrameCheckTicks == 1 || m_nFrameCheckTicks == 10 || bWrong) {
+		DLog(L"CMainFrame::OnFrameCheckTimer() : check %d: scaling of the monitor %u, of the window %u, of the player %d, menu %d, title and menu bar %d high, should be %d%s",
+			m_nFrameCheckTicks, dpiMonitor, dpi, ScaleX(96), bMenu, nHave, nNeed, bWrong ? L": wrong" : L"");
+	}
+	if (bWrong && m_nFrameCheckRepairs < 3) {
+		m_nFrameCheckRepairs++;
+		const UINT flags = SWP_NOZORDER | SWP_NOOWNERZORDER | SWP_NOACTIVATE;
+		if (dpi != dpiMonitor && !IsZoomed()) {
+			m_bFrameCheckMoving = true;
+			if (m_nFrameCheckRepairs == 1) {
+				SetWindowPos(nullptr, rcWnd.left + 1, rcWnd.top, 0, 0, flags | SWP_NOSIZE);
+			} else {
+				SetWindowPos(nullptr, rcWnd.left + 8, rcWnd.top + 8, rcWnd.Width() - 16, rcWnd.Height() - 16, flags);
+			}
+			SetWindowPos(nullptr, rcWnd.left, rcWnd.top, rcWnd.Width(), rcWnd.Height(), flags | SWP_FRAMECHANGED);
+			m_bFrameCheckMoving = false;
+			dpi = pGetDpiForWindow(m_hWnd);
+			DLog(L"CMainFrame::OnFrameCheckTimer() : moved the window, its scaling is now %u", dpi);
+		}
+		if (ScaleX(96) != (int)dpi || m_nFrameCheckRepairs > 1) {
+			OnDpiChanged(MAKEWPARAM(dpi, dpi), (LPARAM)(RECT*)&rcWnd);
+		}
+		SetWindowPos(nullptr, 0, 0, 0, 0, flags | SWP_NOSIZE | SWP_NOMOVE | SWP_FRAMECHANGED);
+		DrawMenuBar();
+		RecalcLayout();
+		ptClient.SetPoint(0, 0);
+		ClientToScreen(&ptClient);
+		DLog(L"CMainFrame::OnFrameCheckTimer() : scaled again, title and menu bar now %d high, player %d", ptClient.y - rcWnd.top, ScaleX(96));
+	}
+}
+
 LRESULT CMainFrame::OnDpiChanged(WPARAM wParam, LPARAM lParam)
 {
 	const int dpix = LOWORD(wParam);
 	const int dpiy = HIWORD(wParam);
+	DLog(L"CMainFrame::OnDpiChanged() : %d -> %d", ScaleX(96), dpix);
 	OverrideDPI(dpix, dpiy);
 	if (m_OSD) {
 		m_OSD.OverrideDPI(dpix, dpiy);
@@ -2551,7 +2629,7 @@ LRESULT CMainFrame::OnDpiChanged(WPARAM wParam, LPARAM lParam)
 		SetColorMenu();
 	}
 
-	if (!m_bFullScreenChangingMode) {
+	if (!m_bFullScreenChangingMode && !m_bFrameCheckMoving) {
 		MoveWindow(reinterpret_cast<RECT*>(lParam));
 	}
 	RecalcLayout();
@@ -3368,6 +3446,9 @@ void CMainFrame::OnTimer(UINT_PTR nIDEvent)
 		break;
 		case TIMER_WINPOS_RESTORE:
 			OnWindowPositionTimer();
+			break;
+		case TIMER_FRAME_CHECK:
+			OnFrameCheckTimer();
 			break;
 		case TIMER_WINSTEREO_WINDOW:
 			OnWinStereoWindowTimer();
@@ -14379,6 +14460,7 @@ void CMainFrame::RestoreFramePackedDispMode()
 		SetDispMode(m_dmFPPrev, m_strFPMonitor, TRUE, TRUE);
 	}
 
+	StartFrameCheck();
 	ScheduleWindowPositionRestore(); // once the desktop has settled, not now: the display change arrives asynchronously
 }
 
