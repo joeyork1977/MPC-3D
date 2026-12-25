@@ -20,6 +20,8 @@
 
 #pragma once
 
+#include <atomic>
+#include <mutex>
 #include <ExtLib/BaseClasses/streams.h>
 #include <mmdeviceapi.h>
 #include <audioclient.h>
@@ -51,7 +53,8 @@ class __declspec(uuid("601D2A2B-9CDE-40bd-8650-0485E3522727"))
 	, public IMpcAudioRendererFilter
 {
 	CCritSec          m_csResampler;
-	CCritSec          m_csRender;
+	std::recursive_mutex m_csRender;
+	std::atomic<int> m_nRenderThreadWaiters = 0; // threads that wait for the render thread (see RenderWasapiBuffer)
 	CCritSec          m_csProps;
 	CCritSec          m_csCheck;
 	CCritSec          m_csAudioClock;

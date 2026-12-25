@@ -2210,6 +2210,7 @@ void CEVRAllocatorPresenter::RenderThread()
 								// Ensure that the renderer is properly updated after seeking when paused
 								SubPicSetTime();
 								Paint(false);
+								DLog(L"CEVRAllocatorPresenter::RenderThread() : paused, new picture shown (surface %u, %I64d ms)", m_iCurSurface, nsSampleTime / 10000);
 							}
 							NextSleepTime = int(SampleDuration / 10000 - 2);
 						}

@@ -487,6 +487,7 @@ private:
 	// Stereo 3D "Frame packed (NVIDIA 3D Vision)": forced 1920x1080 @ 23/24 Hz display mode
 	bool IsFramePackedNV() const;
 	void NV3DCheckForeground();
+	bool m_bNV3DEnteredPaused = false; // NVIDIA 3D fullscreen was entered with the video paused; until it plays again
 	bool m_bNV3DOwnForeground = false; // the player was the active program in this NVIDIA 3D fullscreen
 	// Stereo 3D "Frame packed (custom 1920x2205 resolution)": the HDMI frame packed layout as a normal display mode,
 	// switched to while fullscreen. Shares ApplyFramePackedDispMode/RestoreFramePackedDispMode with the NV mode.

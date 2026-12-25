@@ -592,10 +592,12 @@ DWORD WINAPI CMpcAudioRenderer::RenderThreadEntryPoint(LPVOID lpParameter)
 HRESULT CMpcAudioRenderer::StopRendererThread()
 {
 	if (m_hRenderThread) {
+		m_nRenderThreadWaiters++;
 		SetEvent(m_hStopRenderThreadEvent);
 		if (WaitForSingleObject(m_hRenderThread, 1000) == WAIT_TIMEOUT) {
 			TerminateThread(m_hRenderThread, 0xDEAD);
 		}
+		m_nRenderThreadWaiters--;
 
 		CloseHandle(m_hRenderThread);
 		m_hRenderThread = nullptr;
@@ -610,8 +612,10 @@ HRESULT CMpcAudioRenderer::StartRendererThread()
 		m_hRenderThread = ::CreateThread(nullptr, 0, RenderThreadEntryPoint, (LPVOID)this, 0, &m_nThreadId);
 		return m_hRenderThread ? S_OK : E_FAIL;
 	} else if (m_bThreadPaused) {
+		m_nRenderThreadWaiters++;
 		SetEvent(m_hResumeEvent);
 		WaitForSingleObject(m_hWaitResumeEvent, INFINITE);
+		m_nRenderThreadWaiters--;
 	}
 
 	return S_OK;
@@ -625,8 +629,10 @@ HRESULT CMpcAudioRenderer::PauseRendererThread()
 
 	// Pause the render thread
 	if (m_hRenderThread) {
+		m_nRenderThreadWaiters++;
 		SetEvent(m_hPauseEvent);
 		WaitForSingleObject(m_hWaitPauseEvent, INFINITE);
+		m_nRenderThreadWaiters--;
 		return S_OK;
 	}
 
@@ -1933,7 +1939,7 @@ HRESULT CMpcAudioRenderer::CreateAudioClient(const BOOL bForceUseDefaultDevice/*
 HRESULT CMpcAudioRenderer::CheckAudioClient(const WAVEFORMATEX *pWaveFormatEx)
 {
 	CAutoLock cAutoLock(&m_csCheck);
-	CAutoLock cRenderLock(&m_csRender);
+	std::lock_guard cRenderLock(m_csRender);
 
 	DLog(L"CMpcAudioRenderer::CheckAudioClient()");
 
@@ -1957,9 +1963,9 @@ again:
 	auto ReleaseAudio = [this](const bool bFull = false) {
 		m_pSyncClock->UnSlave();
 
-		m_csRender.Unlock();
+		m_csRender.unlock();
 		PauseRendererThread();
-		m_csRender.Lock();
+		m_csRender.lock();
 
 		m_bIsAudioClientStarted = false;
 
@@ -2866,7 +2872,7 @@ HRESULT CMpcAudioRenderer::ReinitializeAudioDevice(BOOL bFullInitialization/* = 
 
 	PauseRendererThread();
 
-	CAutoLock cRenderLock(&m_csRender);
+	std::lock_guard cRenderLock(m_csRender);
 
 	if (m_bIsAudioClientStarted && m_pAudioClient) {
 		m_pAudioClient->Stop();
@@ -3007,10 +3013,19 @@ void CMpcAudioRenderer::FillPauseWhiteNoise(BYTE* pData, UINT32 nBytes)
 
 HRESULT CMpcAudioRenderer::RenderWasapiBuffer()
 {
-	CheckPointer(m_pRenderClient, S_OK);
-	CheckPointer(m_pWaveFormatExOutput, S_OK);
+	// MPC-3D: a thread that holds m_csRender can be waiting for this one to pause, resume or stop (ReleaseDevice() 3 s after a pause).
+	// Waiting for the lock here then blocked both for good, so go back to the events instead: they are looked at next.
+	std::unique_lock cRenderLock(m_csRender, std::defer_lock);
+	while (!cRenderLock.try_lock()) {
+		if (m_nRenderThreadWaiters > 0) {
+			DLog(L"CMpcAudioRenderer::RenderWasapiBuffer() : skipped, another thread waits for the render thread");
+			return S_OK;
+		}
+		Sleep(1);
+	}
 
-	CAutoLock cRenderLock(&m_csRender);
+	CheckPointer(m_pRenderClient, S_OK); // under the lock: ReleaseDevice() can have released it meanwhile
+	CheckPointer(m_pWaveFormatExOutput, S_OK);
 
 	HRESULT hr = S_OK;
 
@@ -3175,7 +3190,7 @@ void CMpcAudioRenderer::WasapiFlush()
 
 HRESULT CMpcAudioRenderer::EndFlush()
 {
-	CAutoLock cRenderLock(&m_csRender);
+	std::lock_guard cRenderLock(m_csRender);
 
 	WasapiFlush();
 
@@ -3310,7 +3325,7 @@ void CMpcAudioRenderer::EndReleaseTimer()
 	// MPC-3D: wait for a running timer callback outside m_csRender: ReleaseDevice() takes that lock, so waiting while holding it deadlocked
 	HANDLE hTimer = nullptr;
 	{
-		CAutoLock cRenderLock(&m_csRender);
+		std::lock_guard cRenderLock(m_csRender);
 		hTimer = m_hReleaseTimerHandle;
 		m_hReleaseTimerHandle = nullptr;
 	}
@@ -3321,7 +3336,7 @@ void CMpcAudioRenderer::EndReleaseTimer()
 
 void CMpcAudioRenderer::ReleaseDevice()
 {
-	CAutoLock cRenderLock(&m_csRender);
+	std::lock_guard cRenderLock(m_csRender);
 
 	if (m_filterState == State_Running) {
 		// MPC-3D: a timer started while paused fired after playback started again (pause, seek, play in quick succession).

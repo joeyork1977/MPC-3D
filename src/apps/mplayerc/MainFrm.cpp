@@ -3619,6 +3619,7 @@ void CMainFrame::OnTimer(UINT_PTR nIDEvent)
 			// and not when Esc paused it and left fullscreen
 			if (m_eMediaLoadState == MLS_LOADED && GetMediaState() != State_Running
 					&& !(m_bEscPausedDisc && !IsD3DFullScreenMode() && !m_bFullScreen)
+					&& !m_bNV3DEnteredPaused // nor when it was paused before 3D fullscreen was entered
 					&& !(m_bNV3DRecoverReenter || m_bNV3DRecoverVerify || m_bNV3DRecoverPlay || m_bNV3DRecoverPaused)) {
 				SendMessageW(WM_COMMAND, ID_PLAY_PLAY);
 			}
@@ -10046,6 +10047,7 @@ void CMainFrame::OnViewOptions()
 void CMainFrame::OnPlayPlay()
 {
 	m_bEscPausedDisc = false;
+	m_bNV3DEnteredPaused = false;
 	if (m_eMediaLoadState == MLS_CLOSED) {
 		m_bfirstPlay = false;
 		OpenCurPlaylistItem();
@@ -13272,6 +13274,8 @@ void CMainFrame::ToggleD3DFullscreen(bool fSwitchScreenResWhenHasTo)
 			// Set the fullscreen display mode
 			CString strFramePackedOSD;
 			const bool bFramePacked = IsFramePackedNV() || IsFramePackedCustom();
+			m_bNV3DEnteredPaused = IsFramePackedNV() && m_eMediaLoadState == MLS_LOADED && GetMediaState() == State_Paused
+								   && !(m_pBDNav && m_pBDNav->IsMenuVisible()) && !m_bNV3DRecoverReenter;
 			if (bFramePacked) {
 				// forced 1920x1080 @ 23/24 Hz (custom resolution mode: 1920x2205), before the renderer's device goes fullscreen
 				ApplyFramePackedDispMode(strFramePackedOSD);
@@ -13492,6 +13496,11 @@ void CMainFrame::NV3DCheckForeground()
 	}
 	DLog(L"CMainFrame::NV3DCheckForeground() : '%s' of process %u is active on this monitor, 3D ends", cls, pid);
 	m_bNV3DOwnForeground = false;
+	// pause first, as Esc does: the window can be hidden behind that program (not in a disc menu, see PreTranslateMessage)
+	if (m_eMediaLoadState == MLS_LOADED && !(m_pBDNav && m_pBDNav->IsMenuVisible())) {
+		m_bEscPausedDisc = !!m_pBDNav;
+		SendMessageW(WM_COMMAND, ID_PLAY_PAUSE);
+	}
 	PostMessageW(WM_COMMAND, ID_VIEW_FULLSCREEN);
 }
 
@@ -13581,13 +13590,7 @@ void CMainFrame::RefreshPausedPicture()
 	if (FAILED(m_pMC->GetState(0, &fs)) || fs != State_Paused || FAILED(m_pMS->GetCurrentPosition(&rtPos))) {
 		return;
 	}
-	if (m_pBDNav) {
-		// not stopped as a file is: a seek to the same place, as the 3D recovery does in the window
-		DLog(L"CMainFrame::RefreshPausedPicture() : disc, %I64d ms", rtPos / 10000);
-		SeekTo(rtPos, false);
-		return;
-	}
-	DLog(L"CMainFrame::RefreshPausedPicture() : %I64d", rtPos);
+	DLog(L"CMainFrame::RefreshPausedPicture() : %s %I64d ms", m_pBDNav ? L"disc" : L"file", rtPos / 10000);
 	m_pMC->Stop();
 	m_pMS->SetPositions(&rtPos, AM_SEEKING_AbsolutePositioning, nullptr, AM_SEEKING_NoPositioning);
 	m_pMC->Pause();
@@ -20976,6 +20979,7 @@ void CMainFrame::CloseMedia(BOOL bNextIsOpened/* = FALSE*/)
 
 	UpdateFullscreenSplit(true); // the bars, the pointer and the OSD window back to normal
 	m_bEscPausedDisc = false;
+	m_bNV3DEnteredPaused = false;
 	m_bStereo3DMvcActive = false;
 	m_bStereo3DMvcUndecoded = false;
 
