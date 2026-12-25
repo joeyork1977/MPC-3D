@@ -20,6 +20,7 @@
  */
 
 #include "stdafx.h"
+#include <Dbt.h>
 
 #include "MainFrm.h"
 #include <IMPC3DOverlay.h>
@@ -218,6 +219,7 @@ BEGIN_MESSAGE_MAP(CMainFrame, CFrameWnd)
 	ON_MESSAGE(WM_INFO_NO_3DVISION, OnInfoNo3DVision)
 	ON_MESSAGE(WM_INFO_NO_FPCUSTOM, OnInfoNoFramePackedCustom)
 	ON_MESSAGE(WM_INFO_WINSTEREO, OnInfoWinStereo)
+	ON_MESSAGE(WM_DEVICECHANGE, OnDeviceChangeMsg)
 	ON_MESSAGE(WM_FPWATCHDOG_PING, OnFPWatchdogPing)
 	ON_MESSAGE(WM_WINSTEREO_FS, OnWinStereoFS)
 	ON_MESSAGE(WM_RUN_ON_UI, OnRunOnUI)
@@ -1520,9 +1522,13 @@ BOOL CMainFrame::PreTranslateMessage(MSG* pMsg)
 			const bool bEscapeNotAssigned = !AssignedKeyToCmd(VK_ESCAPE);
 			if (bEscapeNotAssigned
 					&& (m_bFullScreen || IsD3DFullScreenMode())) {
-				// MPC-3D: Windows stereo takes a second or two to leave the 3D mode: pause first, or the video runs on unseen meanwhile
-				const bool bPauseFirst = m_bWinStereoControls && m_eMediaLoadState == MLS_LOADED;
+				// MPC-3D: the frame packed modes take a second or two to leave 3D: pause first, or the video runs on unseen meanwhile
+				// (NVIDIA, custom resolution: not in a disc menu, there is no place to keep and its picture could not be fetched again)
+				const bool bPauseFirst = m_eMediaLoadState == MLS_LOADED
+										 && (m_bWinStereoControls
+											 || ((IsFramePackedNV() || IsFramePackedCustom()) && !(m_pBDNav && m_pBDNav->IsMenuVisible())));
 				if (bPauseFirst) {
+					m_bEscPausedDisc = m_pBDNav && !m_bWinStereoControls;
 					const REFERENCE_TIME rtBefore = GetPos();
 					SendMessageW(WM_COMMAND, ID_PLAY_PAUSE);
 					OnViewFullscreen();
@@ -2637,6 +2643,11 @@ void CMainFrame::OnActivateApp(BOOL bActive, DWORD dwThreadID)
 		if (bActive) {
 			if (!m_bInOptions) {
 				SetWindowPos(&wndTopMost, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+				if (const HWND hScreen = CWinStereoPresenter::GetScreenWindow()) {
+					LASTINPUTINFO li = { sizeof(li) };
+					GetLastInputInfo(&li);
+					DLog(L"CMainFrame::OnActivateApp() : active window %p, 3D screen %p, last mouse or key input %u ms ago", ::GetForegroundWindow(), hScreen, GetTickCount() - li.dwTime);
+				}
 			}
 		} else {
 			const CAppSettings& s = AfxGetAppSettings();
@@ -3386,6 +3397,9 @@ void CMainFrame::OnTimer(UINT_PTR nIDEvent)
 				m_OSD.RefreshMirrorBars(); // the time, position and buttons of the bars shown over the picture
 			}
 			break;
+		case TIMER_WINSTEREO_LINK:
+			OnWinStereoLinkTimer();
+			break;
 		case TIMER_WINSTEREO_REPAINT:
 			if (--m_nWinStereoRepaints <= 0 || m_eMediaLoadState != MLS_LOADED || !IsFramePackedWin()) {
 				KillTimer(TIMER_WINSTEREO_REPAINT);
@@ -3421,6 +3435,9 @@ void CMainFrame::OnTimer(UINT_PTR nIDEvent)
 		}
 		case TIMER_NV3D_RECOVER: {
 			KillTimer(TIMER_NV3D_RECOVER);
+			if (m_bWinStereoLink) {
+				break; // the monitor is away: TIMER_WINSTEREO_LINK goes on from here
+			}
 			if (m_nFPPlayStage) {
 				if (m_eMediaLoadState != MLS_LOADED || !m_pMC) {
 					m_nFPPlayStage = 0;
@@ -3595,7 +3612,9 @@ void CMainFrame::OnTimer(UINT_PTR nIDEvent)
 		case TIMER_BDNAV_RESUME:
 			KillTimer(TIMER_BDNAV_RESUME);
 			// not while the 3D recovery keeps the disc paused (TIMER_NV3D_RECOVER plays again once 3D is back)
+			// and not when Esc paused it and left fullscreen
 			if (m_eMediaLoadState == MLS_LOADED && GetMediaState() != State_Running
+					&& !(m_bEscPausedDisc && !IsD3DFullScreenMode() && !m_bFullScreen)
 					&& !(m_bNV3DRecoverReenter || m_bNV3DRecoverVerify || m_bNV3DRecoverPlay || m_bNV3DRecoverPaused)) {
 				SendMessageW(WM_COMMAND, ID_PLAY_PLAY);
 			}
@@ -9689,6 +9708,7 @@ void CMainFrame::UpdateWinStereoControls(bool bForceOff/* = false*/)
 			FlyBarSetPos(); // hidden: the OSD draws its own
 			ShowControls(s.nCS, false);
 			SetTimer(TIMER_WINSTEREO_CONTROLS, 100, nullptr);
+			WatchWinStereoMonitor();
 		} else {
 			KillTimer(TIMER_WINSTEREO_CONTROLS);
 			if (bLoaded && (s.ShowOSD.Enable || s.bShowDebugInfo)) {
@@ -10012,6 +10032,7 @@ void CMainFrame::OnViewOptions()
 
 void CMainFrame::OnPlayPlay()
 {
+	m_bEscPausedDisc = false;
 	if (m_eMediaLoadState == MLS_CLOSED) {
 		m_bfirstPlay = false;
 		OpenCurPlaylistItem();
@@ -12911,6 +12932,13 @@ CSize CMainFrame::GetVideoSize()
 
 void CMainFrame::ToggleFullscreen(bool fToNearest, bool fSwitchScreenResWhenHasTo)
 {
+	if (m_bWinStereoLink && !m_bWinStereoLinkToggle) {
+		DLog(L"CMainFrame::ToggleFullscreen() : by the user while the link to the display recovers: the recovery ends, paused");
+		m_bWinStereoLink = false;
+		KillTimer(TIMER_WINSTEREO_LINK);
+		m_bNV3DRecoverPlay = m_bNV3DRecoverPaused = m_bWinStereoLost = false;
+		m_rtNV3DRecoverPos = -1;
+	}
 	UpdateWinStereoControls(true); // MPC-3D: the bars and messages back to normal; the next 3D screen sets them up again
 
 	if (IsD3DFullScreenMode()) {
@@ -13501,12 +13529,21 @@ void CMainFrame::CheckElevatedPrograms(bool bOnlyIfNotShown)
 // a seek in the paused video does not bring it back). Stop, seek to the same position and pause again prerolls the frame anew.
 void CMainFrame::RefreshPausedPicture()
 {
-	if (!m_pMC || !m_pMS || m_eMediaLoadState != MLS_LOADED || m_bAudioOnly || m_pBDNav || GetPlaybackMode() != PM_FILE) {
+	if (!m_pMC || !m_pMS || m_eMediaLoadState != MLS_LOADED || m_bAudioOnly || GetPlaybackMode() != PM_FILE) {
 		return;
+	}
+	if (m_pBDNav && (!m_bEscPausedDisc || m_pBDNav->IsMenuVisible() || m_bFullScreen || IsD3DFullScreenMode())) {
+		return; // a disc: only the film, after Esc paused it and left fullscreen (never while the 3D device can change)
 	}
 	OAFilterState fs = State_Stopped;
 	REFERENCE_TIME rtPos = 0;
 	if (FAILED(m_pMC->GetState(0, &fs)) || fs != State_Paused || FAILED(m_pMS->GetCurrentPosition(&rtPos))) {
+		return;
+	}
+	if (m_pBDNav) {
+		// not stopped as a file is: a seek to the same place, as the 3D recovery does in the window
+		DLog(L"CMainFrame::RefreshPausedPicture() : disc, %I64d ms", rtPos / 10000);
+		SeekTo(rtPos, false);
 		return;
 	}
 	DLog(L"CMainFrame::RefreshPausedPicture() : %I64d", rtPos);
@@ -13862,6 +13899,156 @@ LRESULT CMainFrame::OnWinStereoFS(WPARAM wParam, LPARAM lParam)
 // Windows stereo 3D status posted by the renderer's DXGI presenter (it cannot reach the OSD itself). kind 0: the display has no
 // Windows stereo modes (the left eye is shown in 2D); kind 1: the display was switched to a stereo mode (rate * 1000 in wParam >> 8,
 // size in lParam).
+// Windows stereo: notes the monitor of the 3D screen and asks Windows to report monitors that come and go
+void CMainFrame::WatchWinStereoMonitor()
+{
+	static const GUID guidMonitor = { 0xE6F07B5F, 0xEE97, 0x4A90, { 0xB0, 0x76, 0x33, 0xF5, 0x7B, 0xF4, 0xEA, 0xA7 } }; // GUID_DEVINTERFACE_MONITOR
+
+	m_strWinStereoMonitorPath.Empty();
+	MONITORINFOEXW mi = { sizeof(mi) };
+	DISPLAY_DEVICEW dd = { sizeof(dd) };
+	if (GetMonitorInfoW(MonitorFromWindow(CWinStereoPresenter::GetScreenWindow(), MONITOR_DEFAULTTONEAREST), &mi)
+			&& EnumDisplayDevicesW(mi.szDevice, 0, &dd, EDD_GET_DEVICE_INTERFACE_NAME)) {
+		m_strWinStereoMonitorPath = dd.DeviceID;
+		GetCurDispMode(m_dmWinStereoScreen, mi.szDevice);
+	}
+	if (!m_hMonitorNotify) {
+		DEV_BROADCAST_DEVICEINTERFACE_W dbi = { sizeof(dbi) };
+		dbi.dbcc_devicetype = DBT_DEVTYP_DEVICEINTERFACE;
+		dbi.dbcc_classguid = guidMonitor;
+		m_hMonitorNotify = RegisterDeviceNotificationW(m_hWnd, &dbi, DEVICE_NOTIFY_WINDOW_HANDLE);
+	}
+	DLog(L"CMainFrame::WatchWinStereoMonitor() : %s '%s' %dx%d @ %d Hz, notification %p", mi.szDevice, m_strWinStereoMonitorPath.GetString(),
+		 m_dmWinStereoScreen.size.cx, m_dmWinStereoScreen.size.cy, m_dmWinStereoScreen.freq, m_hMonitorNotify);
+}
+
+// Windows stereo: an AV receiver or the TV switched off or on makes the link drop. Windows can keep the 3D screen through it, so nothing
+// is lost, but picture and sound are gone for some seconds: pause at once, and play again from 5 s earlier when the monitor is back.
+LRESULT CMainFrame::OnDeviceChangeMsg(WPARAM wParam, LPARAM lParam)
+{
+	if ((wParam == DBT_DEVICEARRIVAL || wParam == DBT_DEVICEREMOVECOMPLETE) && lParam
+			&& ((DEV_BROADCAST_HDR*)lParam)->dbch_devicetype == DBT_DEVTYP_DEVICEINTERFACE) {
+		LPCWSTR pszPath = ((DEV_BROADCAST_DEVICEINTERFACE_W*)lParam)->dbcc_name;
+		const bool bOurs = !m_strWinStereoMonitorPath.IsEmpty() && !m_strWinStereoMonitorPath.CompareNoCase(pszPath);
+		DLog(L"CMainFrame::OnDeviceChangeMsg() : monitor %s '%s'%s, fullscreen %d, media state %d", wParam == DBT_DEVICEARRIVAL ? L"came" : L"went", pszPath,
+			 bOurs ? L" (of the 3D screen)" : L"", m_bFullScreen, (int)GetMediaState());
+		if (bOurs && IsFramePackedWin() && m_eMediaLoadState == MLS_LOADED && (m_bWinStereoLink || m_bFullScreen)) {
+			const ULONGLONG now = GetTickCount64();
+			if (!m_bWinStereoLink) {
+				if (now - m_ullWinStereoLinkStart > 120000) {
+					m_nWinStereoLinkTries = 0;
+				}
+				m_ullWinStereoLinkStart = now;
+				m_bWinStereoLink = true;
+				m_rtWinStereoLinkStopped = -1;
+				m_nFPPlayStage = 0;
+				if (m_bNV3DRecoverReenter || m_bNV3DRecoverVerify) {
+					// dropped again while the last loss was being recovered: paused already, the place is known
+					m_bNV3DRecoverReenter = m_bNV3DRecoverVerify = m_bFPRewindDue = false;
+				} else {
+					FPRecoverPauseNow(L"CMainFrame::OnDeviceChangeMsg() : the link to the display dropped, pausing");
+				}
+			}
+			m_ullWinStereoLinkTick = now;
+			SetTimer(TIMER_WINSTEREO_LINK, 500, nullptr);
+		}
+	}
+	return Default();
+}
+
+void CMainFrame::OnWinStereoLinkTimer()
+{
+	const ULONGLONG now = GetTickCount64();
+	const bool bPlaying = GetMediaState() == State_Running;
+	if (!m_bWinStereoLink || m_eMediaLoadState != MLS_LOADED || !IsFramePackedWin() || (bPlaying && now - m_ullWinStereoLinkStart > 2000)
+			|| now - m_ullWinStereoLinkTick > 300000) {
+		// closed, another 3D mode, the user pressed play, or the display stayed off for 5 minutes
+		DLog(L"CMainFrame::OnWinStereoLinkTimer() : the recovery ends (media state %d)", (int)GetMediaState());
+		KillTimer(TIMER_WINSTEREO_LINK);
+		m_bWinStereoLink = false;
+		m_bNV3DRecoverPlay = m_bNV3DRecoverPaused = m_bNV3DRecoverVerify = m_bWinStereoLost = m_bFPRewound = m_bFPRewindDue = false;
+		m_rtNV3DRecoverPos = -1;
+		return;
+	}
+	if (m_rtWinStereoLinkStopped < 0 && now - m_ullWinStereoLinkStart > 3000) {
+		m_rtWinStereoLinkStopped = GetPos();
+	}
+	if (now - m_ullWinStereoLinkTick < 5000) {
+		return; // still changing; the receiver needs some seconds for its sound too
+	}
+
+	// is the monitor there, and under which name?
+	CString strDevice;
+	for (DWORD i = 0; strDevice.IsEmpty(); i++) {
+		DISPLAY_DEVICEW da = { sizeof(da) };
+		if (!EnumDisplayDevicesW(nullptr, i, &da, 0)) {
+			break;
+		}
+		DISPLAY_DEVICEW dm = { sizeof(dm) };
+		if ((da.StateFlags & DISPLAY_DEVICE_ATTACHED_TO_DESKTOP) && EnumDisplayDevicesW(da.DeviceName, 0, &dm, EDD_GET_DEVICE_INTERFACE_NAME)
+				&& !m_strWinStereoMonitorPath.CompareNoCase(dm.DeviceID)) {
+			strDevice = da.DeviceName;
+		}
+	}
+	if (strDevice.IsEmpty()) {
+		return; // not yet: stays paused
+	}
+
+	// Is the 3D screen still as it was? Windows and the TV bring 3D back by themselves within a second, but at 24 Hz instead of 23.976: that is
+	// fine (one frame is shown twice every 42 s), changing it back would make the TV lose 3D once more.
+	const HWND hScreen = CWinStereoPresenter::GetScreenWindow();
+	MONITORINFOEXW mi = { sizeof(mi) };
+	dispmode cur;
+	const bool bIntact = m_bFullScreen && hScreen && !m_bWinStereoLost
+		&& GetMonitorInfoW(MonitorFromWindow(hScreen, MONITOR_DEFAULTTONEAREST), &mi) && strDevice == mi.szDevice
+		&& GetCurDispMode(cur, strDevice) && cur.size == m_dmWinStereoScreen.size && abs(cur.freq - m_dmWinStereoScreen.freq) <= 1;
+	DLog(L"CMainFrame::OnWinStereoLinkTimer() : %s is back, 3D screen %p on %s, %dx%d @ %d Hz, fullscreen %d, lost %d: %s", strDevice.GetString(), hScreen, mi.szDevice,
+		 cur.size.cx, cur.size.cy, cur.freq, m_bFullScreen, m_bWinStereoLost, bIntact ? L"3D is still on" : L"3D has to be made again");
+
+	// not if the user moved the position meanwhile
+	const bool bRewind = m_bNV3DRecoverPlay && !bPlaying && m_rtNV3DRecoverPos >= 0 && m_rtWinStereoLinkStopped >= 0
+		&& std::abs(GetPos() - m_rtWinStereoLinkStopped) < 10000000;
+
+	if (bIntact) {
+		KillTimer(TIMER_WINSTEREO_LINK);
+		m_bWinStereoLink = false;
+		if (bRewind) {
+			DLog(L"CMainFrame::OnWinStereoLinkTimer() : rewinding, the link dropped at %I64d ms, stopped at %I64d ms", m_rtNV3DRecoverPos / 10000, m_rtWinStereoLinkStopped / 10000);
+			SeekTo(std::max<REFERENCE_TIME>(0, m_rtNV3DRecoverPos - 50000000), false);
+		}
+		m_bFPRewound = true; // (no second time)
+		m_bFPRewindDue = false;
+		m_bNV3DRecoverVerify = true;
+		SetTimer(TIMER_NV3D_RECOVER, 500, nullptr); // plays once the seek has finished
+		return;
+	}
+	if (!m_bFullScreen && ++m_nWinStereoLinkTries > 3) { // counted once for every time it is entered again
+		DLog(L"CMainFrame::OnWinStereoLinkTimer() : giving up, paused");
+		KillTimer(TIMER_WINSTEREO_LINK);
+		m_bWinStereoLink = false;
+		m_bNV3DRecoverPlay = m_bNV3DRecoverPaused = m_bWinStereoLost = false;
+		m_rtNV3DRecoverPos = -1;
+		return;
+	}
+	if (m_bFullScreen) {
+		m_bWinStereoLinkToggle = true;
+		OnViewFullscreen(); // leaves it; entered again below once the desktop has settled
+		m_bWinStereoLinkToggle = false;
+		m_ullWinStereoLinkTick = GetTickCount64();
+		return;
+	}
+	KillTimer(TIMER_WINSTEREO_LINK);
+	m_bWinStereoLink = false;
+	m_bWinStereoLost = false;
+	m_bFPRewound = bRewind;
+	if (bRewind) {
+		SeekTo(std::max<REFERENCE_TIME>(0, m_rtNV3DRecoverPos - 50000000), false); // here in the window, where nothing changes
+	}
+	m_nFPPlayTicks = 0;
+	m_bNV3DRecoverReenter = true;
+	SetTimer(TIMER_NV3D_RECOVER, 200, nullptr); // waits for the seek, enters fullscreen and plays
+}
+
 LRESULT CMainFrame::OnInfoWinStereo(WPARAM wParam, LPARAM lParam)
 {
 	if (AfxGetAppSettings().iStereo3DMode != STEREO3D_FRAMEPACKED_WIN) {
@@ -20747,6 +20934,7 @@ void CMainFrame::CloseMedia(BOOL bNextIsOpened/* = FALSE*/)
 	DLog(L"CMainFrame::CloseMedia() : start");
 
 	UpdateFullscreenSplit(true); // the bars, the pointer and the OSD window back to normal
+	m_bEscPausedDisc = false;
 	m_bStereo3DMvcActive = false;
 	m_bStereo3DMvcUndecoded = false;
 

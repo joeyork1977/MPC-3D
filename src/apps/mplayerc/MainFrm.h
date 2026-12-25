@@ -404,6 +404,7 @@ public:
 		TIMER_WINSTEREO_MONITOR,     // Windows stereo: the window moved to another monitor, repaint so the renderer checks its adapter
 		TIMER_ELEVATED_CHECK,        // frame packed NV / Windows stereo: look for administrator programs on the player's monitor (startup, mode switch, monitor change)
 		TIMER_WINSTEREO_CONTROLS,    // Windows stereo fullscreen: refreshes the bars drawn in the picture, notices when the 3D screen is gone
+		TIMER_WINSTEREO_LINK,        // Windows stereo: the monitor of the 3D screen went or came (AV receiver, TV): once it is back and quiet, rewind and play
 		TIMER_WINSTEREO_REPAINT,     // Windows stereo: the renderer's screen is new or resized (empty), show a paused picture in it
 		TIMER_PAUSED_REFRESH,        // a paused video lost its picture to a renderer device reset: show it again once the resets have stopped
 		TIMER_NV3D_PAUSED_PAINT,     // NVIDIA frame packed fullscreen: keep presenting a paused frame so 3D Vision switches the TV to 3D
@@ -649,6 +650,17 @@ protected:
 	CString		GetStereo3DAutoText() const;
 	void		CheckElevatedPrograms(bool bOnlyIfNotShown);
 	void		RefreshPausedPicture();
+	bool		m_bEscPausedDisc = false; // NVIDIA / custom resolution frame packed: Esc paused a disc and left fullscreen; until it plays again
+	// Windows stereo: an AV receiver or TV switched off and on
+	bool		m_bWinStereoLink = false;       // the link dropped; TIMER_WINSTEREO_LINK owns the recovery until the monitor is back
+	bool		m_bWinStereoLinkToggle = false; // the recovery itself leaves fullscreen (the user leaving it ends the recovery)
+	int			m_nWinStereoLinkTries = 0;
+	ULONGLONG	m_ullWinStereoLinkTick = 0;     // the last change of the link
+	ULONGLONG	m_ullWinStereoLinkStart = 0;
+	REFERENCE_TIME	m_rtWinStereoLinkStopped = -1; // where the video really stopped (it runs on for up to 2 s after the pause)
+	CString		m_strWinStereoMonitorPath;      // device interface path of the monitor of the 3D screen
+	dispmode	m_dmWinStereoScreen;            // its display mode in 3D
+	HDEVNOTIFY	m_hMonitorNotify = nullptr;
 	int			m_nWinStereoRepaints = 0; // paused repaints left (TIMER_WINSTEREO_REPAINT)
 	bool		m_bElevatedWarnShown = false;   // the box was shown in this session
 	bool		m_bElevatedBoxOpen = false;     // the box is open now (no second one)
@@ -1551,6 +1563,9 @@ public:
 	afx_msg LRESULT OnInfoNo3DVision(WPARAM wParam, LPARAM lParam);
 	afx_msg LRESULT OnInfoNoFramePackedCustom(WPARAM wParam, LPARAM lParam);
 	afx_msg LRESULT OnInfoWinStereo(WPARAM wParam, LPARAM lParam);
+	afx_msg LRESULT OnDeviceChangeMsg(WPARAM wParam, LPARAM lParam);
+	void WatchWinStereoMonitor();
+	void OnWinStereoLinkTimer();
 	afx_msg LRESULT OnWinStereoFS(WPARAM wParam, LPARAM lParam);
 	afx_msg LRESULT OnFPWatchdogPing(WPARAM wParam, LPARAM lParam);
 	afx_msg LRESULT OnRunOnUI(WPARAM wParam, LPARAM lParam);

@@ -34,6 +34,7 @@ namespace
 	std::atomic<bool> g_bPlayerFullscreen { false };
 	std::atomic<unsigned> g_nPlayerFullscreenEntries { 0 }; // counts every time the player goes fullscreen
 	const UINT WM_WS_TAKEFOCUS = WM_APP + 0x3D7;
+	const UINT_PTR TIMER_ORDER = 3; // borderless 3D: is the 3D screen still in front of the player's own window
 	const UINT_PTR TIMER_FOREGROUND = 2; // borderless 3D: another program is active, where is its window
 
 	// messages to the UI thread (posted / sent to the child window)
@@ -160,13 +161,26 @@ struct CWinStereoPresenter::Impl
 		}
 
 		ShowWindow(m_hWndChild, SW_HIDE);
-		SetWindowPos(m_hWndPopup, HWND_TOPMOST, cur.dmPosition.x, cur.dmPosition.y, cur.dmPelsWidth, cur.dmPelsHeight, SWP_SHOWWINDOW);
-		SetForegroundWindow(m_hWndPopup);
-		SetFocus(m_hWndPopup);
+		// The next file can start while the user works on another monitor: that program stays active, or the player would get what is typed there.
+		const HWND hFg = GetForegroundWindow();
+		DWORD pidFg = 0;
+		const bool bOther = hFg && GetWindowThreadProcessId(hFg, &pidFg) && pidFg != GetCurrentProcessId()
+			&& MonitorFromWindow(hFg, MONITOR_DEFAULTTONEAREST) != MonitorFromWindow(m_hWndVideo, MONITOR_DEFAULTTONEAREST);
+		SetWindowPos(m_hWndPopup, HWND_TOPMOST, cur.dmPosition.x, cur.dmPosition.y, cur.dmPelsWidth, cur.dmPelsHeight, SWP_SHOWWINDOW | (bOther ? SWP_NOACTIVATE : 0));
+		if (!bOther) {
+			SetForegroundWindow(m_hWndPopup);
+			SetFocus(m_hWndPopup);
+		}
 
 		if (FAILED(CreateSC(m_hWndPopup, mode.Width, mode.Height, !m_bFakeStereo, nullptr))) {
 			return false;
 		}
+		// The player is not active then and gets no message when another program becomes active: look from the start.
+		if (bOther) {
+			DLog(L"CWinStereoPresenter: borderless 3D: process %u stays active on another monitor", pidFg);
+			SetTimer(m_hWndPopup, TIMER_FOREGROUND, 250, nullptr);
+		}
+		SetTimer(m_hWndPopup, TIMER_ORDER, 250, nullptr);
 		DXGI_SWAP_CHAIN_DESC1 d = {};
 		m_pSC->GetDesc1(&d);
 		DLog(L"CWinStereoPresenter: borderless 3D: buffers %ux%u stereo=%d, windowed stereo enabled %d", d.Width, d.Height, d.Stereo, m_pFactory->IsWindowedStereoEnabled());
@@ -181,6 +195,28 @@ struct CWinStereoPresenter::Impl
 		m_nCorrections = 0;
 		m_llAdvance = (LONGLONG)((double)STEREO3D_OFFSET_AMD_DEFAULT * FrameMs() / (1001.0 / 24) * 10000); // 100 ms at 23.976 Hz (measured on Radeon graphics); it is a number of frames
 		return true;
+	}
+
+	// The player's own fullscreen window is black in this mode. After the display had gone and come back it was once in front of the 3D
+	// screen and covered the picture: put the 3D screen directly above it again (under menus and dialogs, nothing is activated).
+	void CheckOrder(HWND hWnd)
+	{
+		if (!m_bBorderless || g_hScreenWnd != hWnd) {
+			KillTimer(hWnd, TIMER_ORDER);
+			return;
+		}
+		const HWND hRoot = GetAncestor(m_hWndVideo, GA_ROOT);
+		for (HWND h = GetWindow(hRoot, GW_HWNDPREV); h; h = GetWindow(h, GW_HWNDPREV)) {
+			if (h == hWnd) {
+				return; // in front, as it should be
+			}
+		}
+		if (!hRoot || hRoot == hWnd || GetEnvironmentVariableW(L"MPC3D_NO_FRONT", nullptr, 0)) { // (test only: leave it covered)
+			return;
+		}
+		const HWND hAbove = GetWindow(hRoot, GW_HWNDPREV);
+		const BOOL ok = SetWindowPos(hWnd, hAbove ? hAbove : HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER);
+		DLog(L"CWinStereoPresenter: borderless 3D: the player's own window was in front of the 3D screen, put back: %d", ok);
 	}
 
 	// Another program is active. On another monitor: 3D goes on. On this one: its window would be hidden behind the 3D screen, so 3D ends.
@@ -253,7 +289,10 @@ struct CWinStereoPresenter::Impl
 	void DisableStereo(const wchar_t* why)
 	{
 		if (!m_bWeEnabled) {
-			RestoreMode();
+			if (!m_strModeSet.empty()) {
+				RestoreMode();
+				KeepWindows(false);
+			}
 			return;
 		}
 		m_bWeEnabled = false;
@@ -313,6 +352,10 @@ struct CWinStereoPresenter::Impl
 				DestroyAll();
 				return 0;
 			case WM_TIMER:
+				if (wParam == TIMER_ORDER) {
+					CheckOrder(hWnd);
+					return 0;
+				}
 				if (wParam == TIMER_FOREGROUND) {
 					CheckForeground(hWnd);
 					return 0;
@@ -928,7 +971,7 @@ struct CWinStereoPresenter::Impl
 			}
 		}
 
-		if (!p.bFullscreen && m_bWeEnabled) {
+		if (!p.bFullscreen && (m_bWeEnabled || !m_strModeSet.empty())) { // (Windows' 3D display mode can be the user's own: the desktop mode is ours)
 			// fullscreen is over: leave the DXGI fullscreen first, then switch the 3D display mode off
 			ReleaseSwapChain();
 			DisableStereo(L"fullscreen left");
@@ -991,10 +1034,13 @@ struct CWinStereoPresenter::Impl
 			}
 		}
 
-		if (want != KindFullscreen && p.bFullscreen && m_bWeEnabled) {
+		if (want != KindFullscreen && p.bFullscreen && (m_bWeEnabled || !m_strModeSet.empty())) {
+			const bool bOurs = m_bWeEnabled;
 			ReleaseSwapChain();
 			DisableStereo(L"no stereo fullscreen");
-			want = KindMono;
+			if (bOurs) {
+				want = KindMono;
+			}
 		}
 
 		if (want != KindFullscreen) {
@@ -1308,6 +1354,7 @@ struct CWinStereoPresenter::Impl
 	double                m_dError = 0;       // smoothed, ms, positive: the picture is late
 	int                   m_nError = 0;
 	ULONGLONG             m_tSyncHold = 0;    // no correction before this tick
+	double                m_dFrameMs = 0;     // how long a frame lasts, 0: unknown (a 30 fps frame: two refreshes of a 60 Hz screen)
 	int                   m_nCorrections = 0; // in a row
 	ULONGLONG             m_tCorrection = 0;
 
@@ -1324,7 +1371,7 @@ struct CWinStereoPresenter::Impl
 		m_tSyncHold = GetTickCount64() + ms;
 	}
 
-	// before a Present(): 1 normal, 0 leave this frame out, 2 show it twice as long
+	// before a Present(): 1 normal, 0 leave this frame out, 2 or 4 (refreshes) show it twice as long
 	int SyncStep(LONGLONG llDue)
 	{
 		if (!llDue || !m_llAdvance) {
@@ -1337,10 +1384,13 @@ struct CWinStereoPresenter::Impl
 		if (step < -T || step > 3 * T) { // the start, a seek
 			HoldSync(1500);
 			m_nCorrections = 0;
+			m_dFrameMs = 0;
 			return 1;
 		}
+		m_dFrameMs = m_dFrameMs > 0 ? m_dFrameMs * 0.9 + step * 0.1 : step;
+		const int nRefreshes = std::clamp((int)std::lround(m_dFrameMs / T), 1, 2); // of a frame
 		const ULONGLONG now = GetTickCount64();
-		if (now < m_tSyncHold || m_nError < 6 || fabs(m_dError) < 0.67 * T) {
+		if (now < m_tSyncHold || m_nError < 6 || fabs(m_dError) < std::max(0.67 * T * nRefreshes, 28.0)) { // a correction moves the picture by a whole frame; nobody sees less than 28 ms
 			return 1;
 		}
 		if (now - m_tCorrection > 30000) {
@@ -1351,7 +1401,7 @@ struct CWinStereoPresenter::Impl
 		}
 		m_nCorrections++;
 		m_tCorrection = now;
-		const int ret = m_dError > 0 ? 0 : 2;
+		const int ret = m_dError > 0 ? 0 : 2 * nRefreshes;
 		DLog(L"CWinStereoPresenter: lip sync: the picture is %.0f ms %s, one frame is %s", fabs(m_dError), ret ? L"early" : L"late", ret ? L"shown twice" : L"left out");
 		HoldSync(1000);
 		return ret;
