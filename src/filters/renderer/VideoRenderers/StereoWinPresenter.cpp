@@ -75,6 +75,7 @@ struct CWinStereoPresenter::Impl
 	// ---- state owned by the UI thread, guarded by m_lock (Present() only try-locks it)
 	std::mutex          m_lock;
 	DWORD               m_dwUIThread = 0;
+	bool                m_bNvidia = false;         // the display is on an NVIDIA card: no Windows stereo there, Windows' 3D display mode is left alone
 	bool                m_bKeepNotified = false;   // the main window was told about the display mode change (see KeepWindows)
 	HWND                m_hWndVideo  = nullptr;
 	HWND                m_hWndChild  = nullptr; // windowed swap chain window (child of the renderer window)
@@ -592,6 +593,7 @@ struct CWinStereoPresenter::Impl
 				 (ad.AdapterLuid.LowPart == luid.LowPart && ad.AdapterLuid.HighPart == luid.HighPart) ? L" <= the D3D9Ex adapter (LUID match)" : L"");
 			if (ad.AdapterLuid.LowPart == luid.LowPart && ad.AdapterLuid.HighPart == luid.HighPart) {
 				m_pAdapter = pAdapter;
+				m_bNvidia = (ad.VendorId == 0x10DE);
 				break;
 			}
 		}
@@ -943,8 +945,12 @@ struct CWinStereoPresenter::Impl
 			// which the user may have switched on (or off) after the player started.
 			ReleaseSwapChain();
 			m_bBorderless = GetEnvironmentVariableW(L"MPC3D_WS_EXCLUSIVE", nullptr, 0) == 0;
-			KeepWindows(true); // before Windows' 3D display mode is switched on and the display mode changes
-			EnableStereo(); // on only while this player is in stereo fullscreen
+			if (m_bNvidia) {
+				DLog(L"CWinStereoPresenter: NVIDIA card, no Windows stereo: Windows' 3D display mode is not touched");
+			} else {
+				KeepWindows(true); // before Windows' 3D display mode is switched on and the display mode changes
+				EnableStereo(); // on only while this player is in stereo fullscreen
+			}
 			FindOutput(strDevice);
 			m_bPrevFullscreen = true;
 			m_bFSSuppressed = false;

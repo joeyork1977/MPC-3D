@@ -78,6 +78,60 @@ namespace {
 	}
 }
 
+// MPC-3D: NVIDIA 3D in a borderless window over the whole screen instead of exclusive fullscreen (the driver can do 3D in windows:
+// NvAPI_Stereo_IsWindowedModeSupported). The environment variable MPC3D_NV_EXCLUSIVE brings exclusive fullscreen back.
+static bool NV3DBorderless()
+{
+	static const bool bBorderless = GetEnvironmentVariableW(L"MPC3D_NV_EXCLUSIVE", nullptr, 0) == 0;
+	return bBorderless;
+}
+
+// Asks NVAPI for the 3D state of the device; bActivate: switches 3D on for it first. For the log only, nothing depends on it.
+static void NV3DLogState(IDirect3DDevice9* pDevice, bool bActivate, LPCWSTR pszWhen)
+{
+	typedef void* (__cdecl* PFN_QI)(UINT);
+	static PFN_QI pfnQI = nullptr;
+	static bool bInit = false;
+	if (!bInit) {
+		bInit = true;
+#ifdef _WIN64
+		if (HMODULE hNvApi = LoadLibraryW(L"nvapi64.dll")) {
+#else
+		if (HMODULE hNvApi = LoadLibraryW(L"nvapi.dll")) {
+#endif
+			pfnQI = (PFN_QI)GetProcAddress(hNvApi, "nvapi_QueryInterface");
+			auto pfnInit = pfnQI ? (int(__cdecl*)())pfnQI(0x0150E828) : nullptr;
+			if (!pfnInit || pfnInit() != 0) {
+				pfnQI = nullptr;
+			}
+		}
+	}
+	if (!pfnQI || !pDevice) {
+		DLog(L"NV3DLogState() : no NVAPI");
+		return;
+	}
+	auto pfnCreate    = (int(__cdecl*)(IUnknown*, void**))pfnQI(0xAC7E37F4);
+	auto pfnDestroy   = (int(__cdecl*)(void*))pfnQI(0x3A153134);
+	auto pfnActivate  = (int(__cdecl*)(void*))pfnQI(0xF6A1AD68);
+	auto pfnActivated = (int(__cdecl*)(void*, BYTE*))pfnQI(0x1FB0BC30);
+	if (!pfnCreate || !pfnDestroy || !pfnActivate || !pfnActivated) {
+		return;
+	}
+	void* hStereo = nullptr;
+	const int rcCreate = pfnCreate(pDevice, &hStereo);
+	int rcActivate = 0;
+	int rcOn = 0;
+	BYTE bOn = 0;
+	if (rcCreate == 0 && hStereo) {
+		if (bActivate) {
+			rcActivate = pfnActivate(hStereo);
+		}
+		rcOn = pfnActivated(hStereo, &bOn);
+		pfnDestroy(hStereo);
+	}
+	DLog(L"NV3DLogState() : %s: handle %d, activate %d, is activated %d (%d)", pszWhen, rcCreate, rcActivate, bOn, rcOn);
+}
+
 void NV3DKeepDeviceOnRelease(bool bKeep)
 {
 	CAutoLock lock(&g_KeptNV3DLock);
@@ -869,6 +923,16 @@ HRESULT CDX9AllocatorPresenter::CreateDevice(CString &_Error)
 		m_d3dpp.BackBufferWidth = m_ScreenSize.cx;
 		m_d3dpp.BackBufferHeight = m_ScreenSize.cy;
 
+		const bool bBorderless = bPlainD3D9 && NV3DBorderless();
+		if (bBorderless) {
+			// the player's fullscreen window covers the monitor and the display mode is the 3D one already
+			m_d3dpp.Windowed = TRUE;
+			m_d3dpp.SwapEffect = D3DSWAPEFFECT_DISCARD;
+			m_d3dpp.BackBufferCount = 1;
+			m_d3dpp.FullScreen_RefreshRateInHz = 0;
+			DLog(L"    => NVIDIA 3D in a borderless window: %dx%d @ %u Hz", m_ScreenSize.cx, m_ScreenSize.cy, m_refreshRate);
+		}
+
 		if (!m_FocusThread) {
 			m_FocusThread = (CFocusThread*)AfxBeginThread(RUNTIME_CLASS(CFocusThread), 0, 0, 0);
 		}
@@ -882,10 +946,10 @@ HRESULT CDX9AllocatorPresenter::CreateDevice(CString &_Error)
 			D3DPRESENT_PARAMETERS pp = {};
 			CComPtr<IDirect3DSwapChain9> pSwapChain;
 			const bool bSame = SUCCEEDED(m_pDevice9->GetSwapChain(0, &pSwapChain)) && SUCCEEDED(pSwapChain->GetPresentParameters(&pp))
-				&& !pp.Windowed && pp.hDeviceWindow == m_d3dpp.hDeviceWindow
+				&& pp.Windowed == m_d3dpp.Windowed && pp.hDeviceWindow == m_d3dpp.hDeviceWindow
 				&& pp.BackBufferWidth == m_d3dpp.BackBufferWidth && pp.BackBufferHeight == m_d3dpp.BackBufferHeight
 				&& pp.BackBufferFormat == m_d3dpp.BackBufferFormat && pp.BackBufferCount == m_d3dpp.BackBufferCount
-				&& pp.FullScreen_RefreshRateInHz == m_d3dpp.FullScreen_RefreshRateInHz
+				&& (bBorderless || pp.FullScreen_RefreshRateInHz == m_d3dpp.FullScreen_RefreshRateInHz)
 				&& m_pDevice9->TestCooperativeLevel() == D3D_OK;
 			if (bSame) {
 				hr = S_OK;
@@ -912,10 +976,13 @@ HRESULT CDX9AllocatorPresenter::CreateDevice(CString &_Error)
 			} else {
 				// plain D3D9: no PRESENTSTATS (Ex-only); the refresh rate is taken from m_d3dpp.FullScreen_RefreshRateInHz
 				hr = m_pD3D9->CreateDevice(
-						m_CurrentAdapter, D3DDEVTYPE_HAL, m_FocusThread->GetFocusWindow(),
+						m_CurrentAdapter, D3DDEVTYPE_HAL, bBorderless ? m_hWnd : m_FocusThread->GetFocusWindow(),
 						GetVertexProcessing() | D3DCREATE_FPU_PRESERVE | D3DCREATE_MULTITHREADED | D3DCREATE_NOWINDOWCHANGES,
 						&m_d3dpp, &m_pDevice9);
-				DLog(L"    => CreateDevice(fullscreen, plain) : %s", S_OK == hr ? L"S_OK" : GetWindowsErrorMessage(hr, m_hD3D9).GetString());
+				DLog(L"    => CreateDevice(fullscreen, plain, borderless %d) : %s", bBorderless, S_OK == hr ? L"S_OK" : GetWindowsErrorMessage(hr, m_hD3D9).GetString());
+				if (SUCCEEDED(hr) && m_pDevice9) {
+					NV3DLogState(m_pDevice9, bBorderless, L"new device");
+				}
 			}
 		}
 
@@ -1851,6 +1918,15 @@ STDMETHODIMP_(bool) CDX9AllocatorPresenter::Paint(bool fAll)
 		}
 
 		NV3DPresent(pBackBuffer);
+		static const void* s_pLoggedDevice = nullptr;
+		static unsigned s_nPresents = 0;
+		if (s_pLoggedDevice != m_pDevice9.p) {
+			s_pLoggedDevice = m_pDevice9.p;
+			s_nPresents = 0;
+		}
+		if (++s_nPresents == 100) {
+			NV3DLogState(m_pDevice9, false, L"after 100 frames");
+		}
 	} else if (bSBS) {
 		const int xSubOffset = GetStereoSubtitlesOffset(m_rtNow);
 		// eye 0 (left) / eye 1 (right) source rects: see GetEyeSrcRects (a 2D frame goes to both halves)
@@ -2366,6 +2442,11 @@ STDMETHODIMP_(bool) CDX9AllocatorPresenter::ResetDevice()
 		D3DPRESENT_PARAMETERS pp = {};
 		if (SUCCEEDED(m_pDevice9->GetSwapChain(0, &pSwapChain)) && SUCCEEDED(pSwapChain->GetPresentParameters(&pp))) {
 			bDeviceIsFullscreen = !pp.Windowed;
+			if (pp.Windowed && NV3DBorderless() && pp.hDeviceWindow == m_hWnd) {
+				// borderless: fine as long as it still has the size of the display mode
+				D3DDISPLAYMODE dm = {};
+				bDeviceIsFullscreen = SUCCEEDED(m_pD3D9->GetAdapterDisplayMode(m_CurrentAdapter, &dm)) && dm.Width == pp.BackBufferWidth && dm.Height == pp.BackBufferHeight;
+			}
 		}
 		if (bDeviceIsFullscreen) {
 			DLog(L"CDX9AllocatorPresenter::ResetDevice() - plain fullscreen device is fine, keep it");

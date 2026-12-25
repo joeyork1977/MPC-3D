@@ -3433,6 +3433,7 @@ void CMainFrame::OnTimer(UINT_PTR nIDEvent)
 			if (bD3DFS) {
 				FPBarsKeepLayout();
 				m_OSD.RefreshMirrorBars(); // the time, position and buttons of the bars shown over the picture
+				NV3DCheckForeground();
 			}
 			break;
 		}
@@ -5544,6 +5545,13 @@ void CMainFrame::OnFilePostOpenMedia(std::unique_ptr<OpenMediaData>& pOMD)
 		// the new renderer has taken the device over by now (or made its own one)
 		m_bNV3DKeepFS = false;
 		NV3DReleaseKeptDevice();
+	}
+
+	if (m_bFullScreen && IsFramePackedNV() && m_pD3DFS && !m_bAudioOnly) {
+		// NVIDIA 3D: the file was opened in normal fullscreen: leave it and enter the 3D fullscreen
+		DLog(L"CMainFrame::OnFilePostOpenMedia() : from normal fullscreen to the NVIDIA 3D one");
+		PostMessageW(WM_COMMAND, ID_VIEW_FULLSCREEN);
+		PostMessageW(WM_COMMAND, ID_VIEW_FULLSCREEN);
 	}
 }
 
@@ -8454,6 +8462,8 @@ bool CMainFrame::CanSwitchD3DFS()
 	if (m_eMediaLoadState == MLS_LOADED) {
 		bool optOn = s.ExclusiveFSAllowed();
 		return optOn && m_pD3DFS && !m_bFullScreen;
+	} else if (IsFramePackedNV() && m_eMediaLoadState == MLS_CLOSED) {
+		return false; // nothing open: normal fullscreen, as in the other 3D modes. OnFilePostOpenMedia() goes on to the 3D one.
 	} else {
 		return s.ExclusiveFSAllowed();
 	}
@@ -13301,6 +13311,7 @@ void CMainFrame::ToggleD3DFullscreen(bool fSwitchScreenResWhenHasTo)
 				m_OSD.DisplayMessage(OSD_TOPLEFT, strFramePackedOSD, 3000);
 			}
 			if (IsFramePackedNV()) {
+				m_bNV3DOwnForeground = false;
 				SetTimer(TIMER_NV3D_PAUSED_PAINT, 100, nullptr); // runs for the whole fullscreen, paints only while paused
 			}
 		}
@@ -13455,6 +13466,33 @@ void CMainFrame::ShowFPStepAsideOSD()
 	CString strOSD;
 	strOSD.Format(ResStr(IDS_FRAMEPACKED_STEP_ASIDE), strFps.GetString());
 	m_OSD.DisplayMessage(OSD_TOPLEFT, strOSD, 5000);
+}
+
+// NVIDIA 3D in a borderless window: another program became active. On another monitor 3D goes on. On this one its window would be
+// hidden behind the 3D screen, so 3D ends (exclusive fullscreen ended by itself then).
+void CMainFrame::NV3DCheckForeground()
+{
+	static const bool bExclusive = GetEnvironmentVariableW(L"MPC3D_NV_EXCLUSIVE", nullptr, 0) != 0;
+	const HWND hFg = ::GetForegroundWindow();
+	DWORD pid = 0;
+	if (bExclusive || !hFg || !IsD3DFullScreenMode() || !::GetWindowThreadProcessId(hFg, &pid) || pid == GetCurrentProcessId()) {
+		m_bNV3DOwnForeground = m_bNV3DOwnForeground || pid == GetCurrentProcessId();
+		return;
+	}
+	if (!m_bNV3DOwnForeground) {
+		return; // the player was not active yet in this fullscreen
+	}
+	WCHAR cls[64] = {};
+	::GetClassNameW(hFg, cls, 64);
+	if (!_wcsicmp(cls, L"XamlExplorerHostIslandWindow") || !_wcsicmp(cls, L"MultitaskingViewFrame") || !_wcsicmp(cls, L"ForegroundStaging")) {
+		return; // Alt+Tab is still open
+	}
+	if (MonitorFromWindow(hFg, MONITOR_DEFAULTTONEAREST) != MonitorFromWindow(m_pFullscreenWnd->m_hWnd, MONITOR_DEFAULTTONEAREST)) {
+		return;
+	}
+	DLog(L"CMainFrame::NV3DCheckForeground() : '%s' of process %u is active on this monitor, 3D ends", cls, pid);
+	m_bNV3DOwnForeground = false;
+	PostMessageW(WM_COMMAND, ID_VIEW_FULLSCREEN);
 }
 
 // "Frame packed (NVIDIA)" is selected AND in effect: the EVR (CP) renderer is in use and the mode has not stepped aside for this file.
