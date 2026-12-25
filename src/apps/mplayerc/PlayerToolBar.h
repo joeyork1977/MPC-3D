@@ -87,6 +87,13 @@ private:
 	void SetMute(bool fMute = true);
 	int getHitButtonIdx(CPoint point);
 
+public:
+	// MPC-3D: the tooltip for a point of the screen and where its button is there. False: the point is not on a button.
+	bool GetHoverTip(CPoint ptScreen, CString& text, CRect& rcButton);
+
+private:
+	bool GetButtonTip(UINT_PTR id, CString& text);
+
 protected:
 	virtual BOOL PreCreateWindow(CREATESTRUCT& cs);
 	virtual ULONG GetGestureStatus(CPoint) { return 0; };

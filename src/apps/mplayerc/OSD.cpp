@@ -772,7 +772,7 @@ void COSD::InvalidateBitmapOSD()
 	m_pMainFrame->RepaintVideo(m_llSeekPos == m_llSeekStop);
 }
 
-// MPC-3D: the time under the pointer on the seek bar
+// MPC-3D: the time under the pointer on the seek bar, or what the button under it does
 bool COSD::UpdateHoverTip()
 {
 	CStringW text;
@@ -788,6 +788,8 @@ bool COSD::UpdateHoverTip()
 				CRect rcBar;
 				if (m_pMainFrame->GetSeekBar().GetHoverTip(ptCursor, text, rcBar)) {
 					pt.SetPoint(ptCursor.x - rcView.left, rcBar.top - rcView.top);
+				} else if (m_pMainFrame->GetToolBarCtl().GetHoverTip(ptCursor, text, rcBar)) {
+					pt.SetPoint((rcBar.left + rcBar.right) / 2 - rcView.left, rcBar.top - rcView.top); // above the middle of the button
 				}
 			}
 		} else if (m_bSeekBarVisible && m_llSeekStop > 0 && AfxGetAppSettings().fUseTimeTooltip) {

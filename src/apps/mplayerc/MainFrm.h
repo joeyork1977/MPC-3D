@@ -548,6 +548,7 @@ public:
 	void   ApplyStereo3DOffsets(); // the video offsets were changed in the options
 	bool   IsSeekTipDrawn() const { return m_bWinStereoControls || m_bFPBarsLayout || m_iFSSplit; }
 	CPlayerSeekBar& GetSeekBar() { return m_wndSeekBar; }
+	CPlayerToolBar& GetToolBarCtl() { return m_wndToolBar; }
 	// the 3D screen has to keep the focus (its fullscreen ends without it); it passes the keys on to this window
 	CWnd*  SetFocus();
 protected:

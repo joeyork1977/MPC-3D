@@ -908,20 +908,18 @@ int CPlayerToolBar::getHitButtonIdx(CPoint point)
 	return hit;
 }
 
-BOOL CPlayerToolBar::OnToolTipNotify(UINT id, NMHDR* pNMHDR, LRESULT* pResult)
+// the text of a button's tooltip. False: the button has none of its own (then the frame window gives the one of the command)
+bool CPlayerToolBar::GetButtonTip(UINT_PTR id, CString& text)
 {
-	TOOLTIPTEXTW* pTTT = (TOOLTIPTEXTW*)pNMHDR;
-	static CString s_strTipText;
-
-	switch (pNMHDR->idFrom) {
+	switch (id) {
 	case ID_PLAY_PLAY:
-		s_strTipText = (m_pMainFrame->GetMediaState() == State_Running) ? ResStr(IDS_AG_PAUSE) : ResStr(IDS_AG_PLAY);
+		text = (m_pMainFrame->GetMediaState() == State_Running) ? ResStr(IDS_AG_PAUSE) : ResStr(IDS_AG_PLAY);
 		break;
 	case ID_PLAY_STOP:
-		s_strTipText = ResStr(IDS_AG_STOP) + L" | " + ResStr(IDS_AG_CLOSE);
+		text = ResStr(IDS_AG_STOP) + L" | " + ResStr(IDS_AG_CLOSE);
 		break;
 	case ID_PLAY_FRAMESTEP:
-		s_strTipText = ResStr(IDS_AG_STEP) + L" | " + ResStr(IDS_AG_JUMP_TO);
+		text = ResStr(IDS_AG_STEP) + L" | " + ResStr(IDS_AG_JUMP_TO);
 		break;
 	case ID_VOLUME_MUTE:
 		{
@@ -929,40 +927,84 @@ BOOL CPlayerToolBar::OnToolTipNotify(UINT id, NMHDR* pNMHDR, LRESULT* pResult)
 			GetToolBarCtrl().GetButtonInfo(ID_VOLUME_MUTE, &bi);
 
 			if (bi.iImage == 12) {
-				s_strTipText = ResStr(ID_VOLUME_MUTE);
+				text = ResStr(ID_VOLUME_MUTE);
 			}
 			else if (bi.iImage == 13) {
-				s_strTipText = ResStr(ID_VOLUME_MUTE_OFF);
+				text = ResStr(ID_VOLUME_MUTE_OFF);
 			}
 			else if (bi.iImage == 14) {
-				s_strTipText = ResStr(ID_VOLUME_MUTE_DISABLED);
+				text = ResStr(ID_VOLUME_MUTE_DISABLED);
 			}
 
-			int i = s_strTipText.Find('\n'); // TODO: remove it
+			int i = text.Find('\n'); // TODO: remove it
 			if (i > 0) {
-				s_strTipText = s_strTipText.Left(i);
+				text = text.Left(i);
 			}
 		}
 		break;
 	case ID_FILE_OPENFILE:
-		s_strTipText = ResStr(IDS_AG_OPEN_FILE) + L" | " + ResStr(IDS_RECENT_FILES);
+		text = ResStr(IDS_AG_OPEN_FILE) + L" | " + ResStr(IDS_RECENT_FILES);
 		break;
 	case ID_NAVIGATE_SKIPBACK:
-		s_strTipText = ResStr(IDS_AG_PREVIOUS) + L" | " + ResStr(IDS_AG_PREVIOUS_FILE);
+		text = ResStr(IDS_AG_PREVIOUS) + L" | " + ResStr(IDS_AG_PREVIOUS_FILE);
 		break;
 	case ID_NAVIGATE_SKIPFORWARD:
-		s_strTipText = ResStr(IDS_AG_NEXT) + L" | " + ResStr(IDS_AG_NEXT_FILE);
+		text = ResStr(IDS_AG_NEXT) + L" | " + ResStr(IDS_AG_NEXT_FILE);
 		break;
 	case ID_NAVIGATE_SUBTITLES:
-		s_strTipText = ResStr(IDS_AG_SUBTITLELANG) + L" | " + ResStr(IDS_AG_OPTIONS);
+		text = ResStr(IDS_AG_SUBTITLELANG) + L" | " + ResStr(IDS_AG_OPTIONS);
 		break;
 	case ID_NAVIGATE_AUDIO:
-		s_strTipText = ResStr(IDS_AG_AUDIOLANG) + L" | " + ResStr(IDS_AG_OPTIONS);
+		text = ResStr(IDS_AG_AUDIOLANG) + L" | " + ResStr(IDS_AG_OPTIONS);
 		break;
 	case ID_GPU:
-		s_strTipText = DXVAState::GetDescription();
+		text = DXVAState::GetDescription();
 		break;
 	default:
+		return false;
+	}
+
+	return true;
+}
+
+// MPC-3D: the tooltip for a point of the screen and where its button is there. False: the point is not on a button.
+bool CPlayerToolBar::GetHoverTip(CPoint ptScreen, CString& text, CRect& rcButton)
+{
+	if (!::IsWindow(m_hWnd) || !IsWindowVisible()) {
+		return false;
+	}
+	CPoint pt(ptScreen);
+	ScreenToClient(&pt);
+
+	UINT id = 0;
+	const int i = getHitButtonIdx(pt);
+	if (i >= 0 && !(GetButtonStyle(i) & TBBS_SEPARATOR)) {
+		id = GetItemID(i);
+		GetItemRect(i, &rcButton);
+	} else if (m_bGPUIconShow && m_GPUIconRect.PtInRect(pt)) {
+		id = ID_GPU;
+		rcButton = m_GPUIconRect;
+	}
+	if (!id) {
+		return false;
+	}
+	if (!GetButtonTip(id, text)) {
+		// as CFrameWnd does: the part of the command's text after the line break
+		CString full;
+		if (!full.LoadStringW(id) || !AfxExtractSubString(text, full, 1, L'\n')) {
+			return false;
+		}
+	}
+	ClientToScreen(&rcButton);
+	return !text.IsEmpty();
+}
+
+BOOL CPlayerToolBar::OnToolTipNotify(UINT id, NMHDR* pNMHDR, LRESULT* pResult)
+{
+	TOOLTIPTEXTW* pTTT = (TOOLTIPTEXTW*)pNMHDR;
+	static CString s_strTipText;
+
+	if (!GetButtonTip(pNMHDR->idFrom, s_strTipText)) {
 		return FALSE;
 	}
 
@@ -997,6 +1039,10 @@ void CPlayerToolBar::OnRButtonDown(UINT nFlags, CPoint point)
 
 INT_PTR CPlayerToolBar::OnToolHitTest(CPoint point, TOOLINFO* pTI) const
 {
+	if (m_pMainFrame->IsSeekTipDrawn()) {
+		return -1; // MPC-3D: drawn in the picture instead, for each eye (COSD::DrawHoverTip)
+	}
+
 	auto id = __super::OnToolHitTest(point, pTI);
 	if (id == -1 && pTI) {
 		if (m_bGPUIconShow && m_GPUIconRect.PtInRect(point)) {
