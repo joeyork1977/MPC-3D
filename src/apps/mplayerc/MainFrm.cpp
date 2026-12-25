@@ -3400,6 +3400,9 @@ void CMainFrame::OnTimer(UINT_PTR nIDEvent)
 		case TIMER_WINSTEREO_LINK:
 			OnWinStereoLinkTimer();
 			break;
+		case TIMER_WINSTEREO_UNLOCK:
+			OnWinStereoUnlockTimer();
+			break;
 		case TIMER_WINSTEREO_REPAINT:
 			if (--m_nWinStereoRepaints <= 0 || m_eMediaLoadState != MLS_LOADED || !IsFramePackedWin()) {
 				KillTimer(TIMER_WINSTEREO_REPAINT);
@@ -22502,6 +22505,11 @@ void CMainFrame::OnSessionChange(UINT nSessionState, UINT nId)
 		case WTS_SESSION_LOCK:
 			DLog(L"OnSessionChange() - Lock session");
 
+			// The lock screen opens on the 3D screen's monitor and ends 3D (the loss may be noticed just before this message, then it is paused already)
+			KillTimer(TIMER_WINSTEREO_UNLOCK);
+			m_bWinStereoLock = m_eMediaLoadState == MLS_LOADED && IsFramePackedWin() && m_bFullScreen && !m_bWinStereoLink;
+			m_bWinStereoLockPlay = m_bWinStereoLock && (GetMediaState() == State_Running || m_bNV3DRecoverPlay);
+
 			bWasPausedBeforeSessionChange = FALSE;
 			if (GetMediaState() == State_Running && !m_bAudioOnly) {
 				bWasPausedBeforeSessionChange = TRUE;
@@ -22511,11 +22519,56 @@ void CMainFrame::OnSessionChange(UINT nSessionState, UINT nId)
 		case WTS_SESSION_UNLOCK:
 			DLog(L"OnSessionChange() - UnLock session");
 
-			if (bWasPausedBeforeSessionChange) {
+			if (m_bWinStereoLock) {
+				m_bWinStereoUnlockEntered = false;
+				m_nWinStereoUnlockTicks = 0;
+				SetTimer(TIMER_WINSTEREO_UNLOCK, 500, nullptr); // 3D fullscreen first, then play
+			} else if (bWasPausedBeforeSessionChange) {
 				SendMessageW( WM_COMMAND, ID_PLAY_PLAY );
 			}
 			break;
 	}
+}
+
+// MPC-3D: Windows was locked while the 3D fullscreen was up and is unlocked again: enter it again and go on as before
+void CMainFrame::OnWinStereoUnlockTimer()
+{
+	const bool bScreen = m_bFullScreen && !m_bWinStereoLost && CWinStereoPresenter::GetScreenWindow();
+	m_nWinStereoUnlockTicks++;
+
+	if (!m_bWinStereoLock || m_eMediaLoadState != MLS_LOADED || !IsFramePackedWin() || GetMediaState() == State_Running
+			|| (m_bWinStereoUnlockEntered && !m_bFullScreen)) {
+		DLog(L"CMainFrame::OnWinStereoUnlockTimer() : ends (closed, another 3D mode, or the user played or left fullscreen)");
+		KillTimer(TIMER_WINSTEREO_UNLOCK);
+		m_bWinStereoLock = false;
+		return;
+	}
+	if (m_nWinStereoUnlockTicks < 3) {
+		return; // the desktop is just coming back
+	}
+	if (bScreen || m_nWinStereoUnlockTicks > 40) { // 20 s: play without 3D, as before
+		DLog(L"CMainFrame::OnWinStereoUnlockTimer() : after %d ms, 3D screen %d, play %d", m_nWinStereoUnlockTicks * 500, bScreen, m_bWinStereoLockPlay);
+		KillTimer(TIMER_WINSTEREO_UNLOCK);
+		m_bWinStereoLock = false;
+		if (m_bWinStereoLockPlay) {
+			SendMessageW(WM_COMMAND, ID_PLAY_PLAY);
+		}
+		return;
+	}
+	if (m_bWinStereoUnlockEntered || m_bFullScreen) {
+		return; // 3D is coming up, or the lost fullscreen is still being left
+	}
+	WCHAR cls[64] = {};
+	const HWND hFg = ::GetForegroundWindow();
+	if (!hFg || (::GetClassNameW(hFg, cls, 64) && !_wcsicmp(cls, L"Windows.UI.Core.CoreWindow"))) {
+		return; // the lock screen is still closing
+	}
+	DLog(L"CMainFrame::OnWinStereoUnlockTimer() : unlocked, entering 3D fullscreen again (active window '%s')", cls);
+	KillTimer(TIMER_WINSTEREO_UNLOCK); // (entering can ask a question)
+	m_bWinStereoUnlockEntered = true;
+	m_nWinStereoUnlockTicks = 0;
+	OnViewFullscreen();
+	SetTimer(TIMER_WINSTEREO_UNLOCK, 500, nullptr);
 }
 
 void CMainFrame::OnSettingChange(UINT, LPCTSTR)

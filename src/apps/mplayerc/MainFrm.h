@@ -404,6 +404,7 @@ public:
 		TIMER_WINSTEREO_MONITOR,     // Windows stereo: the window moved to another monitor, repaint so the renderer checks its adapter
 		TIMER_ELEVATED_CHECK,        // frame packed NV / Windows stereo: look for administrator programs on the player's monitor (startup, mode switch, monitor change)
 		TIMER_WINSTEREO_CONTROLS,    // Windows stereo fullscreen: refreshes the bars drawn in the picture, notices when the 3D screen is gone
+		TIMER_WINSTEREO_UNLOCK,      // Windows stereo: Windows was unlocked, 3D fullscreen again and play
 		TIMER_WINSTEREO_LINK,        // Windows stereo: the monitor of the 3D screen went or came (AV receiver, TV): once it is back and quiet, rewind and play
 		TIMER_WINSTEREO_REPAINT,     // Windows stereo: the renderer's screen is new or resized (empty), show a paused picture in it
 		TIMER_PAUSED_REFRESH,        // a paused video lost its picture to a renderer device reset: show it again once the resets have stopped
@@ -652,6 +653,11 @@ protected:
 	void		RefreshPausedPicture();
 	bool		m_bEscPausedDisc = false; // NVIDIA / custom resolution frame packed: Esc paused a disc and left fullscreen; until it plays again
 	// Windows stereo: an AV receiver or TV switched off and on
+	bool		m_bWinStereoLock = false;       // Windows was locked during 3D fullscreen: go back to it after unlocking
+	bool		m_bWinStereoLockPlay = false;   // it was playing then
+	bool		m_bWinStereoUnlockEntered = false;
+	int			m_nWinStereoUnlockTicks = 0;
+	void		OnWinStereoUnlockTimer();
 	bool		m_bWinStereoLink = false;       // the link dropped; TIMER_WINSTEREO_LINK owns the recovery until the monitor is back
 	bool		m_bWinStereoLinkToggle = false; // the recovery itself leaves fullscreen (the user leaving it ends the recovery)
 	int			m_nWinStereoLinkTries = 0;
