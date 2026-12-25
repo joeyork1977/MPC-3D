@@ -100,6 +100,10 @@ namespace DSObjects
 		// NVIDIA stereo works only in exclusive fullscreen, so only that needs the plain device. In a window the
 		// NV3D mode shows the left eye in 2D on the normal 9Ex device (plain windowed devices deadlocked on re-creation).
 		bool IsPlainD3D9Mode() const { return m_Stereo3DSets.iTransform == STEREO3D_TopBottom_to_NV3D && m_bIsFullscreen; }
+		// a new NVIDIA mode device shows the two eyes side by side until the driver has seen enough frames
+		std::atomic<LONGLONG> m_llNV3DWaitStart = 0; // since when; 0: not waiting any more
+		unsigned m_nNV3DWaitFrames = 0;
+		bool m_bNV3DWaitOn = false; // NVAPI says that 3D is on
 		HRESULT CreateD3D9Interfaces(bool bPlain, CComPtr<IDirect3D9>& pD3D, CComPtr<IDirect3D9Ex>& pD3DEx);
 
 		// STEREO3D_TopBottom_to_WinStereo: the D3D11 / DXGI stereo presenter and the two shared eye textures (D3DFMT_A8R8G8B8, same

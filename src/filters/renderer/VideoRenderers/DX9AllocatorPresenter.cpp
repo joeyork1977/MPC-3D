@@ -86,8 +86,8 @@ static bool NV3DBorderless()
 	return bBorderless;
 }
 
-// Asks NVAPI for the 3D state of the device; bActivate: switches 3D on for it first. For the log only, nothing depends on it.
-static void NV3DLogState(IDirect3DDevice9* pDevice, bool bActivate, LPCWSTR pszWhen)
+// Asks NVAPI for the 3D state of the device; bActivate: switches 3D on for it first. Returns true if 3D is on.
+static bool NV3DLogState(IDirect3DDevice9* pDevice, bool bActivate, LPCWSTR pszWhen)
 {
 	typedef void* (__cdecl* PFN_QI)(UINT);
 	static PFN_QI pfnQI = nullptr;
@@ -108,14 +108,14 @@ static void NV3DLogState(IDirect3DDevice9* pDevice, bool bActivate, LPCWSTR pszW
 	}
 	if (!pfnQI || !pDevice) {
 		DLog(L"NV3DLogState() : no NVAPI");
-		return;
+		return false;
 	}
 	auto pfnCreate    = (int(__cdecl*)(IUnknown*, void**))pfnQI(0xAC7E37F4);
 	auto pfnDestroy   = (int(__cdecl*)(void*))pfnQI(0x3A153134);
 	auto pfnActivate  = (int(__cdecl*)(void*))pfnQI(0xF6A1AD68);
 	auto pfnActivated = (int(__cdecl*)(void*, BYTE*))pfnQI(0x1FB0BC30);
 	if (!pfnCreate || !pfnDestroy || !pfnActivate || !pfnActivated) {
-		return;
+		return false;
 	}
 	void* hStereo = nullptr;
 	const int rcCreate = pfnCreate(pDevice, &hStereo);
@@ -130,6 +130,7 @@ static void NV3DLogState(IDirect3DDevice9* pDevice, bool bActivate, LPCWSTR pszW
 		pfnDestroy(hStereo);
 	}
 	DLog(L"NV3DLogState() : %s: handle %d, activate %d, is activated %d (%d)", pszWhen, rcCreate, rcActivate, bOn, rcOn);
+	return bOn != 0;
 }
 
 void NV3DKeepDeviceOnRelease(bool bKeep)
@@ -982,6 +983,9 @@ HRESULT CDX9AllocatorPresenter::CreateDevice(CString &_Error)
 				DLog(L"    => CreateDevice(fullscreen, plain, borderless %d) : %s", bBorderless, S_OK == hr ? L"S_OK" : GetWindowsErrorMessage(hr, m_hD3D9).GetString());
 				if (SUCCEEDED(hr) && m_pDevice9) {
 					NV3DLogState(m_pDevice9, bBorderless, L"new device");
+					m_nNV3DWaitFrames = 0;
+					m_bNV3DWaitOn = false;
+					m_llNV3DWaitStart = GetPerfCounter();
 				}
 			}
 		}
@@ -1918,14 +1922,18 @@ STDMETHODIMP_(bool) CDX9AllocatorPresenter::Paint(bool fAll)
 		}
 
 		NV3DPresent(pBackBuffer);
-		static const void* s_pLoggedDevice = nullptr;
-		static unsigned s_nPresents = 0;
-		if (s_pLoggedDevice != m_pDevice9.p) {
-			s_pLoggedDevice = m_pDevice9.p;
-			s_nPresents = 0;
-		}
-		if (++s_nPresents == 100) {
-			NV3DLogState(m_pDevice9, false, L"after 100 frames");
+		if (m_llNV3DWaitStart && ++m_nNV3DWaitFrames % 6 == 0) {
+			// NVAPI says "on" after a few frames already, which need not be what the TV shows: go on for 5 s
+			const LONGLONG llWaited = (GetPerfCounter() - m_llNV3DWaitStart) / 10000;
+			const bool bEnd = llWaited > 5000;
+			if (!m_bNV3DWaitOn || bEnd) {
+				CString strWhen;
+				strWhen.Format(L"after %u frames, %I64d ms", m_nNV3DWaitFrames, llWaited);
+				m_bNV3DWaitOn = NV3DLogState(m_pDevice9, false, strWhen);
+			}
+			if (bEnd) {
+				m_llNV3DWaitStart = 0;
+			}
 		}
 	} else if (bSBS) {
 		const int xSubOffset = GetStereoSubtitlesOffset(m_rtNow);

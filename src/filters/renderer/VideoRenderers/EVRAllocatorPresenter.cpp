@@ -1883,6 +1883,8 @@ void CEVRAllocatorPresenter::RenderThread()
 		}
 	};
 
+	LONGLONG llLastDeviceCheck = 0;
+	LONGLONG llLastNV3DPaint = 0;
 	int NextSleepTime = 1;
 	while (!bQuit) {
 		LONGLONG llPerf = GetPerfCounter();
@@ -1928,6 +1930,16 @@ void CEVRAllocatorPresenter::RenderThread()
 						CAutoLock cRenderLock(&m_RenderLock);
 						FlushSamples();
 						RenegotiateMediaType();
+					}
+				}
+				if (IsPlainD3D9Mode() && !m_bPendingResetDevice && GetPerfCounter() - llLastDeviceCheck > 5000000) {
+					// MPC-3D: the password screen takes the device of the NVIDIA mode away. The mixer then gives no pictures,
+					// so Paint() is not called and does not notice it: look twice a second
+					llLastDeviceCheck = GetPerfCounter();
+					CAutoLock cRenderLock(&m_RenderLock);
+					if (m_pDevice9 && m_pDevice9->TestCooperativeLevel() == D3DERR_DEVICENOTRESET) {
+						DLog(L"CEVRAllocatorPresenter::RenderThread() : device lost - need Reset Device");
+						m_bPendingResetDevice = true;
 					}
 				}
 				if (m_bPendingResetDevice) {
@@ -2228,6 +2240,16 @@ void CEVRAllocatorPresenter::RenderThread()
 						}
 
 						bForcePaint = false;
+
+						if (m_nRenderState == Paused && m_llNV3DWaitStart && IsPlainD3D9Mode() && !m_bPendingResetDevice) {
+							// MPC-3D: paused, and the new NVIDIA device is not in 3D yet: that takes a steady stream of frames at the
+							// speed of the film, so show the same picture again and again until it is
+							NextSleepTime = 1;
+							if (GetPerfCounter() - llLastNV3DPaint > 380000) {
+								llLastNV3DPaint = GetPerfCounter();
+								Paint(false);
+							}
+						}
 					} else if (m_bLastSampleOffsetValid && m_LastSampleOffset < -10000000) { // Only starve if we are 1 seconds behind
 						if (m_nRenderState == Started && !g_bNoDuration) {
 							m_pSink->Notify(EC_STARVATION, 0, 0);

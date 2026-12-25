@@ -3615,11 +3615,16 @@ void CMainFrame::OnTimer(UINT_PTR nIDEvent)
 		}
 		case TIMER_BDNAV_RESUME:
 			KillTimer(TIMER_BDNAV_RESUME);
+			DLog(L"CMainFrame::OnTimer() : resume timer, state %d, locked %d, paused by the user %d", (int)GetMediaState(), m_bNV3DSessionLocked, m_bNV3DEnteredPaused);
+			if (!m_bNV3DSessionLocked) {
+				m_bNV3DSessionPlay = false;
+			}
 			// not while the 3D recovery keeps the disc paused (TIMER_NV3D_RECOVER plays again once 3D is back)
 			// and not when Esc paused it and left fullscreen
 			if (m_eMediaLoadState == MLS_LOADED && GetMediaState() != State_Running
 					&& !(m_bEscPausedDisc && !IsD3DFullScreenMode() && !m_bFullScreen)
 					&& !m_bNV3DEnteredPaused // nor when it was paused before 3D fullscreen was entered
+					&& !m_bNV3DSessionLocked // nor behind the lock screen
 					&& !(m_bNV3DRecoverReenter || m_bNV3DRecoverVerify || m_bNV3DRecoverPlay || m_bNV3DRecoverPaused)) {
 				SendMessageW(WM_COMMAND, ID_PLAY_PLAY);
 			}
@@ -4242,8 +4247,8 @@ LRESULT CMainFrame::OnResetDevice(WPARAM wParam, LPARAM lParam)
 		SetTimer(TIMER_PAUSED_REFRESH, 600, nullptr);
 	}
 
-	if (m_pBDNav && IsFramePackedNV()) {
-		// disc menus in frame packed 3D: resets come in bursts while the TV changes mode, and one of them can leave
+	if ((m_pBDNav || m_bNV3DSessionPlay) && IsFramePackedNV()) {
+		// disc menus in frame packed 3D (and any video after the lock screen): resets come in bursts while the TV changes mode, and one of them can leave
 		// the graph paused. Play again once they have stopped.
 		SetTimer(TIMER_BDNAV_RESUME, 2500, nullptr);
 	}
@@ -13479,6 +13484,9 @@ void CMainFrame::NV3DCheckForeground()
 	static const bool bExclusive = GetEnvironmentVariableW(L"MPC3D_NV_EXCLUSIVE", nullptr, 0) != 0;
 	const HWND hFg = ::GetForegroundWindow();
 	DWORD pid = 0;
+	if (m_bNV3DSessionLocked) {
+		return; // the lock screen
+	}
 	if (bExclusive || !hFg || !IsD3DFullScreenMode() || !::GetWindowThreadProcessId(hFg, &pid) || pid == GetCurrentProcessId()) {
 		m_bNV3DOwnForeground = m_bNV3DOwnForeground || pid == GetCurrentProcessId();
 		return;
@@ -22552,6 +22560,14 @@ void CMainFrame::OnSessionChange(UINT nSessionState, UINT nId)
 			m_bWinStereoLock = m_eMediaLoadState == MLS_LOADED && IsFramePackedWin() && m_bFullScreen && !m_bWinStereoLink;
 			m_bWinStereoLockPlay = m_bWinStereoLock && (GetMediaState() == State_Running || m_bNV3DRecoverPlay);
 
+			// The lock and password screens each take the NVIDIA 3D device away, and the resets that follow must not start the video there
+			m_bNV3DSessionPlay = false;
+			// (also when 3D has just ended: the Windows key alone opens Search, which ends it a moment before Win+L locks)
+			m_bNV3DSessionLocked = m_eMediaLoadState == MLS_LOADED && IsFramePackedNV();
+			if (m_bNV3DSessionLocked && GetMediaState() == State_Paused && !(m_pBDNav && m_pBDNav->IsMenuVisible())) {
+				m_bNV3DEnteredPaused = true; // paused by the user: stays paused after unlocking
+			}
+
 			bWasPausedBeforeSessionChange = FALSE;
 			if (GetMediaState() == State_Running && !m_bAudioOnly) {
 				bWasPausedBeforeSessionChange = TRUE;
@@ -22561,7 +22577,13 @@ void CMainFrame::OnSessionChange(UINT nSessionState, UINT nId)
 		case WTS_SESSION_UNLOCK:
 			DLog(L"OnSessionChange() - UnLock session");
 
-			if (m_bWinStereoLock) {
+			if (m_bNV3DSessionLocked) {
+				m_bNV3DSessionLocked = false;
+				if (bWasPausedBeforeSessionChange) {
+					m_bNV3DSessionPlay = true; // every reset starts the timer again
+					SetTimer(TIMER_BDNAV_RESUME, 2500, nullptr); // 3D first, then play
+				}
+			} else if (m_bWinStereoLock) {
 				m_bWinStereoUnlockEntered = false;
 				m_nWinStereoUnlockTicks = 0;
 				SetTimer(TIMER_WINSTEREO_UNLOCK, 500, nullptr); // 3D fullscreen first, then play
