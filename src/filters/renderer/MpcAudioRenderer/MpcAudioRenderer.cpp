@@ -2910,17 +2910,48 @@ HRESULT CMpcAudioRenderer::ReinitializeAudioDevice(BOOL bFullInitialization/* = 
 	}
 
 	if (bFullInitialization) {
-		bool bInfTeePresent = FindFilter(CLSID_InfTee, m_pGraph);
+		// MPC-3D: go through the filters before this one by their connections. Asking the graph (FindFilter, EnumFilters) waits for the
+		// graph's lock on the streaming thread: the player froze when the audio device went away (AV receiver switched off) while the
+		// graph was being started, because the graph waited for m_csRender in Run().
+		bool bInfTeePresent = false;
+		std::vector<CComPtr<IBaseFilter>> filters;
+		filters.emplace_back(this);
+		for (size_t i = 0; i < filters.size() && i < 64; i++) {
+			const CComPtr<IBaseFilter> pFilter = filters[i];
+			CLSID clsid;
+			if (SUCCEEDED(pFilter->GetClassID(&clsid)) && CLSID_InfTee == clsid) {
+				bInfTeePresent = true;
+			}
+			CComPtr<IEnumPins> pEnumPins;
+			if (FAILED(pFilter->EnumPins(&pEnumPins)) || !pEnumPins) {
+				continue;
+			}
+			for (CComPtr<IPin> pPin; S_OK == pEnumPins->Next(1, &pPin, nullptr); pPin.Release()) {
+				PIN_DIRECTION dir;
+				CComPtr<IPin> pPinTo;
+				if (FAILED(pPin->QueryDirection(&dir)) || dir != PINDIR_INPUT || FAILED(pPin->ConnectedTo(&pPinTo)) || !pPinTo) {
+					continue;
+				}
+				PIN_INFO pi = {};
+				if (SUCCEEDED(pPinTo->QueryPinInfo(&pi)) && pi.pFilter) {
+					CComPtr<IBaseFilter> pUpstream;
+					pUpstream.Attach(pi.pFilter);
+					if (std::find(filters.cbegin(), filters.cend(), pUpstream) == filters.cend()) {
+						filters.emplace_back(pUpstream);
+					}
+				}
+			}
+		}
 		if (!bInfTeePresent) {
-			BeginEnumFilters(m_pGraph, pEF, pBF) {
+			for (const auto& pFilter : filters) {
 				CLSID clsid;
-				if (SUCCEEDED(pBF->GetClassID(&clsid)) && __uuidof(CMpaDecFilter) == clsid) {
-					if (CComQIPtr<IExFilterConfig> pEFC = pBF.p) {
+				if (SUCCEEDED(pFilter->GetClassID(&clsid)) && __uuidof(CMpaDecFilter) == clsid) {
+					if (CComQIPtr<IExFilterConfig> pEFC = pFilter.p) {
+						DLog(L"CMpcAudioRenderer::ReinitializeAudioDevice() : the audio decoder checks its output again");
 						pEFC->Flt_SetBool("check_bitstream", true);
 					}
 				}
 			}
-			EndEnumFilters
 		}
 	}
 
