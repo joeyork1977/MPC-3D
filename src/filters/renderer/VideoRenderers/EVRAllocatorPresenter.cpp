@@ -2252,6 +2252,7 @@ void CEVRAllocatorPresenter::RenderThread()
 						}
 					} else if (m_bLastSampleOffsetValid && m_LastSampleOffset < -10000000) { // Only starve if we are 1 seconds behind
 						if (m_nRenderState == Started && !g_bNoDuration) {
+							DLog(L"CEVRAllocatorPresenter::RenderThread() : the picture is %I64d ms late, playback stops to catch up (EC_STARVATION)", -m_LastSampleOffset / 10000);
 							m_pSink->Notify(EC_STARVATION, 0, 0);
 							m_bSignaledStarvation = true;
 						}

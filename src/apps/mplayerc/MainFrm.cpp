@@ -32,6 +32,7 @@
 #include "DSUtil/Filehandle.h"
 #include "DSUtil/FileVersion.h"
 #include "DSUtil/DXVAState.h"
+#include "DSUtil/NV3DProfile.h"
 #include "DSUtil/std_helper.h"
 #include "DSUtil/UrlParser.h"
 #include "DSUtil/NullRenderers.h"
@@ -2382,6 +2383,36 @@ void CMainFrame::OnSize(UINT nType, int cx, int cy)
 	}
 }
 
+// Without the 3D mode NVIDIA's driver writes "Current mode ... is not HDMI 3D compatible" into the picture, also with 3D switched off.
+void CMainFrame::ShowFPCover(const bool bShow)
+{
+	if (!bShow) {
+		if (m_hFPCover) {
+			if (::IsWindow(m_hFPCover)) {
+				::DestroyWindow(m_hFPCover);
+			}
+			m_hFPCover = nullptr;
+		}
+		return;
+	}
+	MONITORINFO mi = { sizeof(mi) };
+	if (!IsD3DFullScreenMode() || !GetMonitorInfoW(MonitorFromWindow(m_pFullscreenWnd->m_hWnd, MONITOR_DEFAULTTONEAREST), &mi)) {
+		return;
+	}
+	const CRect rc(mi.rcMonitor);
+	if (!m_hFPCover) {
+		m_hFPCover = ::CreateWindowExW(WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
+									   AfxRegisterWndClass(0, nullptr, (HBRUSH)::GetStockObject(BLACK_BRUSH), nullptr), L"",
+									   WS_POPUP | WS_DISABLED, rc.left, rc.top, rc.Width(), rc.Height(),
+									   m_pFullscreenWnd->m_hWnd, nullptr, AfxGetInstanceHandle(), nullptr);
+		DLog(L"CMainFrame::ShowFPCover() : %dx%d, %s", rc.Width(), rc.Height(), m_hFPCover ? L"shown" : L"failed");
+	}
+	if (m_hFPCover) {
+		::SetWindowPos(m_hFPCover, HWND_TOPMOST, rc.left, rc.top, rc.Width(), rc.Height(), SWP_NOACTIVATE | SWP_SHOWWINDOW);
+		::UpdateWindow(m_hFPCover);
+	}
+}
+
 void CMainFrame::OnDisplayChange() // untested, not sure if it's working...
 {
 	DLog(L"CMainFrame::OnDisplayChange() : start");
@@ -2433,8 +2464,12 @@ void CMainFrame::OnDisplayChange() // untested, not sure if it's working...
 		if (IsD3DFullScreenMode() && !m_bNV3DRecoverReenter) {
 			// pause at once: the link takes seconds to settle and the receiver a few more for its sound
 			dispmode dmNow;
-			if (!m_strFPFullscreenMonitor.IsEmpty() && FPRecoverLost(dmNow)) {
-				FPRecoverPauseNow(L"CMainFrame::OnDisplayChange() : the display left the 3D mode, pausing");
+			if (!m_strFPFullscreenMonitor.IsEmpty()) {
+				const bool bLost = FPRecoverLost(dmNow);
+				ShowFPCover(bLost);
+				if (bLost) {
+					FPRecoverPauseNow(L"CMainFrame::OnDisplayChange() : the display left the 3D mode, pausing");
+				}
 			}
 			SetTimer(TIMER_NV3D_RECOVER, 2000, nullptr);
 		}
@@ -2468,6 +2503,9 @@ void CMainFrame::OnDisplayChange() // untested, not sure if it's working...
 							   mi.rcMonitor.right - mi.rcMonitor.left,
 							   mi.rcMonitor.bottom - mi.rcMonitor.top,
 							   SWP_NOZORDER | (CWinStereoPresenter::GetScreenWindow() ? SWP_NOACTIVATE : 0)); // (the 3D screen keeps the focus)
+			if (m_hFPCover) {
+				ShowFPCover(true); // the size of the new mode
+			}
 			MoveVideoWindow();
 		}
 	}
@@ -13562,13 +13600,12 @@ void CMainFrame::ShowFPStepAsideOSD()
 // hidden behind the 3D screen, so 3D ends (exclusive fullscreen ended by itself then).
 void CMainFrame::NV3DCheckForeground()
 {
-	static const bool bExclusive = GetEnvironmentVariableW(L"MPC3D_NV_EXCLUSIVE", nullptr, 0) != 0;
 	const HWND hFg = ::GetForegroundWindow();
 	DWORD pid = 0;
 	if (m_bNV3DSessionLocked) {
 		return; // the lock screen
 	}
-	if (bExclusive || !hFg || !IsD3DFullScreenMode() || !::GetWindowThreadProcessId(hFg, &pid) || pid == GetCurrentProcessId()) {
+	if (!hFg || !IsD3DFullScreenMode() || !NV3DProfile::UseBorderless() || !::GetWindowThreadProcessId(hFg, &pid) || pid == GetCurrentProcessId()) {
 		m_bNV3DOwnForeground = m_bNV3DOwnForeground || pid == GetCurrentProcessId();
 		return;
 	}
@@ -21276,6 +21313,7 @@ BOOL CMainFrame::CreateFullScreenWindow()
 	CMonitor monitor;
 
 	if (m_pFullscreenWnd->IsWindow()) {
+		ShowFPCover(false);
 		m_pFullscreenWnd->DestroyWindow();
 	}
 
@@ -21360,6 +21398,7 @@ void CMainFrame::DestroyD3DWindow()
 	if (IsD3DFullScreenMode()) {
 		FPBarsLayout(false);
 		m_pFullscreenWnd->ShowWindow(SW_HIDE);
+		ShowFPCover(false);
 		m_pFullscreenWnd->DestroyWindow();
 
 		StopAutoHideCursor();

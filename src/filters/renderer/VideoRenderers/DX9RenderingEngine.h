@@ -211,6 +211,7 @@ namespace DSObjects
 		CComPtr<IDirect3DTexture9>	m_pResizeTexture;
 		CComPtr<IDirect3DTexture9>	m_pScreenSpaceTextures[2];
 		CComPtr<IDirect3DSurface9>	m_pNV3DSurface; // lockable render target (2 * BW) x (BH + 1), D3DPOOL_DEFAULT. Released in CleanupRenderingEngine().
+		CComPtr<IDirect3DSurface9>	m_pNV3DEye; // borderless NVIDIA 3D: render target of the size of the back buffer, each eye is drawn into it. Released there too.
 		unsigned					m_iScreenTex = 0;
 
 		int							m_ScreenSpaceTexWidth  = 0;

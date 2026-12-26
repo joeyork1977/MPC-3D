@@ -1434,6 +1434,8 @@ public:
 	bool TogglePreview();
 
 	CFullscreenWnd* m_pFullscreenWnd;
+	HWND m_hFPCover = nullptr; // black window over the 3D screen while the display is out of the 3D mode; owned by m_pFullscreenWnd
+	void ShowFPCover(const bool bShow);
 
 	CSvgImage  m_svgFlybar;
 	CSvgImage  m_svgTaskbarButtons;

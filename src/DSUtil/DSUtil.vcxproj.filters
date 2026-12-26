@@ -217,6 +217,9 @@
     <ClInclude Include="D3D9Helper.h">
       <Filter>Header Files</Filter>
     </ClInclude>
+    <ClInclude Include="NV3DProfile.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
     <ClInclude Include="CPUInfo.h">
       <Filter>Header Files</Filter>
     </ClInclude>

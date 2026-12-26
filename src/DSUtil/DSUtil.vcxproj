@@ -128,6 +128,7 @@
     <ClInclude Include="MP4AudioDecoderConfig.h" />
     <ClInclude Include="Mpeg2Def.h" />
     <ClInclude Include="NullRenderers.h" />
+    <ClInclude Include="NV3DProfile.h" />
     <ClInclude Include="Packet.h" />
     <ClInclude Include="pixconv\pixconv_sse2_templates.h" />
     <ClInclude Include="pixconv\yuv420_nv12_unscaled.h" />

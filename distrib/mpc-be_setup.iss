@@ -247,6 +247,8 @@ Name: {group}\ChangelogRus;                          Filename: {app}\Changelog.R
 Name: {group}\{cm:ProgramOnTheWeb,{#app_name}};      Filename: {#app_url}
 
 [Run]
+; NVIDIA 3D in a borderless window needs two settings in the NVIDIA driver, for the player only (nothing happens without an NVIDIA card)
+Filename: "{app}\{#mpc_exe}"; Parameters: "/nv3dprofile add"; WorkingDir: "{app}"; Flags: runhidden
 Filename: "{app}\{#mpc_exe}";      WorkingDir: "{app}"; Flags: nowait postinstall skipifsilent unchecked;           Description: "{cm:LaunchProgram,{#app_name}}"
 Filename: "{app}\Changelog.txt";     WorkingDir: "{app}"; Flags: nowait postinstall skipifsilent unchecked shellexec; Description: "{cm:ViewChangelog}"; Check: IsInactiveLang('ru')
 Filename: "{app}\Changelog.Rus.txt"; WorkingDir: "{app}"; Flags: nowait postinstall skipifsilent unchecked shellexec; Description: "{cm:ViewChangelog}"; Languages: ru
@@ -267,7 +269,8 @@ Type: files; Name: "{app}\mpcresources.??.dll"
 
 [UninstallDelete]
 
-;[UninstallRun]
+[UninstallRun]
+Filename: "{app}\{#mpc_exe}"; Parameters: "/nv3dprofile remove"; WorkingDir: "{app}"; Flags: runhidden; RunOnceId: "NV3DProfile"
 ;Filename: "{app}\{#mpc_exe}"; Parameters: "/unregall"; WorkingDir: "{app}"; Flags: runhidden
 
 ;[Registry]

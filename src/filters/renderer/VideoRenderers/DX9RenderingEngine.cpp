@@ -170,6 +170,7 @@ void CDX9RenderingEngine::CleanupRenderingEngine()
 	RELEASE_PTR_ARRAY(m_pScreenSpaceTextures);
 	m_pResizeTexture.Release();
 	m_pNV3DSurface.Release();
+	m_pNV3DEye.Release();
 
 	m_pPSCorrection.Release();
 	m_pConvertToInterlacePixelShader.Release();

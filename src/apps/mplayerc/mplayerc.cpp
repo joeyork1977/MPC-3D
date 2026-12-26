@@ -34,6 +34,7 @@
 #include "DSUtil/FileHandle.h"
 #include "DSUtil/FileVersion.h"
 #include "DSUtil/GUIDString.h"
+#include "DSUtil/NV3DProfile.h"
 #include <ExtLib/Detours/src/detours.h>
 #include <afxsock.h>
 #include "UpdateChecker.h"
@@ -760,6 +761,15 @@ BOOL CMPlayerCApp::InitInstance()
 
 	// Remove the working directory from the search path to work around the DLL preloading vulnerability
 	SetDllDirectory(L"");
+
+	// MPC-3D: for the installer and the uninstaller: the driver settings for NVIDIA 3D in a window. Nothing is shown.
+	if (__argc == 3 && !_wcsicmp(__wargv[1], L"/nv3dprofile")) {
+		const bool bAdd = !_wcsicmp(__wargv[2], L"add");
+		if (bAdd || !_wcsicmp(__wargv[2], L"remove")) {
+			::ExitProcess(NV3DProfile::Run(bAdd ? NV3DProfile::Action::Add : NV3DProfile::Action::Remove));
+		}
+		::ExitProcess(NV3DProfile::Run(NV3DProfile::Action::Check));
+	}
 
 	if (SetHeapOptions()) {
 		DLog(L"Terminate on corruption enabled");

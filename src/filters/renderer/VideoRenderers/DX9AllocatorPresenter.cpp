@@ -29,6 +29,7 @@
 #include "DSUtil/SysVersion.h"
 #include "DSUtil/D3D9Helper.h"
 #include "DSUtil/DXVAState.h"
+#include "DSUtil/NV3DProfile.h"
 #include "IDirectVobSub.h"
 #include "FocusThread.h"
 #include "D3DHook.h"
@@ -79,15 +80,66 @@ namespace {
 }
 
 // MPC-3D: NVIDIA 3D in a borderless window over the whole screen instead of exclusive fullscreen (the driver can do 3D in windows:
-// NvAPI_Stereo_IsWindowedModeSupported). The environment variable MPC3D_NV_EXCLUSIVE brings exclusive fullscreen back.
+// NvAPI_Stereo_IsWindowedModeSupported), if the installer added the driver settings for it.
 static bool NV3DBorderless()
 {
-	static const bool bBorderless = GetEnvironmentVariableW(L"MPC3D_NV_EXCLUSIVE", nullptr, 0) == 0;
-	return bBorderless;
+	return NV3DProfile::UseBorderless();
 }
 
-// Asks NVAPI for the 3D state of the device; bActivate: switches 3D on for it first. Returns true if 3D is on.
-static bool NV3DLogState(IDirect3DDevice9* pDevice, bool bActivate, LPCWSTR pszWhen)
+#ifdef DEBUG_OR_LOG
+// NVIDIA 3D: every 10 s, how evenly the pictures are sent
+static void NV3DLogPace(const double dPresentMs)
+{
+	static LONGLONG llStart = 0, llLast = 0;
+	static unsigned nSent = 0, nGaps[7] = {};
+	static double dLongest = 0;
+
+	const LONGLONG llNow = GetPerfCounter();
+	if (!llStart || llNow - llLast > 5000000) { // the first picture, or the first one after a pause
+		llStart = llLast = llNow;
+		nSent = 0;
+		ZeroMemory(nGaps, sizeof(nGaps));
+		dLongest = 0;
+		return;
+	}
+	nSent++;
+	nGaps[std::clamp((int)((llNow - llLast) / 208541.7 + 0.5), 0, 6)]++; // refreshes, 47.952 a second in 3D
+	llLast = llNow;
+	dLongest = std::max(dLongest, dPresentMs);
+	if (llNow - llStart >= 100000000) {
+		DLog(L"NV3D pace: %.3f pictures/s, refreshes per picture 0:%u 1:%u 2:%u 3:%u 4:%u 5:%u 6+:%u, longest Present() %.1f ms",
+			 nSent * 10000000.0 / (llNow - llStart), nGaps[0], nGaps[1], nGaps[2], nGaps[3], nGaps[4], nGaps[5], nGaps[6], dLongest);
+		llStart = llNow;
+		nSent = 0;
+		ZeroMemory(nGaps, sizeof(nGaps));
+		dLongest = 0;
+	}
+}
+#endif
+
+// bMono: surfaces made from now on exist once, not once per eye. For our own surfaces that hold the picture of one eye.
+static void NV3DSurfaceMode(IDirect3DDevice9* pDevice, bool bMono)
+{
+#ifdef _WIN64
+	const HMODULE hNvApi = GetModuleHandleW(L"nvapi64.dll");
+#else
+	const HMODULE hNvApi = GetModuleHandleW(L"nvapi.dll");
+#endif
+	auto pfnQI      = hNvApi ? (void*(__cdecl*)(UINT))GetProcAddress(hNvApi, "nvapi_QueryInterface") : nullptr;
+	auto pfnCreate  = pfnQI ? (int(__cdecl*)(IUnknown*, void**))pfnQI(0xAC7E37F4) : nullptr;
+	auto pfnDestroy = pfnQI ? (int(__cdecl*)(void*))pfnQI(0x3A153134) : nullptr;
+	auto pfnMode    = pfnQI ? (int(__cdecl*)(void*, int))pfnQI(0xF5DCFCBA) : nullptr;
+	void* hStereo = nullptr;
+	int rc = -1;
+	if (pfnCreate && pfnDestroy && pfnMode && pfnCreate(pDevice, &hStereo) == 0 && hStereo) {
+		rc = pfnMode(hStereo, bMono ? 2 : 0); // NVAPI_STEREO_SURFACECREATEMODE_FORCEMONO, _AUTO
+		pfnDestroy(hStereo);
+	}
+	DLog(L"NV3DSurfaceMode() : %s: %d", bMono ? L"mono" : L"automatic", rc);
+}
+
+// Asks NVAPI for the 3D state of the device. iSwitch: 1 switches 3D on for it first, -1 off, 0 only asks. Returns true if 3D is on.
+static bool NV3DLogState(IDirect3DDevice9* pDevice, int iSwitch, LPCWSTR pszWhen)
 {
 	typedef void* (__cdecl* PFN_QI)(UINT);
 	static PFN_QI pfnQI = nullptr;
@@ -113,8 +165,9 @@ static bool NV3DLogState(IDirect3DDevice9* pDevice, bool bActivate, LPCWSTR pszW
 	auto pfnCreate    = (int(__cdecl*)(IUnknown*, void**))pfnQI(0xAC7E37F4);
 	auto pfnDestroy   = (int(__cdecl*)(void*))pfnQI(0x3A153134);
 	auto pfnActivate  = (int(__cdecl*)(void*))pfnQI(0xF6A1AD68);
+	auto pfnDeactivate = (int(__cdecl*)(void*))pfnQI(0x2D68DE96);
 	auto pfnActivated = (int(__cdecl*)(void*, BYTE*))pfnQI(0x1FB0BC30);
-	if (!pfnCreate || !pfnDestroy || !pfnActivate || !pfnActivated) {
+	if (!pfnCreate || !pfnDestroy || !pfnActivate || !pfnDeactivate || !pfnActivated) {
 		return false;
 	}
 	void* hStereo = nullptr;
@@ -123,13 +176,13 @@ static bool NV3DLogState(IDirect3DDevice9* pDevice, bool bActivate, LPCWSTR pszW
 	int rcOn = 0;
 	BYTE bOn = 0;
 	if (rcCreate == 0 && hStereo) {
-		if (bActivate) {
-			rcActivate = pfnActivate(hStereo);
+		if (iSwitch) {
+			rcActivate = iSwitch > 0 ? pfnActivate(hStereo) : pfnDeactivate(hStereo);
 		}
 		rcOn = pfnActivated(hStereo, &bOn);
 		pfnDestroy(hStereo);
 	}
-	DLog(L"NV3DLogState() : %s: handle %d, activate %d, is activated %d (%d)", pszWhen, rcCreate, rcActivate, bOn, rcOn);
+	DLog(L"NV3DLogState() : %s: handle %d, switch %d: %d, is activated %d (%d)", pszWhen, rcCreate, iSwitch, rcActivate, bOn, rcOn);
 	return bOn != 0;
 }
 
@@ -247,7 +300,7 @@ CDX9AllocatorPresenter::~CDX9AllocatorPresenter()
 		CAutoLock lock(&g_KeptNV3DLock);
 		// Park the plain fullscreen 3D device instead of releasing it, so the next section of a disc can take it over in CreateDevice():
 		// the display mode and the 3D Vision driver then never see a device change. Only for the plain NV3D device.
-		if (g_bKeepNV3DDevice && IsPlainD3D9Mode() && m_pDevice9 && !m_pD3D9Ex && m_FocusThread) {
+		if (g_bKeepNV3DDevice && IsPlainD3D9Mode() && m_pDevice9 && m_bNV3DDevice && m_FocusThread) {
 			g_bKeepNV3DDevice = false;
 			// unbind everything, so the resources of this renderer are really freed with it
 			CComPtr<IDirect3DSurface9> pBackBuffer;
@@ -596,7 +649,7 @@ static HRESULT GetAdapterDisplayModeCompat(IDirect3D9* pD3D, IDirect3D9Ex* pD3DE
 
 static HRESULT ResetDeviceCompat(IDirect3DDevice9* pDev, IDirect3DDevice9Ex* pDevEx, D3DPRESENT_PARAMETERS* pPP, D3DDISPLAYMODEEX* pModeEx)
 {
-	return pDevEx ? pDevEx->ResetEx(pPP, pModeEx) : pDev->Reset(pPP);
+	return pDevEx ? pDevEx->ResetEx(pPP, pPP->Windowed ? nullptr : pModeEx) : pDev->Reset(pPP);
 }
 
 static HRESULT CheckDeviceStateCompat(IDirect3DDevice9* pDev, IDirect3DDevice9Ex* pDevEx, HWND hWnd)
@@ -733,6 +786,11 @@ HRESULT CDX9AllocatorPresenter::CreateDevice(CString &_Error)
 				m_pD3D9Ex.Release();
 				m_pDevice9    = g_KeptNV3D.pDevice;
 				m_pDevice9Ex.Release();
+				if (NV3DBorderless()) {
+					m_pD3D9->QueryInterface(IID_PPV_ARGS(&m_pD3D9Ex));
+					m_pDevice9->QueryInterface(IID_PPV_ARGS(&m_pDevice9Ex));
+				}
+				m_bNV3DDevice = true;
 				m_FocusThread = g_KeptNV3D.pFocusThread;
 				m_CurrentAdapter = g_KeptNV3D.adapter;
 				hKeptD3D9     = g_KeptNV3D.hD3D9;
@@ -748,28 +806,32 @@ HRESULT CDX9AllocatorPresenter::CreateDevice(CString &_Error)
 	// A plain device and a 9Ex device cannot be turned into each other with Reset: drop the old device and create the other
 	// kind of D3D object.
 	bool bD3D9ModeChanged = false;
-	if (bPlainD3D9 == !!m_pD3D9Ex) {
-		DLog(L"    => D3D9 mode changed: %s", bPlainD3D9 ? L"9Ex -> plain" : L"plain -> 9Ex");
+	// The borderless NVIDIA device is a 9Ex one too, but not the one of the player's window.
+	const bool bPlainObject = bPlainD3D9 && !NV3DBorderless();
+	if (bPlainObject == !!m_pD3D9Ex || (m_pDevice9 && bPlainD3D9 != m_bNV3DDevice)) {
+		DLog(L"    => D3D9 mode changed: NVIDIA 3D %d -> %d, plain %d -> %d", m_bNV3DDevice, bPlainD3D9, !m_pD3D9Ex, bPlainObject);
 
 		m_pDevice9Refresh.Release();
 		m_pDevice9.Release();
 		m_pDevice9Ex.Release();
 
-		HRESULT hrD3D = CreateD3D9Interfaces(bPlainD3D9, m_pD3D9, m_pD3D9Ex);
+		HRESULT hrD3D = CreateD3D9Interfaces(bPlainObject, m_pD3D9, m_pD3D9Ex);
 		if (FAILED(hrD3D)) {
 			_Error += bPlainD3D9 ? L"Failed to create Direct3D 9\n" : L"Failed to create Direct3D 9Ex\n";
 			return hrD3D;
 		}
 		bD3D9ModeChanged = true;
 	}
-	DLog(bPlainD3D9 ? L"CreateDevice (plain D3D9, NV3D mode)" : L"CreateDevice (D3D9Ex)");
+	DLog(L"CreateDevice (%s%s)", bPlainObject ? L"plain D3D9" : L"D3D9Ex", bPlainD3D9 ? L", NV3D mode" : L"");
+	m_bNV3DDevice = bPlainD3D9;
+	m_bNV3DOccluded = false;
 
 	m_AdapterCount = m_pD3D9->GetAdapterCount();
 
 	UINT currentAdapter = GetAdapter(m_pD3D9);
 	// a plain device is always re-created: Reset() would need every D3DPOOL_DEFAULT resource released first (not needed with 9Ex).
 	// A device taken over from the previous renderer has none left (they went with that renderer).
-	bool bTryToReset = (currentAdapter == m_CurrentAdapter) && !bD3D9ModeChanged && (!bPlainD3D9 || bKeptDevice);
+	bool bTryToReset = (currentAdapter == m_CurrentAdapter) && !bD3D9ModeChanged && (!bPlainObject || bKeptDevice);
 
 	if (m_bNeedCreateWindow || !bTryToReset) {
 		m_bNeedCreateWindow = false;
@@ -928,10 +990,34 @@ HRESULT CDX9AllocatorPresenter::CreateDevice(CString &_Error)
 		if (bBorderless) {
 			// the player's fullscreen window covers the monitor and the display mode is the 3D one already
 			m_d3dpp.Windowed = TRUE;
-			m_d3dpp.SwapEffect = D3DSWAPEFFECT_DISCARD;
-			m_d3dpp.BackBufferCount = 1;
+			// flip model: with D3DSWAPEFFECT_DISCARD the driver took a picture for every eye, 48 a second, and showed the right one to both
+			m_d3dpp.SwapEffect = D3DSWAPEFFECT_FLIPEX;
+			m_d3dpp.BackBufferCount = 3;
 			m_d3dpp.FullScreen_RefreshRateInHz = 0;
-			DLog(L"    => NVIDIA 3D in a borderless window: %dx%d @ %u Hz", m_ScreenSize.cx, m_ScreenSize.cy, m_refreshRate);
+			if (m_refreshRate == 23) {
+				// Waiting for the refresh, the driver lets only 23.0 pictures a second through in 3D, the whole number of the
+				// mode's name, although the screen runs at 23.976: the picture fell behind the sound, and after a second of delay
+				// (about every 26 s) playback stopped to catch up. The render thread shows each picture at its time by itself.
+				m_d3dpp.PresentationInterval = D3DPRESENT_INTERVAL_IMMEDIATE;
+			}
+			DLog(L"    => NVIDIA 3D in a borderless window: %dx%d @ %u Hz, %s", m_ScreenSize.cx, m_ScreenSize.cy, m_refreshRate,
+				 m_refreshRate == 23 ? L"timed by the player" : L"timed by the driver");
+		}
+
+		// The display left the 3D mode by itself (AV receiver switched off or on): the player leaves fullscreen a moment later. Until then
+		// the driver would draw its red "Current mode ... is not HDMI 3D compatible" over the two pictures, so 3D is switched off and the
+		// screen stays black. A change to another 3D mode (next file with another frame rate) is not a loss.
+		m_bNV3DModeLost = false;
+		if (bBorderless) {
+			const bool b3DMode = (m_ScreenSize.cy == 1080 && (m_refreshRate == 23 || m_refreshRate == 24))
+							  || (m_ScreenSize.cy == 720 && (m_refreshRate == 50 || m_refreshRate == 59 || m_refreshRate == 60));
+			if (bTryToReset && m_pDevice9 && !b3DMode && m_uNV3DModeHz && (m_szNV3DMode != m_ScreenSize || m_uNV3DModeHz != m_refreshRate)) {
+				m_bNV3DModeLost = true;
+				DLog(L"    => the display left the 3D mode %dx%d @ %u Hz: 3D off, black", m_szNV3DMode.cx, m_szNV3DMode.cy, m_uNV3DModeHz);
+			} else {
+				m_szNV3DMode = m_ScreenSize;
+				m_uNV3DModeHz = m_refreshRate;
+			}
 		}
 
 		if (!m_FocusThread) {
@@ -950,13 +1036,13 @@ HRESULT CDX9AllocatorPresenter::CreateDevice(CString &_Error)
 				&& pp.Windowed == m_d3dpp.Windowed && pp.hDeviceWindow == m_d3dpp.hDeviceWindow
 				&& pp.BackBufferWidth == m_d3dpp.BackBufferWidth && pp.BackBufferHeight == m_d3dpp.BackBufferHeight
 				&& pp.BackBufferFormat == m_d3dpp.BackBufferFormat && pp.BackBufferCount == m_d3dpp.BackBufferCount
-				&& (bBorderless || pp.FullScreen_RefreshRateInHz == m_d3dpp.FullScreen_RefreshRateInHz)
+				&& (bBorderless ? pp.PresentationInterval == m_d3dpp.PresentationInterval : pp.FullScreen_RefreshRateInHz == m_d3dpp.FullScreen_RefreshRateInHz)
 				&& m_pDevice9->TestCooperativeLevel() == D3D_OK;
 			if (bSame) {
 				hr = S_OK;
 				DLog(L"    => kept 3D device: same parameters, no reset");
 			} else {
-				bTryToReset = SUCCEEDED(hr = ResetDeviceCompat(m_pDevice9, nullptr, &m_d3dpp, &d3ddmEx));
+				bTryToReset = SUCCEEDED(hr = ResetDeviceCompat(m_pDevice9, m_pDevice9Ex, &m_d3dpp, &d3ddmEx));
 				DLog(L"    => kept 3D device: Reset : %s", S_OK == hr ? L"S_OK" : GetWindowsErrorMessage(hr, m_hD3D9).GetString());
 			}
 		} else if (bTryToReset) {
@@ -967,7 +1053,14 @@ HRESULT CDX9AllocatorPresenter::CreateDevice(CString &_Error)
 		if (!bTryToReset) {
 			m_pDevice9.Release();
 			m_pDevice9Ex.Release();
-			if (m_pD3D9Ex) {
+			if (bBorderless && m_pD3D9Ex) {
+				hr = m_pD3D9Ex->CreateDeviceEx(
+						m_CurrentAdapter, D3DDEVTYPE_HAL, m_hWnd,
+						GetVertexProcessing() | D3DCREATE_FPU_PRESERVE | D3DCREATE_MULTITHREADED | D3DCREATE_NOWINDOWCHANGES,
+						&m_d3dpp, nullptr, &m_pDevice9Ex);
+				m_pDevice9 = m_pDevice9Ex;
+				DLog(L"    => CreateDeviceEx(fullscreen, borderless NVIDIA 3D, flip) : %s", S_OK == hr ? L"S_OK" : GetWindowsErrorMessage(hr, m_hD3D9).GetString());
+			} else if (m_pD3D9Ex) {
 				hr = m_pD3D9Ex->CreateDeviceEx(
 						m_CurrentAdapter, D3DDEVTYPE_HAL, m_FocusThread->GetFocusWindow(),
 						GetVertexProcessing() | D3DCREATE_FPU_PRESERVE | D3DCREATE_MULTITHREADED | D3DCREATE_ENABLE_PRESENTSTATS | D3DCREATE_NOWINDOWCHANGES, //D3DCREATE_MANAGED
@@ -977,17 +1070,19 @@ HRESULT CDX9AllocatorPresenter::CreateDevice(CString &_Error)
 			} else {
 				// plain D3D9: no PRESENTSTATS (Ex-only); the refresh rate is taken from m_d3dpp.FullScreen_RefreshRateInHz
 				hr = m_pD3D9->CreateDevice(
-						m_CurrentAdapter, D3DDEVTYPE_HAL, bBorderless ? m_hWnd : m_FocusThread->GetFocusWindow(),
+						m_CurrentAdapter, D3DDEVTYPE_HAL, m_FocusThread->GetFocusWindow(),
 						GetVertexProcessing() | D3DCREATE_FPU_PRESERVE | D3DCREATE_MULTITHREADED | D3DCREATE_NOWINDOWCHANGES,
 						&m_d3dpp, &m_pDevice9);
-				DLog(L"    => CreateDevice(fullscreen, plain, borderless %d) : %s", bBorderless, S_OK == hr ? L"S_OK" : GetWindowsErrorMessage(hr, m_hD3D9).GetString());
-				if (SUCCEEDED(hr) && m_pDevice9) {
-					NV3DLogState(m_pDevice9, bBorderless, L"new device");
-					m_nNV3DWaitFrames = 0;
-					m_bNV3DWaitOn = false;
-					m_llNV3DWaitStart = GetPerfCounter();
-				}
+				DLog(L"    => CreateDevice(fullscreen, plain) : %s", S_OK == hr ? L"S_OK" : GetWindowsErrorMessage(hr, m_hD3D9).GetString());
 			}
+		}
+		static bool s_bNV3DSwitchedOff = false; // the device may go on to the next renderer
+		if (bPlainD3D9 && (!bKeptDevice || s_bNV3DSwitchedOff) && SUCCEEDED(hr) && m_pDevice9) {
+			NV3DLogState(m_pDevice9, m_bNV3DModeLost ? -1 : bBorderless ? 1 : 0, bTryToReset ? L"device reset" : L"new device");
+			s_bNV3DSwitchedOff = m_bNV3DModeLost;
+			m_nNV3DWaitFrames = 0;
+			m_bNV3DWaitOn = false;
+			m_llNV3DWaitStart = GetPerfCounter();
 		}
 
 		if (m_pDevice9) {
@@ -1158,10 +1253,11 @@ HRESULT CDX9AllocatorPresenter::ResetD3D9Device()
 
 	CAutoLock cRenderLock(&m_RenderLock);
 
-	if (!m_pD3D9Ex) {
+	if (!m_pD3D9Ex || m_bNV3DDevice || IsPlainD3D9Mode()) {
+		// The NVIDIA device: ResetDevice() decides if it can stay.
 		// A plain device can't be Reset while D3DPOOL_DEFAULT resources (video surfaces, textures, subpics) exist,
 		// so request a full device re-creation instead (the callers send a reset request on failure).
-		DLog(L"    => plain D3D9 device: full re-creation needed");
+		DLog(L"    => plain D3D9 or NVIDIA 3D device: ask for ResetDevice()");
 		return E_FAIL;
 	}
 
@@ -1899,18 +1995,44 @@ STDMETHODIMP_(bool) CDX9AllocatorPresenter::Paint(bool fAll)
 		}
 	}
 
-	if (bNV3DStereo) {
+	if (bNV3DStereo && m_bNV3DModeLost && m_d3dpp.Windowed) {
+		m_pDevice9->SetRenderTarget(0, pBackBuffer);
+		hr = m_pDevice9->Clear(0, nullptr, D3DCLEAR_TARGET, 0, 1.0f, 0);
+	} else if (bNV3DStereo) {
 		const int xSubOffset = GetStereoSubtitlesOffset(m_rtNow);
-		for (int eye = 0; eye < 2; eye++) {
-			// each eye is drawn into the back buffer (eye sized, so the video rect needs no offset) and then copied
-			// to its half of m_pNV3DSurface. The eye offset of the subtitles is the same as for SUBPIC_STEREO_SIDEBYSIDE.
-			if (eye) {
-				m_pDevice9->SetRenderTarget(0, pBackBuffer);
+		IDirect3DSurface9* pEyeTarget = pBackBuffer;
+		if (m_d3dpp.Windowed) {
+			// Borderless: draw each eye into a surface that exists only once. The back buffer has a picture per eye here and gets
+			// nothing but the blit with the signature. (m_pNV3DSurface is made by the first NV3DCopyEye().)
+			D3DSURFACE_DESC bb = {}, desc = {};
+			pBackBuffer->GetDesc(&bb);
+			if (m_pNV3DEye && (FAILED(m_pNV3DEye->GetDesc(&desc)) || desc.Width != bb.Width || desc.Height != bb.Height)) {
+				m_pNV3DEye.Release();
+			}
+			if (!m_pNV3DEye) {
+				m_pNV3DSurface.Release();
+				NV3DSurfaceMode(m_pDevice9, true);
+				const HRESULT hrEye = m_pDevice9->CreateRenderTarget(bb.Width, bb.Height, bb.Format, D3DMULTISAMPLE_NONE, 0, FALSE, &m_pNV3DEye, nullptr);
+				const HRESULT hrCopy = m_pNV3DEye ? NV3DCopyEye(m_pNV3DEye, 0) : E_FAIL;
+				NV3DSurfaceMode(m_pDevice9, false);
+				DLog(L"CDX9AllocatorPresenter::Paint() : eye surfaces %ux%u : 0x%08x, 0x%08x", bb.Width, bb.Height, hrEye, hrCopy);
+			}
+			if (m_pNV3DEye) {
+				pEyeTarget = m_pNV3DEye;
+				m_pDevice9->SetRenderTarget(0, pEyeTarget);
 				m_pDevice9->Clear(0, nullptr, D3DCLEAR_TARGET, 0, 1.0f, 0);
 			}
-			hr = RenderVideo(pBackBuffer, rSrcEye[eye], rDstVid);
+		}
+		for (int eye = 0; eye < 2; eye++) {
+			// each eye is drawn into the back buffer or m_pNV3DEye (eye sized, so the video rect needs no offset) and then copied
+			// to its half of m_pNV3DSurface. The eye offset of the subtitles is the same as for SUBPIC_STEREO_SIDEBYSIDE.
+			if (eye) {
+				m_pDevice9->SetRenderTarget(0, pEyeTarget);
+				m_pDevice9->Clear(0, nullptr, D3DCLEAR_TARGET, 0, 1.0f, 0);
+			}
+			hr = RenderVideo(pEyeTarget, rSrcEye[eye], rDstVid);
 
-			m_pDevice9->SetRenderTarget(0, pBackBuffer);
+			m_pDevice9->SetRenderTarget(0, pEyeTarget);
 			// left eye shifted right, right eye shifted left for a positive offset: the subtitle is in front of the screen
 			DrawOverlays(eye ? -xSubOffset : xSubOffset, rSrcPri, rDstVid, eye, nullptr, true);
 			if (m_ExtraSets.iDisplayStats) {
@@ -1918,10 +2040,11 @@ STDMETHODIMP_(bool) CDX9AllocatorPresenter::Paint(bool fAll)
 			}
 
 			m_pDevice9->SetRenderTarget(0, pBackBuffer);
-			NV3DCopyEye(pBackBuffer, eye);
+			NV3DCopyEye(pEyeTarget, eye);
 		}
 
-		NV3DPresent(pBackBuffer);
+		const HRESULT hrNV3D = NV3DPresent(pBackBuffer);
+		DLogIf(m_nNV3DWaitFrames < 2 && m_llNV3DWaitStart, L"CDX9AllocatorPresenter::Paint() : both eyes to the driver: 0x%08x", hrNV3D);
 		if (m_llNV3DWaitStart && ++m_nNV3DWaitFrames % 6 == 0) {
 			// NVAPI says "on" after a few frames already, which need not be what the TV shows: go on for 5 s
 			const LONGLONG llWaited = (GetPerfCounter() - m_llNV3DWaitStart) / 10000;
@@ -1929,7 +2052,7 @@ STDMETHODIMP_(bool) CDX9AllocatorPresenter::Paint(bool fAll)
 			if (!m_bNV3DWaitOn || bEnd) {
 				CString strWhen;
 				strWhen.Format(L"after %u frames, %I64d ms", m_nNV3DWaitFrames, llWaited);
-				m_bNV3DWaitOn = NV3DLogState(m_pDevice9, false, strWhen);
+				m_bNV3DWaitOn = NV3DLogState(m_pDevice9, 0, strWhen);
 			}
 			if (bEnd) {
 				m_llNV3DWaitStart = 0;
@@ -2147,6 +2270,12 @@ STDMETHODIMP_(bool) CDX9AllocatorPresenter::Paint(bool fAll)
 				: m_pDevice9->Present(nullptr, nullptr, nullptr, nullptr);
 		}
 
+#ifdef DEBUG_OR_LOG
+		if (m_bNV3DDevice && fAll) {
+			NV3DLogPace((GetPerfCounter() - llPerf) / 10000.0);
+		}
+#endif
+
 		// Issue an End event
 		if (pEventQuery) {
 			pEventQuery->Issue(D3DISSUE_END);
@@ -2219,7 +2348,13 @@ STDMETHODIMP_(bool) CDX9AllocatorPresenter::Paint(bool fAll)
 	if (!m_bPendingResetDevice) {
 		bool bResetDevice = false;
 
-		if (hr == S_PRESENT_OCCLUDED && m_bIsFullscreen) {
+		if (m_bNV3DDevice && m_d3dpp.Windowed) {
+			// borderless NVIDIA 3D: nothing is shown during a mode change or behind the lock screen, but the device stays good
+			if ((hr == S_PRESENT_OCCLUDED) != m_bNV3DOccluded) {
+				m_bNV3DOccluded = !m_bNV3DOccluded;
+				DLog(L"CDX9AllocatorPresenter::Paint() : borderless 3D %s", m_bNV3DOccluded ? L"is hidden" : L"is shown again");
+			}
+		} else if (hr == S_PRESENT_OCCLUDED && m_bIsFullscreen) {
 			// hmm. previous device reset was bad?
 			DLog(L"CDX9AllocatorPresenter::Paint() : S_PRESENT_OCCLUDED - need Reset Device");
 			bResetDevice = true;
@@ -2444,7 +2579,7 @@ STDMETHODIMP_(bool) CDX9AllocatorPresenter::ResetDevice()
 
 	// NV3D mode: a working plain fullscreen device must not be re-created. Its old instance stays alive while
 	// resources still reference it and keeps exclusive mode, so the new CreateDevice fails with D3DERR_DEVICELOST.
-	if (IsPlainD3D9Mode() && m_pDevice9 && !m_pD3D9Ex && m_pDevice9->TestCooperativeLevel() == D3D_OK) {
+	if (IsPlainD3D9Mode() && m_pDevice9 && m_bNV3DDevice && m_pDevice9->TestCooperativeLevel() == D3D_OK) {
 		bool bDeviceIsFullscreen = false;
 		CComPtr<IDirect3DSwapChain9> pSwapChain;
 		D3DPRESENT_PARAMETERS pp = {};
@@ -2494,7 +2629,7 @@ STDMETHODIMP_(bool) CDX9AllocatorPresenter::DisplayChange()
 	CComPtr<IDirect3D9Ex> pD3DEx;
 
 	// create the same kind of D3D9 object as CreateDevice() (plain for NV3D mode, 9Ex otherwise)
-	if (SUCCEEDED(CreateD3D9Interfaces(IsPlainD3D9Mode(), pD3D, pD3DEx))) {
+	if (SUCCEEDED(CreateD3D9Interfaces(IsPlainD3D9Mode() && !NV3DBorderless(), pD3D, pD3DEx))) {
 		const UINT adapterCount = pD3D->GetAdapterCount();
 		if (adapterCount != m_AdapterCount) {
 			m_AdapterCount = adapterCount;
