@@ -3693,7 +3693,7 @@ void CMainFrame::OnTimer(UINT_PTR nIDEvent)
 					m_bNV3DRecoverReenter = true;
 					SetTimer(TIMER_NV3D_RECOVER, 1000 + 1000 * m_nNV3DRecoverTries, nullptr); // a longer pause with every try
 				} else {
-					DLog(L"CMainFrame::OnTimer() : the display left the 3D mode (now %dx%d @ %d Hz), giving up", cur.size.cx, cur.size.cy, cur.freq);
+					DLog(L"CMainFrame::OnTimer() : the display left the 3D mode (now %dx%d @ %d Hz), giving up, leaving fullscreen", cur.size.cx, cur.size.cy, cur.freq);
 					m_bNV3DRecoverVerify = false;
 					m_bNV3DRecoverPlay = false;
 					m_bNV3DRecoverPaused = false;
@@ -3701,6 +3701,7 @@ void CMainFrame::OnTimer(UINT_PTR nIDEvent)
 					m_bWinStereoLost = false;
 					m_bFPRewound = false;
 					m_rtNV3DRecoverPos = -1;
+					OnViewFullscreen(); // paused in the window; the 3D screen would stay black (ShowFPCover)
 				}
 			} else if (m_bNV3DRecoverVerify || m_bNV3DRecoverPaused || m_bNV3DRecoverPlay) {
 				// fullscreen was entered again and the display is still in the 3D mode (or the 3D mode came back by itself after the pause)
