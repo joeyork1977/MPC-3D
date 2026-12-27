@@ -10,6 +10,31 @@ MPC-3D is based on [MPC-BE](https://github.com/Aleksoid1978/MPC-BE) 1.9.3. It pl
 - License: GPL v3 (see `LICENSE.txt`)
 - Platform: Windows 10/11, x64 only
 
+## What is new compared with MPC-BE
+
+**3D output**
+- Five more 3D modes: frame packed in three ways (NVIDIA, custom 1920x2205, AMD) and side by side, full and half. See [3D output modes](#3d-output-modes).
+- Side-by-side and top-bottom files are recognized and can be shown in all five. See [3D source layout](#3d-source-layout).
+- 3D subtitles with depth, for discs and for files.
+- **Auto** plays 3D Blu-ray with the full height for each eye.
+
+**3D Blu-ray discs**
+- Disc menus, also Java menus and also in 3D.
+
+**Controls in 3D full screen**
+- Control bars, right-click menu, tooltips and messages are drawn for both eyes. See [Controls in 3D fullscreen](#controls-in-3d-fullscreen).
+- **Go To** (Ctrl+G) works in 3D full screen and is also in the right-click menu.
+- Per-eye controls for TVs that split the picture themselves. See [Controls when the TV splits the picture](#controls-when-the-tv-splits-the-picture).
+
+**Around the film**
+- 3D comes back by itself when the TV or AV receiver was switched off and on, and after you unlock Windows.
+- Esc pauses the film before it leaves 3D, so you miss nothing while the TV switches.
+- Your other windows are put back after 3D.
+- A video offset for each frame-packed mode, to match the lips to the sound.
+- Warnings about things that can spoil the 3D, each with a link to this help. This help is installed with the player and works offline.
+
+Changed defaults and new options are listed under [Settings specific to MPC-3D](#settings-specific-to-mpc-3d).
+
 ## What it plays
 
 - Everything MPC-BE plays: MKV, MP4, AVI, TS, 2D Blu-ray, DVD, and so on.
@@ -47,7 +72,7 @@ Auto through Over-under are MPC-BE's own modes (MPC-3D renamed them: MPC-BE call
 
 | Mode | What it sends | What it needs | Who it is for |
 | --- | --- | --- | --- |
-| **Frame packed (NVIDIA 3D Vision)** | True HDMI 1.4a frame-packed signal with the 3D flag, 1920x1080 per eye | NVIDIA GPU, the 3D Vision stereo driver, exclusive full screen | Any HDMI 1.4a 3D TV |
+| **Frame packed (NVIDIA 3D Vision)** | True HDMI 1.4a frame-packed signal with the 3D flag, 1920x1080 per eye | NVIDIA GPU, the 3D Vision stereo driver, full screen | Any HDMI 1.4a 3D TV |
 | **Frame packed (custom 1920x2205 resolution)** | The frame-packing layout drawn by the player at 1920x2205, in a custom display mode | Any GPU (AMD, Intel, NVIDIA), a custom 1920x2205 mode created once, a display that switches to 3D from the timing alone | Many projectors |
 | **Frame packed (AMD, Intel before 12th Gen)** | True HDMI 1.4a frame-packed signal with the 3D flag, through Windows' own stereo 3D | AMD graphics (tested); Intel only before 12th Gen Core; not NVIDIA | Any HDMI 1.4a 3D TV |
 | **Side by side, full (3840x1080)** | Left eye on the left half, right eye on the right half, full resolution each. On a normal 16:9 screen it fills the screen like the half mode | A display that accepts 3840x1080 SBS, or a TV or projector set to its own SBS 3D mode | SBS-capable displays |
@@ -62,15 +87,16 @@ What the modes have in common:
 - When you choose a frame-packed or side-by-side mode, the player switches itself to the EVR (custom presenter) renderer and the MVC 3D decoder. It shows the message "3D: switched to the EVR (CP) renderer and the MVC 3D decoder". When you leave those modes, your previous choice is restored.
 - Disc menus, subtitles and on-screen messages are drawn once per eye. Subtitles use the disc's per-frame 3D depth, so they appear in front of the picture. The idle logo is also drawn once per eye, with depth.
 - **Swap Left/Right** swaps the eyes.
-- With more than one display, the frame-packed modes look after your other windows. When the display mode changes for full screen, the desktop of that display shrinks, and Windows moves maximized windows to another display. MPC-3D puts them back afterwards. Windows does not let it move the windows of programs running as administrator, so it tells you about those: when the player starts or moves to another display, when you choose one of these modes, and before full screen (with **Continue anyway** or **Cancel**, asked once per window).
+- With more than one display, the frame-packed modes look after your other windows. When the display mode changes for full screen, the desktop of that display shrinks, and Windows moves maximized windows to another display. MPC-3D puts them back afterwards. Windows does not let it move the windows of programs running as administrator, so before exclusive full screen it tells you about those (with **Continue anyway** or **Cancel**, asked once per window; tick **Don't show this again** to turn it off).
 - The NVIDIA and custom frame-packed modes run the display at 23.976 or 24 Hz, as 3D Blu-ray does. A video file at another frame rate (25, 30, 50, 60 fps) would stutter at that rate, so for such a file these modes step aside: it is shown as it is, at your normal refresh rate, with a short message. Use your TV's own SBS or OU 3D mode for it. 3D Blu-ray discs and 23.976/24 fps files are frame packed as usual.
 - If the HDMI link drops during frame-packed playback, for example when the AV receiver is switched on or off, the TV falls back to 2D (or the display leaves its 3D mode). MPC-3D pauses at once, leaves full screen while the link settles, rewinds 5 seconds, goes back to full screen and plays on. This works in all three frame-packed modes. If you press Play yourself first, it does not pause again. It tries up to 6 times in 2 minutes, then gives up, so a faulty cable or receiver cannot keep it looping.
 
 ### Frame packed (NVIDIA 3D Vision)
 
 - Uses the NVIDIA 3D Vision stereo driver to send a true HDMI 1.4a frame-packed signal with the 3D flag. Any HDMI 1.4a 3D TV switches into 3D.
-- Works only in exclusive full screen. In a window the picture is 2D (left eye only).
-- On a PC with more than one monitor, you cannot use the other monitors while the 3D is playing. A click in a window on another monitor (or Alt+Tab) takes the focus from the player, which ends exclusive full screen and with it the 3D. NVIDIA 3D Vision has no other way to send 3D, so the player cannot avoid this.
+- 3D works only in full screen. In a window the picture is 2D (left eye only).
+- Full screen is borderless. This needs two settings in the NVIDIA driver, for MPC-3D only. The installer adds them and the uninstaller removes them. The 3D ends when you switch to another program on the same display as the player.
+- Without those settings (for example, when you run a copy that was not installed) the player uses exclusive full screen. There, a click in a window on another monitor also ends the 3D.
 - Full screen switches the display to 1920x1080 at 23.976 Hz (or 24 Hz). Press Esc to leave full screen and restore the desktop mode.
 - One 3D device is kept for the whole disc, including the menus.
 - Move the mouse to the bottom of the screen to show the player's control bars over the picture: the seek bar (the bar with the title on it), play/pause, stop, previous/next, volume and the time. Click them as usual.
@@ -88,10 +114,10 @@ What the modes have in common:
 ### Frame packed (AMD, Intel before 12th Gen)
 
 - Uses Windows' built-in stereo 3D (the "3D display mode" in Settings, System, Display). The graphics driver sends a true HDMI 1.4a frame-packed signal with the 3D flag, so any HDMI 1.4a 3D TV switches into 3D. No 3D Vision and no custom resolution.
-- Needs graphics whose driver offers Windows stereo 3D. Tested with the Radeon graphics built into a Ryzen 7 9800X3D (AMD Adrenalin driver), through the motherboard's HDMI port. Radeon graphics cards use the same driver and are expected to work, but are not tested yet. Intel graphics only up to 11th Gen Core, with a driver that still offers 3D display modes (expected to work, not tested): Intel removed stereo 3D from its drivers from 12th Gen Core on, so 12th Gen and later, Core Ultra and Arc graphics do not offer it (confirmed on a Core Ultra 7). Current NVIDIA drivers do not offer it.
+- Needs graphics whose driver offers Windows stereo 3D. Tested with the Radeon graphics built into a Ryzen 7 9850X3D (AMD Adrenalin driver), through the motherboard's HDMI port. Radeon graphics cards use the same driver and are expected to work, but are not tested yet. Intel graphics only up to 11th Gen Core, with a driver that still offers 3D display modes (expected to work, not tested): Intel removed stereo 3D from its drivers from 12th Gen Core on, so 12th Gen and later, Core Ultra and Arc graphics do not offer it (confirmed on a Core Ultra 7). Current NVIDIA drivers do not offer it.
 - Only while in full screen, the player turns Windows' 3D display mode on and switches the display to a 3D mode: 1920x1080 at 23.976 or 24 Hz for films, 1280x720 at 50 or 60 Hz for other frame rates (so 25, 30, 50 and 60 fps files are frame packed too). Leaving full screen turns it off again and restores the desktop. If you turned 3D display mode on yourself, it is left on.
 - In a window the picture is 2D (left eye only). On a display without Windows stereo 3D, for example one connected to an NVIDIA card, the player says so and shows the left eye in 2D.
-- On a PC with more than one monitor, you can use the other monitors while the 3D is playing. The 3D ends when you switch to another program on the same display as the player.
+- On a PC with more than one monitor, you can use the other monitors while the 3D is playing. The 3D ends when you switch to another program on the same display as the player. If the 3D is not smooth, see [AMD 3D: borderless or exclusive](#amd-3d-borderless-or-exclusive).
 - A PC with both an NVIDIA card and Radeon graphics (or Intel graphics before 12th Gen) can use both: connect the second HDMI port to a free input of the TV or AV receiver, move the player to that display and go full screen. Enable the built-in graphics in the BIOS first if needed, and install the graphics driver from AMD or Intel.
 
 ### 3D source layout
@@ -102,7 +128,7 @@ The five MPC-3D modes need to know how the two eyes are stored in the video:
 - **Side-by-side and top-bottom files:** found from the file's own 3D tag (MKV files often have one), otherwise from the file name: `SBS`, `HSBS`, `Half-SBS`, `OU`, `HOU`, `Half-OU`, `TAB`, `TB` and similar words. If neither tells, a full format is found from the shape of the picture: a very wide frame (3840x1080) is side by side, a tall one (1920x2160) top-bottom. Half formats (both eyes squeezed into one 1920x1080 picture) and full formats (3840x1080 or 1920x2160) both work.
 - **Anything else** plays as 2D in both eyes.
 
-If the guess is wrong or missing (some files have only "3D" in their name), right-click and choose **Stereo 3D Mode**, **File layout (if not detected)**, then **2D**, **Side by side** or **Top-bottom**. This says what the file *is*, it does not convert anything. **Auto** goes back to the automatic choice and shows what was found, for example "Auto (side by side)". A layout picked by hand applies to the current file only, unless you turn on the setting below. The file layout and subtitle items are greyed out unless one of the five MPC-3D modes is in use.
+If the guess is wrong or missing (some files have only "3D" in their name), right-click and choose **Stereo 3D Mode**, **File layout (if not detected)**, then **2D**, **Side by side** or **Top-bottom**. This says what the file is, it does not convert anything. **Auto** goes back to the automatic choice and shows what was found, for example "Auto (side by side)". A layout picked by hand applies to the current file only, unless you turn on the setting below. The file layout and subtitle items are greyed out unless one of the five MPC-3D modes is in use.
 
 With a normal 3D TV, a side-by-side or top-bottom file can also be played in 2D with the TV's own SBS or OU mode; the picture is the same. The MPC-3D modes add automatic 3D switching (frame packed), subtitles and on-screen messages drawn correctly in each eye, and conversion for displays that take only one layout (use full side by side to keep all the detail).
 
@@ -176,7 +202,7 @@ If your picture has the eyes the wrong way round, choose **Swap Left/Right**.
 
 ## Controls in 3D fullscreen
 
-Normal Windows menus cannot appear in exclusive full screen. Use the on-screen 3D menu instead.
+Normal Windows menus and dialogs would not be visible in both eyes in frame-packed full screen. The player draws its own there.
 
 If the player ever stops responding in a frame-packed full screen (or any exclusive full screen), it closes itself after 15 seconds and puts the desktop's normal display mode back, so that the desktop comes back. (A frozen program in exclusive full screen would otherwise keep the screen black and ignore Alt+Tab, Task Manager and Close, and a frozen custom 1920x2205 mode cuts off half of the screen.)
 
@@ -186,6 +212,15 @@ If the player ever stops responding in a frame-packed full screen (or any exclus
 - Right-click or Backspace goes back.
 - Esc closes the menu.
 - In disc menus, use the arrow keys and Enter, or the mouse.
+- Move the mouse to the bottom of the screen to show the control bars. Point at a button to see what it does, or at the seek bar to see the time there.
+
+**Go To a time (Ctrl+G).** Press Ctrl+G, or choose **Go To** in the right-click menu. In 3D full screen the time appears in the top left corner of the picture:
+
+1. Type the time as digits, without colons. They fill in from the right: `130` is 0:01:30, `10500` is 1:05:00.
+2. Press Enter to go there. Backspace removes the last digit.
+3. Esc or a mouse click cancels. After 15 seconds without a key it goes away by itself.
+
+If the time is after the end of the film, the entry is cleared and you can type it again. In a window, Go To opens MPC-BE's normal dialog.
 
 | Key | Action |
 | --- | --- |
@@ -193,7 +228,9 @@ If the player ever stops responding in a frame-packed full screen (or any exclus
 | S | Next subtitle track |
 | Shift+S | Previous subtitle track |
 | Space | Play/pause |
-| Esc | Leave full screen |
+| Ctrl+G | Go To a time |
+| Ctrl+Alt+Up / Down | 3D subtitle depth + / - (flat subtitles) |
+| Esc | Pause and leave full screen (frame-packed modes) |
 | Alt+F4 | Quit, even in full screen |
 
 ## Controls when the TV splits the picture
@@ -220,12 +257,13 @@ Other changes from MPC-BE:
 - Window size and position are remembered by default.
 - The player stays full screen when a file ends (Options, **Player**, **Fullscreen**, **Exit fullscreen at the end of playback** is off by default). Leaving full screen while the TV is set to split side by side or top-bottom by hand would split the desktop too.
 - The MPC-BE online update check was removed.
+- Options, **Miscellaneous**, **Show hidden messages again** brings back the messages you turned off with "Don't show this again" or "Remember my choice".
 - **Auto** plays 3D Blu-ray as Row Interleaved, full (MPC-BE's Row Interleaved (2x)), full height per eye, instead of MPC-BE's half-height version (EVR (CP) renderer).
 
 ## Troubleshooting
 
 **After full screen, a window is on my other display.**
-It belongs to a program running as administrator: Windows does not let MPC-3D move it back. Start that program normally, or keep it un-maximized or on another display while playing.
+It belongs to a program running as administrator: Windows does not let MPC-3D move it back. Start that program normally, or keep it un-maximized or on another display while playing. To bring a window back quickly, select it with Alt+Tab and press Win+Shift+Left or Right.
 
 **The TV does not switch to 3D in NVIDIA mode.**
 Finish every page of the 3D Vision setup wizard. Make sure the player is in full screen. If there is an AV receiver in the chain, check that it passes 3D.
@@ -266,6 +304,45 @@ It also affects PCs where the 3D comes from another graphics card, for example a
 To undo this, do the same and choose **Enable device**. An AMD driver update may turn it back on.
 
 **If your sound does go through the AMD HDMI output**, you need this device. Save your work before you switch the TV or AV receiver off, and look for a newer driver from AMD.
+
+### AMD 3D: borderless or exclusive
+
+This is about the **Frame packed (AMD, Intel before 12th Gen)** mode. When more than one screen is connected, MPC-3D may ask which kind of full screen you want before the 3D starts.
+
+**Why it asks.** In borderless full screen, Windows puts the picture together, and it keeps time with only one of your screens: the fastest one. If a 60 Hz monitor is connected next to a 3D TV running at 24 Hz, Windows follows the monitor, and the 3D picture jumps every few seconds. If the 3D TV is not your main screen, Windows does not offer borderless 3D on it at all. With one screen there is nothing to choose, and MPC-3D uses borderless.
+
+**What to know about exclusive, also with one screen.** Anything that takes the focus from the player ends the 3D: Alt+Tab, another program that opens a window in front, or locking Windows. The TV then switches out of 3D and back in again. Exclusive also works only after MPC-3D has restarted with the compatibility setting in the table below. Without it, Windows only imitates exclusive full screen.
+
+| | Borderless | Exclusive |
+| --- | --- | --- |
+| Smooth 3D | Only after the change to Windows below, and only if the 3D TV is your main screen | Without a change to Windows |
+| Other screens | You can use them while the 3D plays | The 3D ends when you click there |
+| Alt+Tab, or a program that comes to the front | The 3D ends only if that program is on the 3D screen | The 3D ends, and the TV has to switch modes again |
+| Windows of other programs on the TV | Stay where they are | Maximized windows are moved to another screen. MPC-3D puts them back, except those of programs running as administrator |
+| Other programs | Movement on faster screens can look less smooth while Windows follows the 3D TV | Not affected |
+| What MPC-3D does | Nothing else | Turns on **Disable fullscreen optimizations** for itself, and restarts once |
+
+**The change to Windows for borderless.** This tells Windows to keep time with your main screen. Microsoft does not document the entry, so a Windows update may change or remove it. MPC-3D never changes it for you.
+
+1. Make the 3D TV your main screen: **Settings**, **System**, **Display**, choose the TV, then **Multiple displays**, **Make this my main display**.
+2. Right-click the **Start** button and choose **Terminal (Admin)**.
+3. Enter this command:
+
+   ```
+   reg add "HKLM\SOFTWARE\Microsoft\Windows\Dwm" /v CompositorClockPolicy /t REG_DWORD /d 0
+   ```
+
+4. Restart the PC.
+
+In Registry Editor, that is a DWORD (32-bit) value with the name `CompositorClockPolicy` and the value `0` in `HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows\Dwm`.
+
+To undo it, enter this command the same way and restart the PC:
+
+```
+reg delete "HKLM\SOFTWARE\Microsoft\Windows\Dwm" /v CompositorClockPolicy /f
+```
+
+**To change your choice later**, go to Options, **Miscellaneous**, and choose **Show hidden messages again**. MPC-3D asks again the next time it is needed.
 
 ## Building from source
 

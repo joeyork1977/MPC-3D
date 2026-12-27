@@ -2123,8 +2123,8 @@ STDMETHODIMP_(bool) CDX9AllocatorPresenter::Paint(bool fAll)
 		CWinStereoPresenter::Params wsp;
 		wsp.hWndVideo = m_hWnd;
 		wsp.rcWindow = m_windowRect;
-		wsp.bFullscreen = WinStereoWantsFullscreen();
-		wsp.bPlayerFullscreen = CWinStereoPresenter::IsPlayerFullscreen();
+		wsp.bFullscreen = WinStereoWantsFullscreen() && !CWinStereoPresenter::IsHeld();
+		wsp.bPlayerFullscreen = CWinStereoPresenter::IsPlayerFullscreen() && !CWinStereoPresenter::IsHeld();
 		wsp.fps = m_rtTimePerFrame > 0 ? 10000000.0 / (double)m_rtTimePerFrame : 0.0;
 		if (m_pD3D9Ex) {
 			m_pD3D9Ex->GetAdapterLUID(m_CurrentAdapter, &wsp.luid);

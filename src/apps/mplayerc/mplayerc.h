@@ -101,6 +101,8 @@ private:
 public:
 	bool			ChangeSettingsLocation(const SettingsLocation newSetLocation);
 	void			ExportSettings();
+	HWND			m_hWndRestart = nullptr; // keeps this player the active program until the new one has its window
+	CStringW		m_strRestartParams; // not empty: the player starts itself again with these when it has closed
 	bool			GetAppSavePath(CString& path);
 
 	virtual BOOL InitInstance();

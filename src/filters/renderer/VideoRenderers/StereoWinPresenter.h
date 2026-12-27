@@ -57,6 +57,12 @@ public:
 	// the player's fullscreen state, set by the player's frame window whenever it changes
 	static void SetPlayerFullscreen(bool bFullscreen);
 	static bool IsPlayerFullscreen();
+	// the user wants exclusive instead of borderless fullscreen (counts from the next fullscreen on)
+	static void SetExclusive(bool bExclusive);
+	static bool IsExclusive();
+	// the player is in fullscreen, but 3D waits (the user is asked something first)
+	static void SetHold(bool bHold);
+	static bool IsHeld();
 
 	// Logging builds: where the time of a frame goes, one log line a second. Milliseconds, except PerfQueue (frames decoded and waiting).
 	enum PerfItem { PerfLate, PerfQueue, PerfDraw, PerfVBlank, PerfGpu9, PerfCopy, PerfPresent, PerfDropped, PerfMerged, PerfShown, PerfError, PerfItems };

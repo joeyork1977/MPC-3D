@@ -402,10 +402,10 @@ public:
 		TIMER_WINSTEREO_WINDOW,      // Windows stereo: the player's own window back where it was once the desktop mode has settled
 		TIMER_WINPOS_RESTORE,        // frame packed 3D: put the other applications' windows back once the desktop mode has settled
 		TIMER_WINSTEREO_MONITOR,     // Windows stereo: the window moved to another monitor, repaint so the renderer checks its adapter
-		TIMER_ELEVATED_CHECK,        // frame packed NV / Windows stereo: look for administrator programs on the player's monitor (startup, mode switch, monitor change)
 		TIMER_WINSTEREO_CONTROLS,    // Windows stereo fullscreen: refreshes the bars drawn in the picture, notices when the 3D screen is gone
 		TIMER_WINSTEREO_UNLOCK,      // Windows stereo: Windows was unlocked, 3D fullscreen again and play
 		TIMER_WINSTEREO_LINK,        // Windows stereo: the monitor of the 3D screen went or came (AV receiver, TV): once it is back and quiet, rewind and play
+		TIMER_AMDSCREEN_ASK,         // Windows stereo: a 3D file was opened in fullscreen, ask borderless or exclusive before it plays
 		TIMER_WINSTEREO_REPAINT,     // Windows stereo: the renderer's screen is new or resized (empty), show a paused picture in it
 		TIMER_PAUSED_REFRESH,        // a paused video lost its picture to a renderer device reset: show it again once the resets have stopped
 		TIMER_NV3D_PAUSED_PAINT,     // NVIDIA frame packed fullscreen: keep presenting a paused frame so 3D Vision switches the TV to 3D
@@ -499,7 +499,6 @@ private:
 	// Stereo 3D "Frame packed (AMD, Intel before 12th Gen)": selected and the EVR (CP) renderer is in use (it never steps aside: it
 	// picks a matching stereo display mode itself, so the 24 fps rule of the other frame packed modes does not apply)
 	bool IsFramePackedWin() const;
-	bool CanMoveOtherWindows(HMONITOR hm) const;
 
 	// "Step aside": the two frame packed modes need a 23.976 / 24 Hz display. A plain video file (not a disc) with another
 	// frame rate is shown as it is instead (as with the Mono mode); s.iStereo3DMode is not changed. Decided per file in OpenMedia.
@@ -659,16 +658,14 @@ protected:
 	// Windows stereo: the monitor the player window was last on (OnMove)
 	HMONITOR	m_hWinStereoLastMonitor = nullptr;
 	// Frame packed NV / Windows stereo: Windows moves the windows of other applications when the display mode changes and does not let this
-	// (normal) process put the windows of administrator programs back, so those are looked for and reported in a message box.
-	// CheckElevatedPrograms() is started by TIMER_ELEVATED_CHECK: at startup and on a switch to one of the modes (always), and 0.7 s after
-	// the window moved to another monitor (only while no box has been shown in this session).
+	// (normal) process put the windows of administrator programs back, so those are looked for and reported in a message box before
+	// exclusive fullscreen: ConfirmElevatedBeforeFullscreen().
 	bool		IsFramePackedDispModeSelected() const;
 	// the File layout "Auto" menu text: plain (as loaded from the menu resource) or naming the detected layout
 	CString		m_strStereo3DAutoText;
 	// the Stereo 3D mode "Auto" menu text as loaded from the menu resource (it then names what Auto does for a 3D file)
 	CString		m_strStereo3DModeAutoText;
 	CString		GetStereo3DAutoText() const;
-	void		CheckElevatedPrograms(bool bOnlyIfNotShown);
 	void		RefreshPausedPicture();
 	bool		m_bEscPausedDisc = false; // NVIDIA / custom resolution frame packed: Esc paused a disc and left fullscreen; until it plays again
 	// Windows stereo: an AV receiver or TV switched off and on
@@ -687,16 +684,28 @@ protected:
 	dispmode	m_dmWinStereoScreen;            // its display mode in 3D
 	HDEVNOTIFY	m_hMonitorNotify = nullptr;
 	int			m_nWinStereoRepaints = 0; // paused repaints left (TIMER_WINSTEREO_REPAINT)
-	bool		m_bElevatedWarnShown = false;   // the box was shown in this session
 	bool		m_bElevatedBoxOpen = false;     // the box is open now (no second one)
-	bool		m_bElevatedCheckAlways = false; // the pending timer is for a startup / mode switch check: runs even after the box was shown
 	std::vector<HWND> m_AcceptedElevatedWnds;   // maximized administrator windows the user accepted ("Continue anyway") before going fullscreen
 	bool		m_bSkipElevatedFSCheck = false; // fullscreen entry while a file is being opened (launch in fullscreen): no box then
 	bool		ConfirmElevatedBeforeFullscreen();
 	bool		m_bAMDSoundAccepted = false;    // "Continue" was pressed in this session
 	bool		IsStereo3DSourceLoaded();
 	bool		ConfirmAMDSoundBeforeFullscreen();
-	int			m_nElevatedCheckTries = 0;      // timer ticks spent waiting for the window to be shown
+	bool		m_bAMDScreenAccepted = false;   // borderless or exclusive was chosen in this session
+	bool		NeedsAMDScreenChoice(bool bAMDMode, bool& bMain, bool& bRegistryDone, bool bAnySource = false);
+	void		OnAMDScreenAskTimer();
+	bool		ConfirmAMDScreenBeforeFullscreen(bool bAMDMode); // bAMDMode: the AMD mode is on, or about to be
+	HMONITOR	GetFullscreenMonitor();         // the monitor that goes fullscreen
+	bool		m_bBoxPaused = false;           // the video waits for a box
+	void		ResumeAfterBox();
+	HRESULT		ShowPausedTaskDialog(const struct _TASKDIALOGCONFIG& tdc, int& nButton, BOOL& bChecked, int nKeepPausedButton = 0);
+	bool		m_bFullscreenAfterLoad = false; // fullscreen was asked for while the file was being opened: the boxes need the loaded file
+public:
+	static bool	IsRealExclusiveOn(bool bRemembered);
+	static void	SetRealExclusive(bool bOn);
+	bool		HasHiddenMessages() const;
+	void		ShowHiddenMessagesAgain();
+private:
 	dispmode	m_dmFPPrev;
 	CString		m_strFPMonitor;
 

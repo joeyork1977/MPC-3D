@@ -1137,6 +1137,7 @@ BEGIN
     GROUPBOX        "Gestion des paramètres",IDC_STATIC,5,209,286,28
     PUSHBUTTON      "Réinitialiser",IDC_RESET_SETTINGS,10,220,55,14
     PUSHBUTTON      "Exporter",IDC_EXPORT_SETTINGS,73,220,55,14
+    PUSHBUTTON      "Show hidden messages again",IDC_SHOW_MESSAGES,136,220,150,14
 END
 
 IDD_TUNER_SCAN DIALOGEX 0, 0, 407, 246
@@ -3132,9 +3133,9 @@ BEGIN
     IDS_AG_STEREO3D_SUBS_DEPTH_INC "3D subtitle depth +"
     IDS_AG_STEREO3D_SUBS_DEPTH_DEC "3D subtitle depth -"
     IDS_WINSTEREO_NOT_AVAILABLE "Windows 3D display modes are not available on this display: move the player to a display connected to AMD graphics, or to Intel graphics older than 12th Gen Core (Intel removed 3D display modes from 12th Gen on)"
-    IDS_WINSTEREO_MODE_FORMAT "Windows stereo 3D: %dx%d @ %s Hz"
+    IDS_WINSTEREO_MODE_FORMAT "Windows Stereo (%s): %dx%d @ %s Hz"
     IDS_WINSTEREO_SELECTED "3D: Frame packed (Windows stereo)"
-    IDS_WINSTEREO_ELEVATED  "These programs on this display are maximized and run as administrator: %s\n\nWhen frame-packed 3D switches the display mode, Windows moves their maximized windows to another display, and it does not let MPC-3D put windows of administrator programs back. To avoid this, start them normally (not as administrator), or move them to another display."
+    IDS_WINSTEREO_ELEVATED  "These programs on this display are maximized and run as administrator: %s\n\nWhen frame-packed 3D switches the display mode to Exclusive Full Screen, Windows moves their maximized windows to another display, and it does not let MPC-3D put windows of administrator programs back. To avoid this, start them normally (not as administrator), or move them to another display."
     IDS_WINSTEREO_ELEVATED_CONTINUE "Continue anyway"
     IDS_WINSTEREO_ELEVATED_CANCEL "Cancel"
     IDS_AMDSOUND_TITLE      "AMD's HDMI sound could crash this PC"
@@ -3142,6 +3143,18 @@ BEGIN
     IDS_AMDSOUND_LINK       "How to turn it off"
     IDS_AMDSOUND_DONTSHOW   "Don't show this again"
     IDS_AMDSOUND_CONTINUE   "Continue"
+    IDS_AMDSCREEN_TITLE     "3D may stutter with your screens"
+    IDS_AMDSCREEN_TEXT      "Windows keeps time with another screen, not with this one, so the 3D picture can jump."
+    IDS_AMDSCREEN_LINK      "More info"
+    IDS_AMDSCREEN_REMEMBER  "Remember my choice"
+    IDS_AMDSCREEN_BORDERLESS "Borderless\nYou can use your other screens during the 3D. Smooth after a one-time change to Windows (see More info)."
+    IDS_AMDSCREEN_EXCLUSIVE "Exclusive\nNo change to Windows. The 3D ends when you switch to another program. MPC-3D restarts once."
+    IDS_AMDSCREEN_BORDERLESS_MAIN "Set up Borderless (recommended)\nOpens the help, which shows both steps."
+    IDS_AMDSCREEN_MAIN_TITLE "Borderless 3D is better, but it only works on your main display"
+    IDS_AMDSCREEN_MAIN_TEXT "With Borderless, the 3D keeps playing while you use your other displays, and the windows of other programs stay where they are.\n\nTo use it:\n1. Make this 3D display your main display: Settings > System > Display > Multiple displays > Make this my main display.\n2. Add one registry entry and restart Windows, so that the 3D is smooth. More info shows the exact command."
+    IDS_AMDSCREEN_MAIN_DONE " (Already done on this PC.)"
+    IDS_AMDSCREEN_EXCLUSIVE_NOW "Use Exclusive\nThe 3D ends when you switch to another program. MPC-3D restarts once."
+    IDS_WINSTEREO_FAILED    "Windows did not start 3D full screen. Leave full screen and go to full screen again."
 END
 
 STRINGTABLE

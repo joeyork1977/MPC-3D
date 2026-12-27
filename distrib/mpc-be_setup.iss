@@ -285,6 +285,8 @@ Filename: "{app}\{#mpc_exe}"; Parameters: "/nv3dprofile remove"; WorkingDir: "{a
 [Registry]
 Root: HKLM; Subkey: "SOFTWARE\Clients\Media\{#app_name}"; Flags: dontcreatekey uninsdeletekey
 Root: HKLM; Subkey: "SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\{#mpc_exe}"; ValueType: string; ValueName: ""; ValueData: "{app}\{#mpc_exe}"; Flags: deletekey uninsdeletekey
+; the player turns "Disable fullscreen optimizations" on for itself when exclusive AMD 3D is chosen
+Root: HKCU; Subkey: "Software\Microsoft\Windows NT\CurrentVersion\AppCompatFlags\Layers"; ValueName: "{app}\{#mpc_exe}"; ValueType: none; Flags: dontcreatekey uninsdeletevalue
 
 [Code]
 function IsProcessorFeaturePresent(Feature: Integer): Boolean;

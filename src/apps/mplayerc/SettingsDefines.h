@@ -272,6 +272,8 @@
 #define IDS_RS_STEREO3D_OFFSET_AMD			L"Stereo3DVideoOffsetAMD"
 #define IDS_RS_STEREO3D_OFFSET_CUSTOM		L"Stereo3DVideoOffsetCustom"
 #define IDS_RS_STEREO3D_WARNAMDSOUND		L"Stereo3DWarnAMDSound"
+#define IDS_RS_STEREO3D_AMDSCREEN			L"Stereo3DAMDScreen"
+#define IDS_RS_STEREO3D_WARNELEVATED		L"Stereo3DWarnElevated"
 #define IDS_RS_SHADERLIST					L"ShaderList"
 #define IDS_RS_SHADERLISTSCREENSPACE		L"ShaderListScreenSpace"
 #define IDS_RS_SHADERS11POSTSCALE			L"Shaders11PostScale"

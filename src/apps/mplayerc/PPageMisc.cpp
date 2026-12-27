@@ -63,6 +63,7 @@ BEGIN_MESSAGE_MAP(CPPageMisc, CPPageBase)
 	ON_BN_CLICKED(IDC_BUTTON1, OnBnClickedButton1)
 	ON_BN_CLICKED(IDC_RESET_SETTINGS, OnResetSettings)
 	ON_BN_CLICKED(IDC_EXPORT_SETTINGS, OnExportSettings)
+	ON_BN_CLICKED(IDC_SHOW_MESSAGES, OnShowMessages)
 	ON_UPDATE_COMMAND_UI(IDC_EDIT4, OnUpdateDelayEditBox)
 	ON_UPDATE_COMMAND_UI(IDC_SPIN1, OnUpdateDelayEditBox)
 	ON_UPDATE_COMMAND_UI(IDC_STATIC5, OnUpdateDelayEditBox)
@@ -124,6 +125,10 @@ BOOL CPPageMisc::OnInitDialog()
 
 	UpdateData(FALSE);
 
+	if (CWnd* pWnd = GetDlgItem(IDC_SHOW_MESSAGES)) { // not in an older language file
+		pWnd->EnableWindow(AfxGetMainFrame()->HasHiddenMessages());
+	}
+
 	return TRUE;
 }
 
@@ -178,6 +183,14 @@ void CPPageMisc::OnResetSettings()
 		AfxGetMainFrame()->m_wndPlaylistBar.TDeleteAllPlaylists();
 		GetParent()->PostMessageW(WM_CLOSE);
 	}
+}
+
+// "Don't show this again" and "Remember my choice" of the message boxes: ask again
+void CPPageMisc::OnShowMessages()
+{
+	AfxGetMainFrame()->ShowHiddenMessagesAgain();
+	SetFocus();
+	GetDlgItem(IDC_SHOW_MESSAGES)->EnableWindow(FALSE);
 }
 
 void CPPageMisc::OnExportSettings()

@@ -1007,6 +1007,9 @@ BOOL CMPlayerCApp::InitInstance()
 
 	// MPC-3D: a player that died while it had Windows' 3D display mode on leaves it on
 	CWinStereoPresenter::RecoverStereoSetting();
+	// exclusive AMD 3D: remembered, or chosen for this start only (the player restarted itself with the compatibility setting)
+	CWinStereoPresenter::SetExclusive(m_s.iStereo3DAMDScreen == CAppSettings::STEREO3D_AMDSCREEN_EXCLUSIVE
+									  || (m_s.iStereo3DAMDScreen == CAppSettings::STEREO3D_AMDSCREEN_ASK && CMainFrame::IsRealExclusiveOn(false)));
 
 	CString appSavePath;
 	GetAppSavePath(appSavePath);
@@ -1309,6 +1312,41 @@ int CMPlayerCApp::ExitInstance()
 			m_s.SaveFormats();
 		} else {
 			m_s.SaveSettings();
+		}
+		if (!m_strRestartParams.IsEmpty()) {
+			// not ShellExecute: the new player gets the environment of this one
+			CStringW strCmd;
+			strCmd.Format(L"\"%s\" %s", GetProgramPath().GetString(), m_strRestartParams.GetString());
+			STARTUPINFOW si = { sizeof(si) };
+			PROCESS_INFORMATION pi = {};
+			if (CreateProcessW(nullptr, strCmd.GetBuffer(), nullptr, nullptr, FALSE, 0, nullptr, nullptr, &si, &pi)) {
+				// Exclusive fullscreen needs the active window, and only the active program can pass that on: this one still is it
+				// (m_hWndRestart), so it waits for the window of the new player.
+				struct Found { DWORD pid; HWND hWnd; } found = { pi.dwProcessId, nullptr };
+				for (int i = 0; i < 100 && !found.hWnd && WaitForSingleObject(pi.hProcess, 100) == WAIT_TIMEOUT; i++) {
+					EnumWindows([](HWND hWnd, LPARAM lParam) -> BOOL {
+						Found& f = *reinterpret_cast<Found*>(lParam);
+						DWORD pid = 0;
+						WCHAR cls[64] = {};
+						if (GetWindowThreadProcessId(hWnd, &pid) && pid == f.pid && IsWindowVisible(hWnd)
+								&& GetClassNameW(hWnd, cls, 64) && !wcscmp(cls, MPC_WND_CLASS_NAMEW)) {
+							f.hWnd = hWnd;
+							return FALSE;
+						}
+						return TRUE;
+					}, reinterpret_cast<LPARAM>(&found));
+				}
+				DWORD pidFg = 0;
+				GetWindowThreadProcessId(GetForegroundWindow(), &pidFg);
+				AllowSetForegroundWindow(pi.dwProcessId);
+				const BOOL bFg = found.hWnd ? SetForegroundWindow(found.hWnd) : FALSE;
+				DLog(L"CMPlayerCApp::ExitInstance() : restarted, window %p, active process %u (ours %u), made active %d", found.hWnd, pidFg, GetCurrentProcessId(), bFg);
+				CloseHandle(pi.hThread);
+				CloseHandle(pi.hProcess);
+			}
+			if (m_hWndRestart) {
+				DestroyWindow(m_hWndRestart);
+			}
 		}
 	}
 

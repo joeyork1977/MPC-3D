@@ -32,6 +32,8 @@ namespace
 	const wchar_t g_szStereoClass[] = L"MPC3DStereoWindow";
 	std::atomic<HWND> g_hScreenWnd { nullptr }; // see GetScreenWindow()
 	std::atomic<bool> g_bPlayerFullscreen { false };
+	std::atomic<bool> g_bExclusive { false };
+	std::atomic<bool> g_bHold { false };
 	std::atomic<unsigned> g_nPlayerFullscreenEntries { 0 }; // counts every time the player goes fullscreen
 	const UINT WM_WS_TAKEFOCUS = WM_APP + 0x3D7;
 	const UINT_PTR TIMER_ORDER = 3; // borderless 3D: is the 3D screen still in front of the player's own window
@@ -805,6 +807,20 @@ struct CWinStereoPresenter::Impl
 		}
 
 		hr = m_pSC->SetFullscreenState(TRUE, m_pOutput);
+		// refused while another program is active or the display is still busy with the mode change
+		for (int i = 0; i < 8 && hr == DXGI_ERROR_NOT_CURRENTLY_AVAILABLE; i++) {
+			const HWND hFg = GetForegroundWindow();
+			DWORD pidFg = 0;
+			WCHAR cls[64] = {};
+			if (hFg) {
+				GetWindowThreadProcessId(hFg, &pidFg);
+				GetClassNameW(hFg, cls, 64);
+			}
+			const BOOL bFg = SetForegroundWindow(m_hWndPopup);
+			DLog(L"CWinStereoPresenter: SetFullscreenState(TRUE) : not available now, active was '%s' of process %u (ours %u, the 3D window %d), made active %d", cls, pidFg, GetCurrentProcessId(), hFg == m_hWndPopup, bFg);
+			Sleep(250);
+			hr = m_pSC->SetFullscreenState(TRUE, m_pOutput);
+		}
 		DLog(L"CWinStereoPresenter: SetFullscreenState(TRUE) on %ux%u @ %.3f : 0x%08x", mode.Width, mode.Height, ModeRate(mode), hr);
 		if (FAILED(hr)) {
 			return false;
@@ -946,7 +962,7 @@ struct CWinStereoPresenter::Impl
 			// entering fullscreen: list the stereo modes again. They exist only while Windows' "3D display mode" is on,
 			// which the user may have switched on (or off) after the player started.
 			ReleaseSwapChain();
-			m_bBorderless = GetEnvironmentVariableW(L"MPC3D_WS_EXCLUSIVE", nullptr, 0) == 0;
+			m_bBorderless = !g_bExclusive && GetEnvironmentVariableW(L"MPC3D_WS_EXCLUSIVE", nullptr, 0) == 0;
 			if (m_bNvidia) {
 				DLog(L"CWinStereoPresenter: NVIDIA card, no Windows stereo: Windows' 3D display mode is not touched");
 			} else {
@@ -1030,13 +1046,13 @@ struct CWinStereoPresenter::Impl
 				DLog(L"CWinStereoPresenter: fullscreen stereo mode %ux%u @ %.3f for %.3f fps", mode.Width, mode.Height, ModeRate(mode), p.fps);
 				ReleaseSwapChain();
 				if (BuildFullscreen(mode)) {
-					Notify(1, ModeRate(mode), mode.Width, mode.Height);
+					Notify(m_bBorderless ? 1 : 1 | 0x80, ModeRate(mode), mode.Width, mode.Height); // 0x80: exclusive
 					Notify(3, 0.0, mode.Width, mode.Height); // empty until the next frame: a paused video is drawn again
 				} else {
 					DLog(L"CWinStereoPresenter: could not go to the stereo display mode, staying in the window");
 					ReleaseSwapChain();
 					m_bFSSuppressed = true;
-					Notify(0);
+					Notify(4);
 					want = bWinStereo ? KindWindowedStereo : KindMono;
 				}
 			}
@@ -1611,6 +1627,29 @@ void CWinStereoPresenter::SetPlayerFullscreen(bool bFullscreen)
 		g_nPlayerFullscreenEntries++;
 	}
 	g_bPlayerFullscreen = bFullscreen;
+}
+
+void CWinStereoPresenter::SetExclusive(bool bExclusive)
+{
+	g_bExclusive = bExclusive;
+}
+
+bool CWinStereoPresenter::IsExclusive()
+{
+	return g_bExclusive;
+}
+
+void CWinStereoPresenter::SetHold(bool bHold)
+{
+	if (g_bHold && !bHold && g_bPlayerFullscreen) {
+		g_nPlayerFullscreenEntries++; // for the 3D the fullscreen begins now
+	}
+	g_bHold = bHold;
+}
+
+bool CWinStereoPresenter::IsHeld()
+{
+	return g_bHold;
 }
 
 bool CWinStereoPresenter::IsPlayerFullscreen()

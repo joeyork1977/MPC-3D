@@ -651,6 +651,10 @@ public:
 	// video offset of the frame packed modes in full screen, ms: how much earlier the picture is sent, to match the sound
 	int				iStereo3DOffsetNVIDIA;
 	bool			bStereo3DWarnAMDSound; // before frame packed fullscreen: AMD's HDMI sound is on, but not used
+	bool			bStereo3DWarnElevated; // exclusive 3D fullscreen: warn about maximized administrator programs
+	// full screen of the AMD mode when Windows keeps time with another screen: 0 ask, 1 borderless, 2 exclusive
+	int				iStereo3DAMDScreen;
+	enum { STEREO3D_AMDSCREEN_ASK = 0, STEREO3D_AMDSCREEN_BORDERLESS, STEREO3D_AMDSCREEN_EXCLUSIVE };
 	int				iStereo3DOffsetAMD;
 	int				iStereo3DOffsetCustom;
 	enum { STEREO3D_OFFSET_MAX = 500 };
