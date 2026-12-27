@@ -34,6 +34,7 @@ namespace
 	std::atomic<bool> g_bPlayerFullscreen { false };
 	std::atomic<bool> g_bExclusive { false };
 	std::atomic<bool> g_bHold { false };
+	bool (*g_pfnWasOnMonitor)(HWND, LPCWSTR) = nullptr;
 	std::atomic<unsigned> g_nPlayerFullscreenEntries { 0 }; // counts every time the player goes fullscreen
 	const UINT WM_WS_TAKEFOCUS = WM_APP + 0x3D7;
 	const UINT_PTR TIMER_ORDER = 3; // borderless 3D: is the 3D screen still in front of the player's own window
@@ -128,6 +129,7 @@ struct CWinStereoPresenter::Impl
 	// Windows composes the desktop in stereo. No exclusive fullscreen, so 3D does not end when a window on another monitor gets the focus.
 	// Where Windows offers no stereo for windows, the exclusive fullscreen is used. (Environment variable MPC3D_WS_EXCLUSIVE: always, to compare.)
 	bool                 m_bBorderless = false;
+	ULONGLONG            m_ullAltTab = 0;           // Alt+Tab was last seen then
 	std::wstring         m_strModeSet;              // the monitor whose display mode was changed for it
 
 	void RestoreMode()
@@ -246,13 +248,24 @@ struct CWinStereoPresenter::Impl
 		WCHAR cls[64] = {};
 		GetClassNameW(hFg, cls, 64);
 		if (!_wcsicmp(cls, L"XamlExplorerHostIslandWindow") || !_wcsicmp(cls, L"MultitaskingViewFrame") || !_wcsicmp(cls, L"ForegroundStaging")) {
+			m_ullAltTab = GetTickCount64();
 			return; // Alt+Tab is still open
 		}
 		if (MonitorFromWindow(hFg, MONITOR_DEFAULTTONEAREST) != MonitorFromWindow(hWnd, MONITOR_DEFAULTTONEAREST)) {
-			return; // it may still move here, or another one may be chosen
+			// This monitor's desktop has shrunk and its windows may count as being on the next one now: Alt+Tab to one of them ends 3D
+			// (as in the NVIDIA mode, CMainFrame::NV3DCheckForeground).
+			const bool bAltTab = GetTickCount64() - m_ullAltTab < 2000;
+			m_ullAltTab = 0;
+			if (!bAltTab || !g_pfnWasOnMonitor || !g_pfnWasOnMonitor(hFg, m_strDevice.c_str())) {
+				return; // it may still move here, or another one may be chosen
+			}
+			DLog(L"CWinStereoPresenter: borderless 3D: Alt+Tab to a window that was on this monitor before 3D");
 		}
 		DLog(L"CWinStereoPresenter: borderless 3D: '%s' of process %u is active on this monitor, 3D ends", cls, pid);
 		KillTimer(hWnd, TIMER_FOREGROUND);
+		if (CWnd* pMain = AfxGetMainWnd()) {
+			pMain->SendMessage(WM_WINSTEREO_FS, 2, 0); // the display mode changes back now
+		}
 		m_bFSLost = true;
 		Apply();
 	}
@@ -391,6 +404,8 @@ struct CWinStereoPresenter::Impl
 				if (m_bBorderless && g_hScreenWnd == hWnd) {
 					DLog(L"CWinStereoPresenter: borderless 3D: the player is %s", wParam ? L"active again" : L"no longer active");
 					if (!wParam) {
+						// (also pressed and released since the last look)
+						m_ullAltTab = (GetAsyncKeyState(VK_MENU) & 0x8001) && (GetAsyncKeyState(VK_TAB) & 0x8001) ? GetTickCount64() : 0;
 						SetTimer(hWnd, TIMER_FOREGROUND, 250, nullptr);
 					}
 				}
@@ -1637,6 +1652,11 @@ void CWinStereoPresenter::SetExclusive(bool bExclusive)
 bool CWinStereoPresenter::IsExclusive()
 {
 	return g_bExclusive;
+}
+
+void CWinStereoPresenter::SetWasOnMonitor(bool (*pfn)(HWND hWnd, LPCWSTR monitor))
+{
+	g_pfnWasOnMonitor = pfn;
 }
 
 void CWinStereoPresenter::SetHold(bool bHold)

@@ -28,6 +28,8 @@
 #include "Misc.h"
 #include "controls/DarkTheme.h"
 #include <winternl.h>
+#include <intrin.h>
+#include <atomic>
 #include "Ifo.h"
 #include "MultiMonitor.h"
 #include "DSUtil/SysVersion.h"
@@ -625,6 +627,94 @@ LONG WINAPI Mine_ChangeDisplaySettingsExW(LPCWSTR lpszDeviceName, LPDEVMODEW lpD
 	return Mine_ChangeDisplaySettingsEx(Real_ChangeDisplaySettingsExW(lpszDeviceName, lpDevMode, hwnd, dwFlags, lParam), dwFlags, lParam);
 }
 
+// NVIDIA 3D needs the main display to be on an NVIDIA card: otherwise 3D Vision (nvSCPAPI*.dll) switches itself off for the whole program
+// when it is loaded, and the Direct3D 9 driver (nvd3dum*.dll) does not set 3D up for a new device. The two also take the display mode of
+// the main display for the one of the 3D display. These two, and nobody else, are told that the display with the 3D is the main one.
+std::atomic<int> g_nNV3DDisplay = 0; // n of the \\.\DISPLAYn the NVIDIA 3D fullscreen is on, set before its device is made, 0: none yet
+
+static bool IsNvidia3DCaller(const void* pCaller)
+{
+	HMODULE hModule = nullptr;
+	WCHAR path[MAX_PATH] = {};
+	if (!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, (LPCWSTR)pCaller, &hModule)
+			|| !GetModuleFileNameW(hModule, path, (DWORD)std::size(path))) {
+		return false;
+	}
+	const WCHAR* name = wcsrchr(path, L'\\');
+	return name && (_wcsnicmp(name + 1, L"nvSCPAPI", 8) == 0 || _wcsnicmp(name + 1, L"nvd3dum", 7) == 0);
+}
+
+BOOL (__stdcall * Real_EnumDisplayDevicesA)(LPCSTR, DWORD, PDISPLAY_DEVICEA, DWORD) = EnumDisplayDevicesA;
+
+// The NVIDIA card's display to be taken for the main one. Empty: the main display is on an NVIDIA card, or there is no NVIDIA display.
+static CStringA GetNvidiaDisplayIfNotMain()
+{
+	CStringA str3D;
+	if (const int n = g_nNV3DDisplay) {
+		str3D.Format("\\\\.\\DISPLAY%d", n);
+	}
+	CStringA strFirst;
+	bool b3DFound = false;
+	DISPLAY_DEVICEA dd = { sizeof(dd) };
+	for (DWORD i = 0; Real_EnumDisplayDevicesA(nullptr, i, &dd, 0); i++) {
+		if ((dd.StateFlags & DISPLAY_DEVICE_ATTACHED_TO_DESKTOP) && strstr(dd.DeviceID, "VEN_10DE")) {
+			if (dd.StateFlags & DISPLAY_DEVICE_PRIMARY_DEVICE) {
+				return "";
+			}
+			if (strFirst.IsEmpty()) {
+				strFirst = dd.DeviceName;
+			}
+			b3DFound |= str3D == dd.DeviceName;
+		}
+		dd.cb = sizeof(dd);
+	}
+	return b3DFound ? str3D : strFirst;
+}
+
+BOOL WINAPI Mine_EnumDisplayDevicesA(LPCSTR lpDevice, DWORD iDevNum, PDISPLAY_DEVICEA pDevice, DWORD dwFlags)
+{
+	const void* pCaller = _ReturnAddress();
+	const BOOL ret = Real_EnumDisplayDevicesA(lpDevice, iDevNum, pDevice, dwFlags);
+	if (!ret || lpDevice || !pDevice || !(pDevice->StateFlags & DISPLAY_DEVICE_ATTACHED_TO_DESKTOP) || !IsNvidia3DCaller(pCaller)) {
+		return ret;
+	}
+	const CStringA strNvidia = GetNvidiaDisplayIfNotMain();
+	if (!strNvidia.IsEmpty()) {
+		if (strNvidia == pDevice->DeviceName) {
+			pDevice->StateFlags |= DISPLAY_DEVICE_PRIMARY_DEVICE;
+#if defined(_DEBUG_LOGFILE)
+			static bool bLogged = false;
+			if (!bLogged) {
+				bLogged = true;
+				DLog(L"Mine_EnumDisplayDevicesA() : the main display is not on the NVIDIA card, 3D Vision is told it is %S", pDevice->DeviceName);
+			}
+#endif
+		} else {
+			pDevice->StateFlags &= ~DISPLAY_DEVICE_PRIMARY_DEVICE;
+		}
+	}
+	return ret;
+}
+
+// no display named: Windows means the main one, 3D Vision means the one with the 3D
+BOOL (__stdcall * Real_EnumDisplaySettingsA)(LPCSTR, DWORD, DEVMODEA*) = EnumDisplaySettingsA;
+BOOL WINAPI Mine_EnumDisplaySettingsA(LPCSTR lpszDeviceName, DWORD iModeNum, DEVMODEA* lpDevMode)
+{
+	const void* pCaller = _ReturnAddress();
+	if (!lpszDeviceName && IsNvidia3DCaller(pCaller)) {
+		CStringA strDisplay;
+		if (const int n = g_nNV3DDisplay) {
+			strDisplay.Format("\\\\.\\DISPLAY%d", n);
+		} else {
+			strDisplay = GetNvidiaDisplayIfNotMain();
+		}
+		if (!strDisplay.IsEmpty() && Real_EnumDisplaySettingsA(strDisplay, iModeNum, lpDevMode)) {
+			return TRUE;
+		}
+	}
+	return Real_EnumDisplaySettingsA(lpszDeviceName, iModeNum, lpDevMode);
+}
+
 // This hook forces files to open even if they are currently being written
 HANDLE (__stdcall * Real_CreateFileA)(LPCSTR, DWORD, DWORD, LPSECURITY_ATTRIBUTES, DWORD, DWORD, HANDLE) = CreateFileA;
 HANDLE WINAPI Mine_CreateFileA(LPCSTR p1, DWORD p2, DWORD p3, LPSECURITY_ATTRIBUTES p4, DWORD p5, DWORD p6, HANDLE p7)
@@ -784,6 +874,8 @@ BOOL CMPlayerCApp::InitInstance()
 	DetourAttach(&(PVOID&)Real_IsDebuggerPresent, (PVOID)Mine_IsDebuggerPresent);
 	DetourAttach(&(PVOID&)Real_ChangeDisplaySettingsExA, (PVOID)Mine_ChangeDisplaySettingsExA);
 	DetourAttach(&(PVOID&)Real_ChangeDisplaySettingsExW, (PVOID)Mine_ChangeDisplaySettingsExW);
+	DetourAttach(&(PVOID&)Real_EnumDisplayDevicesA, (PVOID)Mine_EnumDisplayDevicesA);
+	DetourAttach(&(PVOID&)Real_EnumDisplaySettingsA, (PVOID)Mine_EnumDisplaySettingsA);
 	DetourAttach(&(PVOID&)Real_CreateFileA, (PVOID)Mine_CreateFileA);
 	DetourAttach(&(PVOID&)Real_CreateFileW, (PVOID)Mine_CreateFileW);
 	DetourAttach(&(PVOID&)Real_mixerSetControlDetails, (PVOID)Mine_mixerSetControlDetails);

@@ -323,6 +323,11 @@ bool CWindowPositionKeeper::DesktopsBack() const
 	return true;
 }
 
+bool CWindowPositionKeeper::WasOnMonitor(HWND hWnd, LPCWSTR monitor) const
+{
+	return m_bPending && std::any_of(m_windows.cbegin(), m_windows.cend(), [&](const WindowEntry& we) { return we.hWnd == hWnd && we.monitor == monitor; });
+}
+
 int CWindowPositionKeeper::Restore()
 {
 	if (!m_bPending) {

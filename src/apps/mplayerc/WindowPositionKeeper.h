@@ -43,6 +43,9 @@ public:
 	// Moves back the captured windows that are somewhere else now. Returns how many it moved. Does not clear the capture.
 	int Restore();
 
+	// whether this window was on that monitor (device name) when Capture() was called
+	bool WasOnMonitor(HWND hWnd, LPCWSTR monitor) const;
+
 	void Clear();
 
 	// For closing the player: waits for the desktop to settle, restores (twice) and clears. Blocks for up to about 6 seconds.

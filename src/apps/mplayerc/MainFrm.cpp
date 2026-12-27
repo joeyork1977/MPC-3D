@@ -23,6 +23,7 @@
 #include <Dbt.h>
 
 #include "MainFrm.h"
+#include <atomic>
 #include <IMPC3DOverlay.h>
 #include "libbluray/keys.h"
 #include <afxglobals.h>
@@ -3543,6 +3544,41 @@ void CMainFrame::OnTimer(UINT_PTR nIDEvent)
 			} else if (GetMediaState() == State_Paused) {
 				RepaintVideo(true);
 			}
+			if (!bD3DFS) {
+				m_strNV3DOSD.Empty();
+			} else if (!m_strNV3DOSD.IsEmpty() && GetTickCount64() >= m_ullNV3DOSDTime && (!m_bNV3DOSDWait || NV3DGetState())) {
+				if (m_bNV3DOSDWait && NV3DGetState() == 2) {
+					m_strNV3DOSD = ResStr(IDS_NV3D_FAILED);
+				}
+				DLog(L"CMainFrame::OnTimer() : NVIDIA 3D message: %s", m_strNV3DOSD.GetString());
+				m_OSD.DisplayMessage(OSD_TOPLEFT, m_strNV3DOSD, 6000);
+				m_strNV3DOSD.Empty();
+			}
+			// (also pressed and released since the last look)
+			const bool bAlt = (GetAsyncKeyState(VK_MENU) & 0x8001) != 0;
+			const bool bAltTab = (GetAsyncKeyState(VK_TAB) & 0x8001) && bAlt;
+			if (bAltTab) {
+				m_ullNV3DAltTab = GetTickCount64();
+			}
+#if defined(_DEBUG_LOGFILE)
+			if (bD3DFS) {
+				// which window is active while 3D runs, and whether Alt+Tab arrived
+				static HWND hFgLast = nullptr;
+				const HWND hFg = ::GetForegroundWindow();
+				if (hFg != hFgLast || bAltTab) {
+					hFgLast = hFg;
+					WCHAR cls[64] = {};
+					DWORD pid = 0;
+					MONITORINFOEXW mie = { sizeof(mie) };
+					if (hFg) {
+						::GetClassNameW(hFg, cls, 64);
+						::GetWindowThreadProcessId(hFg, &pid);
+						GetMonitorInfoW(MonitorFromWindow(hFg, MONITOR_DEFAULTTONEAREST), &mie);
+					}
+					DLog(L"CMainFrame::OnTimer() : 3D runs, active window '%s' of process %u (own %u) on %s, Alt+Tab pressed %d", cls, pid, GetCurrentProcessId(), mie.szDevice, bAltTab);
+				}
+			}
+#endif
 			if (bD3DFS) {
 				FPBarsKeepLayout();
 				m_OSD.RefreshMirrorBars(); // the time, position and buttons of the bars shown over the picture
@@ -5468,13 +5504,17 @@ void CMainFrame::OnFilePostOpenMedia(std::unique_ptr<OpenMediaData>& pOMD)
 	SetEnvironmentVariableW(L"MPC3D_RESTART_FULLSCREEN", nullptr);
 	if (bAskAMDScreen) {
 		SetTimer(TIMER_AMDSCREEN_ASK, 50, nullptr); // it does not play before that
-	} else if ((s.fLaunchfullscreen || bRestarted) && !m_bFullScreen && !m_bAudioOnly && IsFramePackedWin()) {
-		PostMessageW(WM_COMMAND, ID_VIEW_FULLSCREEN); // when the file is ready, with the boxes
+	} else if ((m_bLaunchFSAfterLoad || ((s.fLaunchfullscreen || bRestarted) && (IsFramePackedWin() || IsFramePackedNV())))
+			   && !m_bFullScreen && !IsD3DFullScreenMode() && !m_bAudioOnly) {
+		// when the file is ready, with the boxes. NVIDIA 3D: Windows refuses a second borderless 3D device in the same window, so the
+		// display mode has to be set before the first one is made
+		PostMessageW(WM_COMMAND, ID_VIEW_FULLSCREEN);
 	} else if (s.fLaunchfullscreen && !s.ExclusiveFSAllowed() && !m_bFullScreen && !m_bAudioOnly) {
 		m_bSkipElevatedFSCheck = true; // launch in fullscreen: the file is still being opened, no box now
 		ToggleFullscreen(true, true);
 		m_bSkipElevatedFSCheck = false;
 	}
+	m_bLaunchFSAfterLoad = false;
 
 	if (m_bAudioOnly) {
 		SetAudioPicture(s.nAudioWindowMode != 2);
@@ -5563,7 +5603,11 @@ void CMainFrame::OnFilePostOpenMedia(std::unique_ptr<OpenMediaData>& pOMD)
 			CString strOSD;
 			bool bChanged = false;
 			ApplyFramePackedDispMode(strOSD, &bChanged);
-			if (bChanged) {
+			if (bChanged && NV3DProfile::UseBorderless()) {
+				DLog(L"CMainFrame::OnFilePostOpenMedia() : another display mode, leaving and entering the NVIDIA 3D fullscreen");
+				PostMessageW(WM_COMMAND, ID_VIEW_FULLSCREEN); // a second device in the same window is refused
+				PostMessageW(WM_COMMAND, ID_VIEW_FULLSCREEN);
+			} else if (bChanged) {
 				m_pD3DFS->SetD3DFullscreen(false);
 				m_pD3DFS->SetD3DFullscreen(true);
 				MoveVideoWindow();
@@ -5571,6 +5615,9 @@ void CMainFrame::OnFilePostOpenMedia(std::unique_ptr<OpenMediaData>& pOMD)
 			if (!strOSD.IsEmpty()) {
 				m_OSD.DisplayMessage(OSD_TOPLEFT, strOSD, 3000);
 			}
+		}
+		if (IsFramePackedNV() && IsD3DFullScreenMode()) {
+			SetTimer(TIMER_NV3D_PAUSED_PAINT, 100, nullptr); // it ended while the file was opened
 		}
 	}
 
@@ -5677,7 +5724,7 @@ void CMainFrame::OnFilePostOpenMedia(std::unique_ptr<OpenMediaData>& pOMD)
 		NV3DReleaseKeptDevice();
 	}
 
-	if (m_bFullScreen && IsFramePackedNV() && m_pD3DFS && !m_bAudioOnly) {
+	if (m_bFullScreen && IsFramePackedNV() && m_pD3DFS && !m_bAudioOnly && IsFullscreenMonitorNvidia()) {
 		// NVIDIA 3D: the file was opened in normal fullscreen: leave it and enter the 3D fullscreen
 		DLog(L"CMainFrame::OnFilePostOpenMedia() : from normal fullscreen to the NVIDIA 3D one");
 		PostMessageW(WM_COMMAND, ID_VIEW_FULLSCREEN);
@@ -10323,7 +10370,7 @@ void CMainFrame::OnPlayPlay()
 		bShowOSD = s.ShowOSD.Enable;
 	}
 
-	if (bShowOSD) {
+	if (bShowOSD && GetTickCount64() >= m_ullWinStereoNoticeEnd) { // the "no 3D" message stays
 		m_OSD.DisplayMessage(OSD_TOPLEFT, strOSD, 3000);
 	}
 }
@@ -12911,7 +12958,9 @@ void CMainFrame::SetDefaultFullscreenState()
 	// Waffs : fullscreen command line
 	if (!(s.nCLSwitches & CLSW_ADD) && (s.nCLSwitches & CLSW_FULLSCREEN) &&
 			(!s.slFiles.empty() || ((s.nCLSwitches & CLSW_PLAY) && m_wndPlaylistBar.GetCount(true) > 0))) {
-		if (s.ExclusiveFSAllowed()) {
+		if (IsFramePackedNV()) {
+			m_bLaunchFSAfterLoad = true;
+		} else if (s.ExclusiveFSAllowed()) {
 			m_bStartInD3DFullscreen = true;
 		} else {
 			ToggleFullscreen(true, true);
@@ -13370,10 +13419,23 @@ void CMainFrame::ToggleD3DFullscreen(bool fSwitchScreenResWhenHasTo)
 		bool bIsFullscreen = false;
 		m_pD3DFS->GetD3DFullscreen(&bIsFullscreen);
 
+		if (!bIsFullscreen && !IsD3DFullScreenMode() && IsFramePackedNV() && !IsFullscreenMonitorNvidia()) {
+			// this display is not on the NVIDIA card: its mode stays as it is, normal fullscreen in 2D with a message
+			ToggleFullscreen(true, fSwitchScreenResWhenHasTo);
+			if (m_bFullScreen) {
+				PostMessageW(WM_INFO_WINSTEREO, 5, 0);
+			}
+			return;
+		}
+
 		// frame packed 3D changes the display mode: administrator windows on this monitor get moved by Windows. Ask first (nothing changed yet).
 		if (!bIsFullscreen && (IsFramePackedNV() || IsFramePackedCustom())
 				&& ((!(IsFramePackedNV() && NV3DProfile::UseBorderless()) && !ConfirmElevatedBeforeFullscreen()) || !ConfirmAMDSoundBeforeFullscreen())) {
 			return;
+		}
+
+		if (IsFramePackedNV() || IsFramePackedCustom()) {
+			StartCursorKeeper(); // the display mode changes, going in and coming out
 		}
 
 		m_OSD.Stop();
@@ -13434,7 +13496,7 @@ void CMainFrame::ToggleD3DFullscreen(bool fSwitchScreenResWhenHasTo)
 								   && !(m_pBDNav && m_pBDNav->IsMenuVisible()) && !m_bNV3DRecoverReenter;
 			if (bFramePacked) {
 				// forced 1920x1080 @ 23/24 Hz (custom resolution mode: 1920x2205), before the renderer's device goes fullscreen
-				ApplyFramePackedDispMode(strFramePackedOSD);
+				m_bNV3DOSDWait = ApplyFramePackedDispMode(strFramePackedOSD);
 			} else if (s.fullScreenModes.bEnabled == 1 && fSwitchScreenResWhenHasTo) {
 				AutoChangeMonitorMode();
 			}
@@ -13467,7 +13529,11 @@ void CMainFrame::ToggleD3DFullscreen(bool fSwitchScreenResWhenHasTo)
 				FPBarsLayout(true);
 			}
 
-			if (bFramePacked && !strFramePackedOSD.IsEmpty()) {
+			if (IsFramePackedNV()) {
+				// the renderer makes a new device after this, which drops a message drawn now, and the TV is dark while it changes to 3D
+				m_strNV3DOSD = strFramePackedOSD;
+				m_ullNV3DOSDTime = GetTickCount64() + 1000;
+			} else if (bFramePacked && !strFramePackedOSD.IsEmpty()) {
 				m_OSD.DisplayMessage(OSD_TOPLEFT, strFramePackedOSD, 3000);
 			}
 			if (IsFramePackedNV()) {
@@ -13647,10 +13713,19 @@ void CMainFrame::NV3DCheckForeground()
 	WCHAR cls[64] = {};
 	::GetClassNameW(hFg, cls, 64);
 	if (!_wcsicmp(cls, L"XamlExplorerHostIslandWindow") || !_wcsicmp(cls, L"MultitaskingViewFrame") || !_wcsicmp(cls, L"ForegroundStaging")) {
+		m_ullNV3DAltTab = GetTickCount64();
 		return; // Alt+Tab is still open
 	}
-	if (MonitorFromWindow(hFg, MONITOR_DEFAULTTONEAREST) != MonitorFromWindow(m_pFullscreenWnd->m_hWnd, MONITOR_DEFAULTTONEAREST)) {
-		return;
+	const HMONITOR hMon3D = MonitorFromWindow(m_pFullscreenWnd->m_hWnd, MONITOR_DEFAULTTONEAREST);
+	if (MonitorFromWindow(hFg, MONITOR_DEFAULTTONEAREST) != hMon3D) {
+		// Clicked on another monitor: 3D goes on. But this monitor's desktop has shrunk and its windows may count as being on the next one now:
+		// Alt+Tab to one of them ends 3D, and it comes back to its place.
+		MONITORINFOEXW mie = { sizeof(mie) };
+		const bool bAltTab = GetTickCount64() - m_ullNV3DAltTab < 2000;
+		m_ullNV3DAltTab = 0;
+		if (!bAltTab || !GetMonitorInfoW(hMon3D, &mie) || !m_WinPosKeeper.WasOnMonitor(hFg, mie.szDevice)) {
+			return;
+		}
 	}
 	DLog(L"CMainFrame::NV3DCheckForeground() : '%s' of process %u is active on this monitor, 3D ends", cls, pid);
 	m_bNV3DOwnForeground = false;
@@ -13731,6 +13806,31 @@ HMONITOR CMainFrame::GetFullscreenMonitor()
 		}
 	}
 	return MonitorFromWindow(m_hWnd, MONITOR_DEFAULTTONEAREST);
+}
+
+// NVIDIA 3D works only on a display that is connected to an NVIDIA card (it doesn't have to be the main one, see Mine_EnumDisplayDevicesA()).
+extern std::atomic<int> g_nNV3DDisplay; // mplayerc.cpp: the display the NVIDIA driver is told about
+
+bool CMainFrame::IsFullscreenMonitorNvidia()
+{
+	MONITORINFOEXW mie = { sizeof(mie) };
+	if (!GetMonitorInfoW(GetFullscreenMonitor(), &mie)) {
+		return true;
+	}
+	DISPLAY_DEVICEW dd = { sizeof(dd) };
+	for (DWORD i = 0; EnumDisplayDevicesW(nullptr, i, &dd, 0); i++) {
+		if (_wcsicmp(dd.DeviceName, mie.szDevice) == 0) {
+			const bool bNvidia = StrStrIW(dd.DeviceID, L"VEN_10DE") != nullptr;
+			DLog(L"CMainFrame::IsFullscreenMonitorNvidia() : %s is on %s: %d", mie.szDevice, dd.DeviceString, bNvidia);
+			int n = 0;
+			if (bNvidia && swscanf_s(mie.szDevice, L"\\\\.\\DISPLAY%d", &n) == 1) {
+				g_nNV3DDisplay = n;
+			}
+			return bNvidia;
+		}
+		dd.cb = sizeof(dd);
+	}
+	return true; // unknown: as before
 }
 
 static HRESULT CALLBACK ReadmeTaskDialogCallback(HWND hwnd, UINT uNotification, WPARAM wParam, LPARAM lParam, LONG_PTR dwRefData);
@@ -14611,6 +14711,10 @@ void CMainFrame::CaptureWindowPositions()
 	m_bWinPosArmed = false;
 	m_nWinPosPass = 0;
 	m_WinPosKeeper.Capture();
+	CWinStereoPresenter::SetWasOnMonitor([](HWND hWnd, LPCWSTR monitor) {
+		CMainFrame* pFrame = AfxGetMainFrame();
+		return pFrame && pFrame->m_WinPosKeeper.WasOnMonitor(hWnd, monitor);
+	});
 }
 
 // The desktop mode has been given back (or the attempt failed): start the restore timer chain. Not while a frame packed mode is in force.
@@ -14708,6 +14812,10 @@ void CMainFrame::OnWinStereoWindowTimer()
 // Windows stereo presenter (renderer): wParam 1 = the display mode is about to change, 0 = it is back.
 LRESULT CMainFrame::OnWinStereoFS(WPARAM wParam, LPARAM lParam)
 {
+	if (wParam == 2) {
+		StartCursorKeeper(); // Windows moves the pointer when the mode changes back
+		return 0;
+	}
 	if (wParam) {
 		m_bWinStereoFS = true;
 		CaptureWindowPositions();
@@ -14874,6 +14982,14 @@ void CMainFrame::OnWinStereoLinkTimer()
 
 LRESULT CMainFrame::OnInfoWinStereo(WPARAM wParam, LPARAM lParam)
 {
+	if (wParam == 5) { // posted by ToggleD3DFullscreen(), when the window has its new size
+		if (IsFramePackedNV() && m_bFullScreen) {
+			DLog(L"CMainFrame::OnInfoWinStereo() : message: no NVIDIA 3D on this display");
+			m_OSD.DisplayMessage(OSD_TOPLEFT, ResStr(IDS_NV3D_NOT_AVAILABLE), 8000);
+			m_ullWinStereoNoticeEnd = GetTickCount64() + 8000;
+		}
+		return 0;
+	}
 	if (AfxGetAppSettings().iStereo3DMode != STEREO3D_FRAMEPACKED_WIN) {
 		return 0;
 	}
@@ -14919,9 +15035,12 @@ LRESULT CMainFrame::OnInfoWinStereo(WPARAM wParam, LPARAM lParam)
 		m_bWinStereoLost = true; // entered again, but no 3D fullscreen yet: the recovery tries once more
 	}
 	if (kind == 0) {
+		DLog(L"CMainFrame::OnInfoWinStereo() : message: no 3D on this display");
 		m_OSD.DisplayMessage(OSD_TOPLEFT, ResStr(IDS_WINSTEREO_NOT_AVAILABLE), 8000);
+		m_ullWinStereoNoticeEnd = GetTickCount64() + 8000;
 	} else if (kind == 4) {
 		m_OSD.DisplayMessage(OSD_TOPLEFT, ResStr(IDS_WINSTEREO_FAILED), 8000);
+		m_ullWinStereoNoticeEnd = GetTickCount64() + 8000;
 	} else if (kind == 1) {
 		m_bWinStereoLost = false;
 		CString strRate;
@@ -15056,7 +15175,7 @@ bool CMainFrame::ApplyFramePackedDispMode(CString& strOSD, bool* pbChanged/* = n
 		strOSD.Format(L"Frame packed (custom resolution): 1920x2205 @ %s Hz", best.freq == 23 ? L"23.976" : strHz.GetString());
 		DLog(L"CMainFrame::ApplyFramePackedDispMode() : custom mode %dx%d @ %d Hz (%d bpp) on %s", best.size.cx, best.size.cy, best.freq, best.bpp, strMonitor);
 	} else {
-		strOSD.Format(ResStr(IDS_FRAMEPACKED_DISPLAY_MODE_FORMAT), best.freq == 23 ? L"23.976" : L"24");
+		strOSD.Format(ResStr(IDS_FRAMEPACKED_DISPLAY_MODE_FORMAT), NV3DProfile::UseBorderless() ? L"Borderless" : L"Exclusive", best.freq == 23 ? L"23.976" : L"24");
 	}
 
 	if (cur.size == best.size && cur.bpp == best.bpp && cur.freq == best.freq) {
@@ -20194,6 +20313,9 @@ void CMainFrame::SetAlwaysOnTop(int i)
 		}
 	} else if (bD3DOnMain) {
 		SetWindowPos(&wndNoTopMost, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+		if (m_pFullscreenWnd->GetWindow(GW_OWNER)) { // that takes the windows it owns along
+			m_pFullscreenWnd->SetWindowPos(&wndTopMost, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+		}
 	}
 }
 
@@ -21698,7 +21820,7 @@ void CMainFrame::OpenMedia(std::unique_ptr<OpenMediaData> pOMD)
 		// disc menus in frame packed 3D: the next section of the disc uses the same fullscreen window and device
 		m_pVideoWnd = m_pFullscreenWnd;
 		m_bStartInD3DFullscreen = false;
-	} else if (s.ExclusiveFSAllowed() && (m_bStartInD3DFullscreen || s.fLaunchfullscreen)) {
+	} else if (s.ExclusiveFSAllowed() && (m_bStartInD3DFullscreen || (s.fLaunchfullscreen && !IsFramePackedNV()))) { // (NVIDIA 3D: when the file is loaded)
 		CreateFullScreenWindow();
 		m_pVideoWnd = m_pFullscreenWnd;
 		m_bStartInD3DFullscreen = false;
@@ -22021,8 +22143,10 @@ BOOL CMainFrame::CreateFullScreenWindow()
 	CRect monitorRect;
 	monitor.GetMonitorRect(monitorRect);
 
+	// NVIDIA 3D: owned by this window. Alt+Tab lists only this one (the 3D window is a tool window): without an owner it took this window,
+	// hidden behind the 3D, for another program's and switched to it, which gave the focus back to the 3D.
 	return m_pFullscreenWnd->CreateEx(WS_EX_TOPMOST | WS_EX_TOOLWINDOW, L"", ResStr(IDS_MAINFRM_136),
-										WS_POPUP | WS_VISIBLE, monitorRect, nullptr, 0);
+										WS_POPUP | WS_VISIBLE, monitorRect, IsFramePackedNV() ? this : nullptr, 0);
 }
 
 bool CMainFrame::IsD3DFullScreenMode() const

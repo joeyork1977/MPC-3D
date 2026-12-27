@@ -186,6 +186,13 @@ static bool NV3DLogState(IDirect3DDevice9* pDevice, int iSwitch, LPCWSTR pszWhen
 	return bOn != 0;
 }
 
+static std::atomic<int> g_iNV3DState = 0;
+
+int NV3DGetState()
+{
+	return g_iNV3DState;
+}
+
 void NV3DKeepDeviceOnRelease(bool bKeep)
 {
 	CAutoLock lock(&g_KeptNV3DLock);
@@ -1079,6 +1086,7 @@ HRESULT CDX9AllocatorPresenter::CreateDevice(CString &_Error)
 		static bool s_bNV3DSwitchedOff = false; // the device may go on to the next renderer
 		if (bPlainD3D9 && (!bKeptDevice || s_bNV3DSwitchedOff) && SUCCEEDED(hr) && m_pDevice9) {
 			NV3DLogState(m_pDevice9, m_bNV3DModeLost ? -1 : bBorderless ? 1 : 0, bTryToReset ? L"device reset" : L"new device");
+			g_iNV3DState = 0;
 			s_bNV3DSwitchedOff = m_bNV3DModeLost;
 			m_nNV3DWaitFrames = 0;
 			m_bNV3DWaitOn = false;
@@ -2053,6 +2061,7 @@ STDMETHODIMP_(bool) CDX9AllocatorPresenter::Paint(bool fAll)
 				CString strWhen;
 				strWhen.Format(L"after %u frames, %I64d ms", m_nNV3DWaitFrames, llWaited);
 				m_bNV3DWaitOn = NV3DLogState(m_pDevice9, 0, strWhen);
+				g_iNV3DState = m_bNV3DWaitOn ? 1 : bEnd ? 2 : 0;
 			}
 			if (bEnd) {
 				m_llNV3DWaitStart = 0;

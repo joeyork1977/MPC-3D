@@ -448,6 +448,7 @@ public:
 	bool m_bFullScreenChangingMode;
 	bool m_bFirstFSAfterLaunchOnFullScreen;
 	bool m_bStartInD3DFullscreen;
+	bool m_bLaunchFSAfterLoad = false; // NVIDIA 3D started with /fullscreen: entered when the file is loaded, like by hand
 	bool m_bHideCursor;
 
 	CComPtr<IBaseFilter> m_pRefClock; // Adjustable reference clock. GothSync
@@ -493,6 +494,11 @@ private:
 	bool m_bNV3DSessionLocked = false; // Windows is locked, with a video open in the NVIDIA mode
 	bool m_bNV3DSessionPlay = false;   // unlocked again: play once 3D is back
 	bool m_bNV3DEnteredPaused = false; // NVIDIA 3D fullscreen was entered with the video paused; until it plays again
+	CString m_strNV3DOSD;             // the display mode message of the NVIDIA 3D fullscreen, not shown yet
+	bool m_bNV3DOSDWait = false;      // m_strNV3DOSD says that 3D is on: it waits until the driver says so
+	ULONGLONG m_ullNV3DOSDTime = 0;   // when to show it
+	ULONGLONG m_ullWinStereoNoticeEnd = 0; // "no 3D" is on the screen until then: the file name does not replace it
+	ULONGLONG m_ullNV3DAltTab = 0;    // Alt+Tab was last seen in the NVIDIA 3D fullscreen
 	bool m_bNV3DOwnForeground = false; // the player was the active program in this NVIDIA 3D fullscreen
 	// Stereo 3D "Frame packed (custom 1920x2205 resolution)": the HDMI frame packed layout as a normal display mode,
 	// switched to while fullscreen. Shares ApplyFramePackedDispMode/RestoreFramePackedDispMode with the NV mode.
@@ -697,6 +703,7 @@ protected:
 	bool		NeedsAMDScreenChoice(bool bAMDMode, bool& bMain, bool& bRegistryDone, bool bAnySource = false);
 	void		OnAMDScreenAskTimer();
 	bool		ConfirmAMDScreenBeforeFullscreen(bool bAMDMode); // bAMDMode: the AMD mode is on, or about to be
+	bool	IsFullscreenMonitorNvidia();    // is it connected to an NVIDIA card?
 	HMONITOR	GetFullscreenMonitor();         // the monitor that goes fullscreen
 	bool		m_bBoxPaused = false;           // the video waits for a box
 	void		OpenReadme(HWND hOwner, LPCWSTR section);

@@ -231,6 +231,7 @@ LRESULT CFullscreenWnd::WindowProc(UINT message, WPARAM wParam, LPARAM lParam)
 			m_pMainFrame->PostMessageW(message, wParam, lParam);
 			break;
 		case WM_NCACTIVATE :
+			DLog(L"CFullscreenWnd WM_NCACTIVATE %d, dialogs possible %d", (int)wParam, (int)m_pMainFrame->CanShowDialog());
 			if (!wParam && !m_pMainFrame->CanShowDialog()) {
 				return 0;
 			}

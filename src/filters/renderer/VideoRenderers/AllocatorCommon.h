@@ -33,6 +33,8 @@ HRESULT CreateAllocatorPresenter(const CLSID& clsid, HWND hWnd, bool bFullscreen
 // takes it. NV3DReleaseKeptDevice() frees a device nobody took.
 void NV3DKeepDeviceOnRelease(bool bKeep);
 void NV3DReleaseKeptDevice();
+// What the NVIDIA driver says about 3D on the fullscreen device: 0 not known yet, 1 on, 2 still off after 5 s of frames
+int NV3DGetState();
 
 CString GetWindowsErrorMessage(HRESULT _Error, HMODULE _Module);
 const wchar_t* D3DFormatToString(D3DFORMAT format);

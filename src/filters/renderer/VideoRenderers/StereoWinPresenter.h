@@ -62,6 +62,8 @@ public:
 	static bool IsExclusive();
 	// the player is in fullscreen, but 3D waits (the user is asked something first)
 	static void SetHold(bool bHold);
+	// borderless 3D: tells whether a window was on this monitor before its display mode changed (called on the UI thread)
+	static void SetWasOnMonitor(bool (*pfn)(HWND hWnd, LPCWSTR monitor));
 	static bool IsHeld();
 
 	// Logging builds: where the time of a frame goes, one log line a second. Milliseconds, except PerfQueue (frames decoded and waiting).
