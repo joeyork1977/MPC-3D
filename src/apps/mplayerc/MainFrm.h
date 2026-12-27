@@ -499,6 +499,7 @@ private:
 	// Stereo 3D "Frame packed (AMD, Intel before 12th Gen)": selected and the EVR (CP) renderer is in use (it never steps aside: it
 	// picks a matching stereo display mode itself, so the 24 fps rule of the other frame packed modes does not apply)
 	bool IsFramePackedWin() const;
+	bool CanMoveOtherWindows(HMONITOR hm) const;
 
 	// "Step aside": the two frame packed modes need a 23.976 / 24 Hz display. A plain video file (not a disc) with another
 	// frame rate is shown as it is instead (as with the Mono mode); s.iStereo3DMode is not changed. Decided per file in OpenMedia.
@@ -594,6 +595,12 @@ protected:
 	void ShowMenu3D();
 	void CloseMenu3D();
 	bool HandleMenu3DMessage(const MSG* pMsg);
+	// MPC-3D: "Go To" inside the frame packed 3D picture: the time is typed, digits move in from the right like on a kitchen timer
+	bool      m_bGoTo3D = false;
+	CStringW  m_strGoTo3D;       // the digits, up to 6
+	ULONGLONG m_tGoTo3D = 0;     // last key
+	void ShowGoTo3D();
+	bool HandleGoTo3DMessage(const MSG* pMsg);
 	// Asks the video decoder whether it is decoding MVC (two views) for this file.
 	bool IsStereo3DMvcActive();
 	// Forces the display mode of the frame packed outputs (1920x1080 or 1920x2205 at 23.976 / 24 Hz) and reports it in strOSD.
@@ -686,6 +693,9 @@ protected:
 	std::vector<HWND> m_AcceptedElevatedWnds;   // maximized administrator windows the user accepted ("Continue anyway") before going fullscreen
 	bool		m_bSkipElevatedFSCheck = false; // fullscreen entry while a file is being opened (launch in fullscreen): no box then
 	bool		ConfirmElevatedBeforeFullscreen();
+	bool		m_bAMDSoundAccepted = false;    // "Continue" was pressed in this session
+	bool		IsStereo3DSourceLoaded();
+	bool		ConfirmAMDSoundBeforeFullscreen();
 	int			m_nElevatedCheckTries = 0;      // timer ticks spent waiting for the window to be shown
 	dispmode	m_dmFPPrev;
 	CString		m_strFPMonitor;

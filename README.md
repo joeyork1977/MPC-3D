@@ -251,6 +251,22 @@ The file is not 23.976 or 24 fps, so the frame-packed modes leave it as it is. S
 **Something else is wrong.**
 Report it as a GitHub issue. Include the disc name, the 3D mode, your GPU and driver, and your display.
 
+### AMD's HDMI sound can crash the PC
+
+On a PC with AMD graphics, Windows can crash with a blue screen (`SYSTEM_SERVICE_EXCEPTION`) when the TV or AV receiver on the AMD HDMI output is switched off. The crash is inside AMD's sound driver (`AtihdWT6.sys`) and also happens when MPC-3D is not running, so the player cannot prevent it.
+
+It also affects PCs where the 3D comes from another graphics card, for example an NVIDIA card, if the motherboard's HDMI output is connected too. MPC-3D warns you about this before it goes full screen in a frame packed mode.
+
+**If your sound does not go through the AMD HDMI output**, turn that sound device off. The picture on that output keeps working.
+
+1. Right-click the **Start** button and choose **Device Manager**.
+2. Open **Sound, video and game controllers**.
+3. Right-click **AMD High Definition Audio Device** and choose **Disable device**, then **Yes**.
+
+To undo this, do the same and choose **Enable device**. An AMD driver update may turn it back on.
+
+**If your sound does go through the AMD HDMI output**, you need this device. Save your work before you switch the TV or AV receiver off, and look for a newer driver from AMD.
+
 ## Building from source
 
 The base build is the same as MPC-BE's. `docs/Compilation.txt` has the full MPC-BE build guide. This section summarizes it and adds what MPC-3D needs on top.

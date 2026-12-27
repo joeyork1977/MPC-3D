@@ -770,6 +770,7 @@ void CAppSettings::ResetSettings()
 	iStereo3DOffsetNVIDIA = 0;
 	iStereo3DOffsetAMD = STEREO3D_OFFSET_AMD_DEFAULT;
 	iStereo3DOffsetCustom = 0;
+	bStereo3DWarnAMDSound = true;
 	bStereo3DKeepSource = false; // when on, only used for files in which no layout is detected (MainFrm GetEffectiveStereo3DSource)
 	iFramePackedPrevRenderer = -1;
 	bFramePackedPrevMvc = false;
@@ -1442,6 +1443,7 @@ void CAppSettings::LoadSettings(bool bForce/* = false*/)
 	profile.ReadInt(IDS_R_SETTINGS, IDS_RS_STEREO3D_OFFSET_NVIDIA, iStereo3DOffsetNVIDIA, -STEREO3D_OFFSET_MAX, STEREO3D_OFFSET_MAX);
 	profile.ReadInt(IDS_R_SETTINGS, IDS_RS_STEREO3D_OFFSET_AMD, iStereo3DOffsetAMD, -STEREO3D_OFFSET_MAX, STEREO3D_OFFSET_MAX);
 	profile.ReadInt(IDS_R_SETTINGS, IDS_RS_STEREO3D_OFFSET_CUSTOM, iStereo3DOffsetCustom, -STEREO3D_OFFSET_MAX, STEREO3D_OFFSET_MAX);
+	profile.ReadBool(IDS_R_SETTINGS, IDS_RS_STEREO3D_WARNAMDSOUND, bStereo3DWarnAMDSound);
 	if (!bStereo3DKeepSource) {
 		iStereo3DSource = STEREO3D_SRC_AUTO;
 		iStereo3DSubtitles = 0;
@@ -1843,6 +1845,7 @@ void CAppSettings::SaveSettings()
 	profile.WriteInt(IDS_R_SETTINGS, IDS_RS_STEREO3D_OFFSET_NVIDIA, iStereo3DOffsetNVIDIA);
 	profile.WriteInt(IDS_R_SETTINGS, IDS_RS_STEREO3D_OFFSET_AMD, iStereo3DOffsetAMD);
 	profile.WriteInt(IDS_R_SETTINGS, IDS_RS_STEREO3D_OFFSET_CUSTOM, iStereo3DOffsetCustom);
+	profile.WriteBool(IDS_R_SETTINGS, IDS_RS_STEREO3D_WARNAMDSOUND, bStereo3DWarnAMDSound);
 	profile.WriteInt(IDS_R_SETTINGS, IDS_RS_FRAMEPACKED_PREV_RENDERER, iFramePackedPrevRenderer);
 	profile.WriteBool(IDS_R_SETTINGS, IDS_RS_FRAMEPACKED_PREV_MVC, bFramePackedPrevMvc);
 

@@ -99,7 +99,7 @@ DefaultDirName={code:GetInstallFolder}
 LicenseFile=..\LICENSE.txt
 OutputDir=Output
 SetupIconFile=..\src\apps\mplayerc\res\icon.ico
-AppReadmeFile={app}\README.md
+AppReadmeFile={app}\README.html
 WizardImageFile=WizardImageFile.png
 WizardSmallImageFile=WizardSmallImageFile.png
 WizardImageFileDynamicDark=WizardImageFile.png
@@ -212,6 +212,11 @@ Name: longpathsenable;          Description: {cm:tsk_LongPathsEnable};   GroupDe
 ;;ResetSettings
 Name: reset_settings;           Description: {cm:tsk_ResetSettings};     GroupDescription: {cm:tsk_Other};       Flags: checkedonce unchecked; Check: SettingsExist()
 
+; README.html: the player opens it at a section, also without internet
+#if Exec("cmd.exe", "/c python make_readme_html.py ..\README.md " + bindir + "\README.html", SourcePath) != 0
+  #error README.html could not be made from README.md (make_readme_html.py needs Python)
+#endif
+
 [Files]
 Source: "{#bindir}\{#mpc_exe}";             DestDir: "{app}"; Flags: ignoreversion;                                   Components: main
 Source: "{#bindir}\libbluray-4.dll";        DestDir: "{app}"; Flags: ignoreversion;                                   Components: main
@@ -223,7 +228,7 @@ Source: "{#dxdir}\d3dx9_43.dll";             DestDir: "{app}"; Flags: ignorevers
 Source: "{#bindir}\Lang\mpcresources.??.dll";             DestDir: "{app}\Lang"; Flags: ignoreversion; Components: mpcresources
 #endif
 Source: "..\LICENSE.txt";                  DestDir: "{app}";                             Flags: ignoreversion; Components: main
-Source: "..\README.md";                     DestDir: "{app}";                             Flags: ignoreversion; Components: main
+Source: "{#bindir}\README.html";            DestDir: "{app}";                             Flags: ignoreversion; Components: main
 Source: "..\docs\Authors.txt";             DestDir: "{app}";                             Flags: ignoreversion; Components: main
 Source: "..\docs\Authors mpc-hc team.txt"; DestDir: "{app}";                             Flags: ignoreversion; Components: main
 Source: "..\docs\Changelog.txt";           DestDir: "{app}";                             Flags: ignoreversion; Components: main
@@ -241,7 +246,7 @@ Name: {group}\{#app_name};                          Filename: {app}\{#mpc_exe}; 
 Name: {commondesktop}\{#app_name};                  Filename: {app}\{#mpc_exe};       Comment: {#app_name} {#app_version};            WorkingDir: {app}; IconFilename: {app}\{#mpc_exe}; IconIndex: 0; Tasks: desktopicon\common
 Name: {userdesktop}\{#app_name};                    Filename: {app}\{#mpc_exe};       Comment: {#app_name} {#app_version};            WorkingDir: {app}; IconFilename: {app}\{#mpc_exe}; IconIndex: 0; Tasks: desktopicon\user
 Name: {group}\{cm:UninstallProgram,{#app_name}};    Filename: {uninstallexe};          Comment: {cm:UninstallProgram,{#app_name}};     WorkingDir: {app}
-Name: {group}\MPC-3D README;                          Filename: {app}\README.md;  WorkingDir: {app}
+Name: {group}\MPC-3D README;                          Filename: {app}\README.html;  WorkingDir: {app}
 Name: {group}\Changelog;                             Filename: {app}\Changelog.txt;     Comment: {cm:ViewChangelog};                    WorkingDir: {app}
 Name: {group}\ChangelogRus;                          Filename: {app}\Changelog.Rus.txt; Comment: {cm:ViewChangelog};                    WorkingDir: {app}
 Name: {group}\{cm:ProgramOnTheWeb,{#app_name}};      Filename: {#app_url}
@@ -254,6 +259,8 @@ Filename: "{app}\Changelog.txt";     WorkingDir: "{app}"; Flags: nowait postinst
 Filename: "{app}\Changelog.Rus.txt"; WorkingDir: "{app}"; Flags: nowait postinstall skipifsilent unchecked shellexec; Description: "{cm:ViewChangelog}"; Languages: ru
 
 [InstallDelete]
+; replaced by README.html
+Type: files; Name: "{app}\README.md"
 Type: files; Name: "{userdesktop}\{#app_name}.lnk";   Check: not WizardIsTaskSelected('desktopicon\user')   and IsUpgrade()
 Type: files; Name: "{commondesktop}\{#app_name}.lnk"; Check: not WizardIsTaskSelected('desktopicon\common') and IsUpgrade()
 Type: files; Name: "{app}\AUTHORS";                   Check: IsUpgrade()

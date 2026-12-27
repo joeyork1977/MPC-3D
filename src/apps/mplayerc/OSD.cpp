@@ -1264,6 +1264,11 @@ void COSD::ClearMessage(bool hide)
 	CAutoLock Lock(&m_Lock);
 
 	if (m_bSeekBarVisible || m_bFlyBarVisible) {
+		if (m_pMFVMB && !hide && m_nMessagePos != OSD_NOMESSAGE) {
+			// MPC-3D: the bars stay, the message goes
+			m_nMessagePos = OSD_NOMESSAGE;
+			InvalidateBitmapOSD();
+		}
 		return;
 	}
 

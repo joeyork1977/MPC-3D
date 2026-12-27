@@ -650,6 +650,7 @@ public:
 	enum { STEREO3D_PEREYE_AUTO = 0, STEREO3D_PEREYE_SBS, STEREO3D_PEREYE_TB, STEREO3D_PEREYE_OFF };
 	// video offset of the frame packed modes in full screen, ms: how much earlier the picture is sent, to match the sound
 	int				iStereo3DOffsetNVIDIA;
+	bool			bStereo3DWarnAMDSound; // before frame packed fullscreen: AMD's HDMI sound is on, but not used
 	int				iStereo3DOffsetAMD;
 	int				iStereo3DOffsetCustom;
 	enum { STEREO3D_OFFSET_MAX = 500 };

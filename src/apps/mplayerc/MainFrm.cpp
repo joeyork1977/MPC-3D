@@ -105,6 +105,10 @@ namespace LAVVideo
 
 #include "Version.h"
 #include "Win10Api.h"
+#include <mmdeviceapi.h>
+#include <cfgmgr32.h>
+#pragma comment(lib, "cfgmgr32.lib")
+#include "filters/renderer/MpcAudioRenderer/IMpcAudioRenderer.h"
 #include "PlayerYouTube.h"
 
 #define DEFCLIENTW		292
@@ -1505,6 +1509,9 @@ BOOL CMainFrame::PreTranslateMessage(MSG* pMsg)
 {
 	// MPC-3D: while the in-picture 3D menu is open, or a Blu-ray disc menu is really on screen (not behind a hand-over),
 	// keys and mouse go to it before the normal accelerators and mouse commands.
+	if (m_bGoTo3D && HandleGoTo3DMessage(pMsg)) {
+		return TRUE;
+	}
 	if (m_bMenu3D && HandleMenu3DMessage(pMsg)) {
 		return TRUE;
 	}
@@ -9073,6 +9080,12 @@ void CMainFrame::OnViewStereo3DMode(UINT nID)
 	const int iNewMode = Stereo3DModeFromCommandID(nID);
 	ASSERT(iNewMode >= STEREO3D_AUTO && iNewMode <= STEREO3D_FRAMEPACKED_WIN);
 
+	// already in normal fullscreen, where these two modes start without entering fullscreen again: ask now
+	if (m_bFullScreen && !IsD3DFullScreenMode() && iNewMode != s.iStereo3DMode
+			&& (iNewMode == STEREO3D_FRAMEPACKED_CUSTOM || iNewMode == STEREO3D_FRAMEPACKED_WIN) && !ConfirmAMDSoundBeforeFullscreen()) {
+		return;
+	}
+
 	// from any other mode to frame packed NV / Windows stereo: look for administrator programs (a timer, so it runs after the mode
 	// has been applied on every path below, also the ones that reopen the file)
 	if (!IsFramePackedDispModeSelected() && (iNewMode == STEREO3D_FRAMEPACKED_NV || iNewMode == STEREO3D_FRAMEPACKED_CUSTOM || iNewMode == STEREO3D_FRAMEPACKED_WIN)) {
@@ -10708,6 +10721,13 @@ void CMainFrame::OnUpdatePlaySeek(CCmdUI* pCmdUI)
 
 void CMainFrame::OnPlayGoto()
 {
+	if (m_eMediaLoadState == MLS_LOADED && !CanShowDialog() && (m_bWinStereoControls || (IsFramePackedNV() && IsD3DFullScreenMode()))) {
+		// MPC-3D: a dialog would open unseen behind the 3D picture
+		m_bGoTo3D = true;
+		m_strGoTo3D.Empty();
+		ShowGoTo3D();
+		return;
+	}
 	if (m_eMediaLoadState != MLS_LOADED || !CanShowDialog()) {
 		return;
 	}
@@ -13089,7 +13109,7 @@ void CMainFrame::ToggleFullscreen(bool fToNearest, bool fSwitchScreenResWhenHasT
 	// administrator windows on the monitor would be moved by Windows. Ask first (nothing changed yet).
 	if (!m_bFullScreen && GetPlaybackMode() != PM_NONE && !m_bAudioOnly
 			&& ((IsFramePackedCustom() && fSwitchScreenResWhenHasTo) || IsFramePackedWin())
-			&& !ConfirmElevatedBeforeFullscreen()) {
+			&& (!ConfirmElevatedBeforeFullscreen() || !ConfirmAMDSoundBeforeFullscreen())) {
 		return;
 	}
 
@@ -13341,7 +13361,8 @@ void CMainFrame::ToggleD3DFullscreen(bool fSwitchScreenResWhenHasTo)
 		m_pD3DFS->GetD3DFullscreen(&bIsFullscreen);
 
 		// frame packed 3D changes the display mode: administrator windows on this monitor get moved by Windows. Ask first (nothing changed yet).
-		if (!bIsFullscreen && (IsFramePackedNV() || IsFramePackedCustom()) && !ConfirmElevatedBeforeFullscreen()) {
+		if (!bIsFullscreen && (IsFramePackedNV() || IsFramePackedCustom())
+				&& (!ConfirmElevatedBeforeFullscreen() || !ConfirmAMDSoundBeforeFullscreen())) {
 			return;
 		}
 
@@ -13662,6 +13683,17 @@ bool CMainFrame::IsFramePackedDispModeSelected() const
 
 // Looks for programs running as administrator that have a window on the player's monitor and tells the user about them. Not in
 // fullscreen (the display mode has changed already, and a box would land on the 3D display), one box at a time.
+// Borderless 3D on the main display leaves the windows of other programs where they are. Exclusive fullscreen (the fallback, for AMD on every
+// other display) and the custom 1920x2205 mode can make Windows move them.
+bool CMainFrame::CanMoveOtherWindows(HMONITOR hm) const
+{
+	MONITORINFO mi = { sizeof(mi) };
+	if (!GetMonitorInfoW(hm, &mi) || !(mi.dwFlags & MONITORINFOF_PRIMARY)) {
+		return true;
+	}
+	return !(IsFramePackedWin() || (IsFramePackedNV() && NV3DProfile::UseBorderless()));
+}
+
 void CMainFrame::CheckElevatedPrograms(bool bOnlyIfNotShown)
 {
 	if (!IsFramePackedDispModeSelected() || m_bElevatedBoxOpen || (bOnlyIfNotShown && m_bElevatedWarnShown)) {
@@ -13678,8 +13710,13 @@ void CMainFrame::CheckElevatedPrograms(bool bOnlyIfNotShown)
 		return;
 	}
 
+	const HMONITOR hm = MonitorFromWindow(m_hWnd, MONITOR_DEFAULTTONEAREST);
+	if (!CanMoveOtherWindows(hm)) {
+		return;
+	}
+
 	std::vector<std::wstring> exeNames;
-	CWindowPositionKeeper::FindElevatedOnMonitor(MonitorFromWindow(m_hWnd, MONITOR_DEFAULTTONEAREST), exeNames);
+	CWindowPositionKeeper::FindElevatedOnMonitor(hm, exeNames);
 
 	CString strNames;
 	for (const auto& name : exeNames) {
@@ -13753,6 +13790,9 @@ bool CMainFrame::ConfirmElevatedBeforeFullscreen()
 	if (!hm) {
 		hm = MonitorFromWindow(m_hWnd, MONITOR_DEFAULTTONEAREST);
 	}
+	if (!CanMoveOtherWindows(hm)) {
+		return true;
+	}
 
 	std::vector<std::wstring> exeNames;
 	std::vector<HWND> wnds;
@@ -13806,6 +13846,219 @@ bool CMainFrame::ConfirmElevatedBeforeFullscreen()
 
 	m_AcceptedElevatedWnds.insert(m_AcceptedElevatedWnds.end(), wnds.begin(), wnds.end());
 	return true;
+}
+
+// A 3D video is loaded: MVC (3D Blu-ray), or side by side / top-bottom, detected or picked by hand.
+bool CMainFrame::IsStereo3DSourceLoaded()
+{
+	if (m_eMediaLoadState != MLS_LOADED || m_bAudioOnly) {
+		return false;
+	}
+	const int src = GetEffectiveStereo3DSource();
+	const int layout = src != STEREO3D_SRC_AUTO ? src : m_iStereo3DDetected;
+	return layout == STEREO3D_SRC_SBS || layout == STEREO3D_SRC_TB || (layout == STEREO3D_SRC_AUTO && IsStereo3DMvcActive());
+}
+
+// Is this sound device on and run by AMD's own HDMI sound driver (AtihdWT6.sys)?
+static bool IsAMDSoundDeviceRunning(CStringW strDevice)
+{
+	DEVINST devInst = 0;
+	ULONG status = 0, problem = 0;
+	WCHAR service[128] = {};
+	ULONG size = sizeof(service);
+	return CM_Locate_DevNodeW(&devInst, strDevice.GetBuffer(), CM_LOCATE_DEVNODE_NORMAL) == CR_SUCCESS
+		&& CM_Get_DevNode_Status(&status, &problem, devInst, 0) == CR_SUCCESS && (status & DN_STARTED)
+		&& CM_Get_DevNode_Registry_PropertyW(devInst, CM_DRP_SERVICE, nullptr, service, &size, 0) == CR_SUCCESS
+		&& !_wcsicmp(service, L"AtiHDAudioService");
+}
+
+// Does this sound output belong to AMD's HDMI sound?
+static bool IsAMDHdmiSound(IMMDevice* pDevice)
+{
+	// the hardware device of the output: "{1}.HDAUDIO\\FUNC_01&VEN_1002&DEV_AA01&..."
+	static const PROPERTYKEY keyDevice = { { 0xb3f8fa53, 0x0004, 0x438e, { 0x90, 0x03, 0x51, 0xa4, 0x6e, 0x13, 0x9b, 0xfc } }, 2 };
+	CComPtr<IPropertyStore> pProps;
+	if (!pDevice || FAILED(pDevice->OpenPropertyStore(STGM_READ, &pProps))) {
+		return false;
+	}
+	PROPVARIANT var;
+	PropVariantInit(&var);
+	CStringW strDevice;
+	if (SUCCEEDED(pProps->GetValue(keyDevice, &var)) && var.vt == VT_LPWSTR) {
+		strDevice = var.pwszVal;
+	}
+	PropVariantClear(&var);
+
+	const int pos = strDevice.Find(L"HDAUDIO\\");
+	if (pos < 0 || CStringW(strDevice).MakeUpper().Find(L"VEN_1002") < 0) {
+		return false;
+	}
+	return IsAMDSoundDeviceRunning(strDevice.Mid(pos));
+}
+
+// AMD's sound driver is running and something is connected to an HDMI output of the AMD graphics. The connected TV or receiver need not be
+// in use: Windows crashed with the receiver on both cards and the desktop only on the other one. There is no active sound output then.
+static bool IsAMDHdmiSoundConnected()
+{
+	bool bRunning = false;
+	ULONG len = 0;
+	const ULONG flags = CM_GETIDLIST_FILTER_ENUMERATOR | CM_GETIDLIST_FILTER_PRESENT;
+	if (CM_Get_Device_ID_List_SizeW(&len, L"HDAUDIO", flags) != CR_SUCCESS || !len) {
+		return false;
+	}
+	std::vector<WCHAR> ids(len + 1);
+	if (CM_Get_Device_ID_ListW(L"HDAUDIO", ids.data(), len, flags) != CR_SUCCESS) {
+		return false;
+	}
+	for (LPCWSTR id = ids.data(); *id && !bRunning; id += wcslen(id) + 1) {
+		bRunning = StrStrIW(id, L"VEN_1002") && IsAMDSoundDeviceRunning(id);
+	}
+	if (!bRunning) {
+		return false;
+	}
+
+	UINT32 nPaths = 0, nModes = 0;
+	if (GetDisplayConfigBufferSizes(QDC_ALL_PATHS, &nPaths, &nModes) != ERROR_SUCCESS) {
+		return false;
+	}
+	std::vector<DISPLAYCONFIG_PATH_INFO> paths(nPaths);
+	std::vector<DISPLAYCONFIG_MODE_INFO> modes(nModes);
+	if (QueryDisplayConfig(QDC_ALL_PATHS, &nPaths, paths.data(), &nModes, modes.data(), nullptr) != ERROR_SUCCESS) {
+		return false;
+	}
+	for (UINT32 i = 0; i < nPaths; i++) {
+		const auto& target = paths[i].targetInfo;
+		if (!target.targetAvailable || target.outputTechnology != DISPLAYCONFIG_OUTPUT_TECHNOLOGY_HDMI) {
+			continue;
+		}
+		DISPLAYCONFIG_ADAPTER_NAME name = {};
+		name.header.type = DISPLAYCONFIG_DEVICE_INFO_GET_ADAPTER_NAME;
+		name.header.size = sizeof(name);
+		name.header.adapterId = target.adapterId;
+		if (DisplayConfigGetDeviceInfo(&name.header) == ERROR_SUCCESS && StrStrIW(name.adapterDevicePath, L"VEN_1002")) {
+			return true;
+		}
+	}
+	return false;
+}
+
+// Opens the README that is installed with the player at a section. Never the online one: the PC may be offline.
+static void OpenLocalReadme(HWND hwnd, LPCWSTR section)
+{
+	const CStringW strHtml = GetProgramDir() + L"README.html";
+	// the shell drops the section of a file address, so the browser is started with the whole address
+	WCHAR url[2084] = {};
+	WCHAR exe[MAX_PATH] = {};
+	DWORD cchUrl = (DWORD)std::size(url);
+	DWORD cchExe = (DWORD)std::size(exe);
+	if (SUCCEEDED(UrlCreateFromPathW(strHtml, url, &cchUrl, 0))
+			&& SUCCEEDED(AssocQueryStringW(ASSOCF_NONE, ASSOCSTR_EXECUTABLE, L"https", L"open", exe, &cchExe)) && ::PathFileExistsW(exe)) {
+		CStringW strParam;
+		strParam.Format(L"\"%s#%s\"", url, section);
+		if ((INT_PTR)ShellExecuteW(hwnd, L"open", exe, strParam, nullptr, SW_SHOWNORMAL) > 32) {
+			return;
+		}
+	}
+	ShellExecuteW(hwnd, L"open", strHtml, nullptr, nullptr, SW_SHOWNORMAL);
+}
+
+static HRESULT CALLBACK AMDSoundTaskDialogCallback(HWND hwnd, UINT uNotification, WPARAM wParam, LPARAM lParam, LONG_PTR dwRefData)
+{
+	if (uNotification == TDN_HYPERLINK_CLICKED) {
+		OpenLocalReadme(hwnd, L"amds-hdmi-sound-can-crash-the-pc");
+	}
+	return S_OK;
+}
+
+// Before a 3D video goes fullscreen in one of the frame packed modes: AMD's HDMI sound driver can crash Windows when the TV or the AV
+// receiver goes away. The player cannot prevent that, but the user can turn that sound device off if the sound goes somewhere else.
+// Returns false when the user cancels (the caller then does not go fullscreen).
+bool CMainFrame::ConfirmAMDSoundBeforeFullscreen()
+{
+	CAppSettings& s = AfxGetAppSettings();
+	if (!s.bStereo3DWarnAMDSound || m_bAMDSoundAccepted || m_bSkipElevatedFSCheck || m_bElevatedBoxOpen
+			|| m_rtNV3DRecoverPos >= 0 || m_bNV3DRecoverPlay || m_bNV3DRecoverPaused // the 3D recovery enters fullscreen by itself
+			|| !IsStereo3DSourceLoaded() || !IsAMDHdmiSoundConnected()) {
+		return true;
+	}
+
+	CComPtr<IMMDeviceEnumerator> pEnumerator;
+	if (FAILED(pEnumerator.CoCreateInstance(__uuidof(MMDeviceEnumerator)))) {
+		return true;
+	}
+
+	// where the player's sound goes: if to AMD, it is needed
+	CComPtr<IMMDevice> pUsed;
+	BeginEnumFilters(m_pGB, pEF, pBF) {
+		if (CComQIPtr<IMpcAudioRendererFilter> pMAR = pBF.p) {
+			const CString strId = pMAR->GetCurrentDeviceId();
+			if (!strId.IsEmpty()) {
+				pEnumerator->GetDevice(strId, &pUsed);
+			}
+			break;
+		}
+	}
+	EndEnumFilters
+	if (!pUsed) {
+		pEnumerator->GetDefaultAudioEndpoint(eRender, eConsole, &pUsed);
+	}
+	const bool bUsed = IsAMDHdmiSound(pUsed);
+	DLog(L"CMainFrame::ConfirmAMDSoundBeforeFullscreen() : AMD's HDMI sound is on, %s", bUsed ? L"used by the player" : L"not used");
+	if (bUsed) {
+		return true;
+	}
+
+	const CString strTitle    = ResStr(IDS_AMDSOUND_TITLE);
+	const CString strText     = ResStr(IDS_AMDSOUND_TEXT) + L"\n\n<A HREF=\"readme\">" + ResStr(IDS_AMDSOUND_LINK) + L"</A>";
+	const CString strDontShow = ResStr(IDS_AMDSOUND_DONTSHOW);
+	const CString strContinue = ResStr(IDS_AMDSOUND_CONTINUE);
+	const CString strCancel   = ResStr(IDS_WINSTEREO_ELEVATED_CANCEL);
+
+	enum { BTN_CONTINUE = 1001, BTN_CANCEL = 1002 };
+	const TASKDIALOG_BUTTON buttons[] = {
+		{ BTN_CONTINUE, strContinue.GetString() },
+		{ BTN_CANCEL, strCancel.GetString() },
+	};
+	TASKDIALOGCONFIG tdc = { sizeof(tdc) };
+	tdc.hwndParent = m_hWnd;
+	tdc.dwFlags = TDF_ENABLE_HYPERLINKS | TDF_ALLOW_DIALOG_CANCELLATION | TDF_POSITION_RELATIVE_TO_WINDOW;
+	tdc.pszWindowTitle = L"MPC-3D";
+	tdc.pszMainIcon = TD_WARNING_ICON;
+	tdc.pszMainInstruction = strTitle.GetString();
+	tdc.pszContent = strText.GetString();
+	tdc.pszVerificationText = strDontShow.GetString();
+	tdc.cButtons = (UINT)std::size(buttons);
+	tdc.pButtons = buttons;
+	tdc.nDefaultButton = BTN_CONTINUE;
+	tdc.pfCallback = AMDSoundTaskDialogCallback;
+
+	int nButton = BTN_CONTINUE;
+	BOOL bDontShow = FALSE;
+	m_bElevatedBoxOpen = true;
+	// the video waits while the user reads this or the README
+	const bool bPlaying = GetMediaState() == State_Running;
+	if (bPlaying) {
+		SendMessageW(WM_COMMAND, ID_PLAY_PAUSE);
+		if (!m_bYoutubeOpening) {
+			UpdatePlayerStatus(); // "Paused": it is only updated when the player is idle, not while a box is open
+		}
+	}
+	const HRESULT hr = TaskDialogIndirect(&tdc, &nButton, nullptr, &bDontShow);
+	if (bPlaying && m_eMediaLoadState == MLS_LOADED && m_pMC && GetMediaState() == State_Paused) {
+		SendMessageW(WM_COMMAND, ID_PLAY_PLAY);
+		OAFilterState fs = State_Stopped;
+		m_pMC->GetState(1000, &fs); // plays again before the 3D device is made
+	}
+	m_bElevatedBoxOpen = false;
+	if (SUCCEEDED(hr) && bDontShow) {
+		s.bStereo3DWarnAMDSound = false;
+	}
+	DLog(L"CMainFrame::ConfirmAMDSoundBeforeFullscreen() : 0x%08x, button %d, don't show again %d", hr, nButton, bDontShow);
+	if (SUCCEEDED(hr) && nButton != BTN_CONTINUE) {
+		return false;
+	}
+	m_bAMDSoundAccepted = true;
+	return m_eMediaLoadState == MLS_LOADED; // (the file can have been closed meanwhile)
 }
 
 // Normal (non exclusive D3D) fullscreen only; ToggleD3DFullscreen does the D3D one. Switches to the 1920x2205 mode when the
@@ -24554,7 +24807,7 @@ CMainFrame::Menu3DLevel CMainFrame::BuildMenu3DLevel(HMENU hMenu)
 		if (text.IsEmpty()) {
 			continue;
 		}
-		const bool bDialog = !mii.hSubMenu && (text.Right(3) == L"..." || text.Right(1) == L"\x2026");
+		const bool bDialog = !mii.hSubMenu && mii.wID != ID_PLAY_GOTO && (text.Right(3) == L"..." || text.Right(1) == L"\x2026");
 
 		OSDMenu3DLine line;
 		line.text = buf;
@@ -24765,6 +25018,96 @@ bool CMainFrame::HandleMenu3DMessage(const MSG* pMsg)
 
 	ShowMenu3D();
 	return true;
+}
+
+static CStringW GoTo3DTime(int sec)
+{
+	CStringW str;
+	str.Format(L"%d:%02d:%02d", sec / 3600, sec / 60 % 60, sec % 60);
+	return str;
+}
+
+void CMainFrame::ShowGoTo3D()
+{
+	m_tGoTo3D = GetTickCount64();
+	const CStringW digits = CStringW(L"000000").Left(6 - m_strGoTo3D.GetLength()) + m_strGoTo3D;
+	CStringW str;
+	str.Format(L"%s:  %s:%s:%s  /  %s", ResStr(IDS_AG_GO_TO).GetString(), digits.Left(2).GetString(), digits.Mid(2, 2).GetString(), digits.Right(2).GetString(),
+			   GoTo3DTime((int)(m_wndSeekBar.GetRange() / 10000000)).GetString());
+	m_OSD.DisplayMessage(OSD_TOPLEFT, str, 15000);
+}
+
+// Digits: the time, Backspace: the last digit away, Enter: go there, Esc or a click: cancel. Any other key cancels too and does what it always does.
+bool CMainFrame::HandleGoTo3DMessage(const MSG* pMsg)
+{
+	if (!(m_bWinStereoControls || (IsFramePackedNV() && IsD3DFullScreenMode())) || m_eMediaLoadState != MLS_LOADED
+			|| GetTickCount64() - m_tGoTo3D > 15000) { // the message is gone
+		m_bGoTo3D = false;
+		return false;
+	}
+
+	switch (pMsg->message) {
+	case WM_KEYDOWN: {
+		const WPARAM key = pMsg->wParam;
+		const bool bCtrl = GetKeyState(VK_CONTROL) < 0;
+		if (!bCtrl && ((key >= '0' && key <= '9') || (key >= VK_NUMPAD0 && key <= VK_NUMPAD9))) {
+			if (m_strGoTo3D.GetLength() < 6) {
+				m_strGoTo3D.AppendChar((WCHAR)(L'0' + (key >= VK_NUMPAD0 ? key - VK_NUMPAD0 : key - '0')));
+			}
+			ShowGoTo3D();
+			return true;
+		}
+		switch (key) {
+		case VK_BACK:
+			if (!m_strGoTo3D.IsEmpty()) {
+				m_strGoTo3D.Truncate(m_strGoTo3D.GetLength() - 1);
+			}
+			ShowGoTo3D();
+			return true;
+		case VK_RETURN: {
+			const int n = _wtoi(m_strGoTo3D);
+			const REFERENCE_TIME rt = ((n / 10000 * 60LL + n / 100 % 100) * 60 + n % 100) * 10000000;
+			if (rt > m_wndSeekBar.GetRange()) {
+				m_strGoTo3D.Empty(); // behind the end: type it again
+				ShowGoTo3D();
+				return true;
+			}
+			m_bGoTo3D = false;
+			m_OSD.ClearMessage();
+			if (!m_strGoTo3D.IsEmpty()) {
+				SeekTo(rt);
+			}
+			return true;
+		}
+		case VK_ESCAPE:
+			m_bGoTo3D = false;
+			m_OSD.ClearMessage();
+			return true;
+		case VK_SHIFT:
+		case VK_CONTROL:
+		case VK_OEM_1:      // : and .
+		case VK_OEM_PERIOD:
+		case VK_DECIMAL:
+			return true;
+		case 'G':
+			if (bCtrl) {
+				return false; // starts again
+			}
+			break;
+		}
+		m_bGoTo3D = false;
+		m_OSD.ClearMessage();
+		return false;
+	}
+	case WM_CHAR:
+		return true;
+	case WM_LBUTTONDOWN:
+	case WM_RBUTTONDOWN:
+		m_bGoTo3D = false;
+		m_OSD.ClearMessage();
+		return false;
+	}
+	return false;
 }
 
 // Cursor position in client coordinates of the video window (the OSD bitmap has the size of that window).
