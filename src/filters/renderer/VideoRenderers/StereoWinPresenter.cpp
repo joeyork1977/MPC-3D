@@ -26,6 +26,7 @@
 #include <string>
 #include <cmath>
 #include "apps/mplayerc/mpc_messages.h"
+#include "DSUtil/NV3DProfile.h"
 
 namespace
 {
@@ -1647,6 +1648,7 @@ void CWinStereoPresenter::SetPlayerFullscreen(bool bFullscreen)
 void CWinStereoPresenter::SetExclusive(bool bExclusive)
 {
 	g_bExclusive = bExclusive;
+	NV3DProfile::g_bForceExclusive = bExclusive; // one choice for the AMD and the NVIDIA mode
 }
 
 bool CWinStereoPresenter::IsExclusive()

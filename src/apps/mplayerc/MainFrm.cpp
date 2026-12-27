@@ -1222,12 +1222,30 @@ void CMainFrame::OnClose()
 		SaveControlBars();
 	}
 
+	// MPC-3D: closed in frame packed 3D: Windows moves the mouse pointer when the display mode changes back, and the timer that puts it
+	// back does not run any more
+	const bool bKeepCursor = m_bFPDispModeChanged || m_bWinStereoFS;
+	if (bKeepCursor) {
+		StartCursorKeeper();
+	}
+
 	CloseMedia();
+	if (bKeepCursor) {
+		OnCursorKeeperTimer();
+	}
 	// MPC-3D: give the desktop display mode back (frame packed 3D changed it) before the window is gone
 	RestoreFramePackedDispMode();
+	if (bKeepCursor) {
+		OnCursorKeeperTimer();
+	}
 	KillTimer(TIMER_WINPOS_RESTORE);
 	m_bWinPosArmed = false;
 	m_WinPosKeeper.FlushOnExit(); // other applications' windows back to where they were (blocks only if a frame packed mode had moved them)
+	if (bKeepCursor) {
+		OnCursorKeeperTimer();
+		KillTimer(TIMER_CURSOR_KEEPER);
+		m_bCursorKeeper = false;
+	}
 
 	if (AfxGetMyApp()->m_hWndRestart) {
 		::SetForegroundWindow(AfxGetMyApp()->m_hWndRestart); // before this window goes: the player stays the active program
@@ -5497,7 +5515,8 @@ void CMainFrame::OnFilePostOpenMedia(std::unique_ptr<OpenMediaData>& pOMD)
 	m_bDelaySetOutputRect = false;
 
 	bool bMain = false, bRegistryDone = false;
-	const bool bAskAMDScreen = m_bFullScreen && NeedsAMDScreenChoice(IsFramePackedWin(), bMain, bRegistryDone);
+	const bool bAskAMDScreen = m_bFullScreen && IsFramePackedWin()
+							   && (NeedsAMDScreenChoice(STEREO3D_FRAMEPACKED_WIN, bMain, bRegistryDone) || AsksBorderlessMove());
 	CWinStereoPresenter::SetHold(bAskAMDScreen);
 	// the player restarted itself on the way to fullscreen (exclusive was chosen)
 	const bool bRestarted = GetEnvironmentVariableW(L"MPC3D_RESTART_FULLSCREEN", nullptr, 0) != 0;
@@ -9125,7 +9144,7 @@ void CMainFrame::OnViewStereo3DMode(UINT nID)
 	ASSERT(iNewMode >= STEREO3D_AUTO && iNewMode <= STEREO3D_FRAMEPACKED_WIN);
 
 	bool bMain = false, bRegistryDone = false;
-	if (m_bFullScreen && !IsD3DFullScreenMode() && iNewMode != s.iStereo3DMode && NeedsAMDScreenChoice(iNewMode == STEREO3D_FRAMEPACKED_WIN, bMain, bRegistryDone)) {
+	if (m_bFullScreen && !IsD3DFullScreenMode() && iNewMode != s.iStereo3DMode && iNewMode == STEREO3D_FRAMEPACKED_WIN && NeedsAMDScreenChoice(iNewMode, bMain, bRegistryDone)) {
 		// leave fullscreen, change the mode below, and enter it again: that asks
 		ToggleFullscreen(true, true);
 		PostMessageW(WM_COMMAND, ID_VIEW_FULLSCREEN);
@@ -9135,7 +9154,7 @@ void CMainFrame::OnViewStereo3DMode(UINT nID)
 	// already in normal fullscreen, where these two modes start without entering fullscreen again: ask now
 	if (m_bFullScreen && !IsD3DFullScreenMode() && iNewMode != s.iStereo3DMode
 			&& (iNewMode == STEREO3D_FRAMEPACKED_CUSTOM || iNewMode == STEREO3D_FRAMEPACKED_WIN)
-			&& !ConfirmAMDSoundBeforeFullscreen()) {
+			&& ((iNewMode == STEREO3D_FRAMEPACKED_WIN && !CWinStereoPresenter::IsExclusive() && !ConfirmElevatedBeforeFullscreen(true)) || !ConfirmAMDSoundBeforeFullscreen())) {
 		return;
 	}
 	if (bAskedInFullscreen && !m_bFullScreen) {
@@ -13165,7 +13184,7 @@ void CMainFrame::ToggleFullscreen(bool fToNearest, bool fSwitchScreenResWhenHasT
 	}
 	if (!m_bFullScreen && GetPlaybackMode() != PM_NONE && !m_bAudioOnly
 			&& ((IsFramePackedCustom() && fSwitchScreenResWhenHasTo) || IsFramePackedWin())
-			&& (!ConfirmAMDScreenBeforeFullscreen(IsFramePackedWin()) || (IsFramePackedWin() && CWinStereoPresenter::IsExclusive() && !ConfirmElevatedBeforeFullscreen()) || !ConfirmAMDSoundBeforeFullscreen())) {
+			&& ((IsFramePackedWin() && !ConfirmAMDScreenBeforeFullscreen(STEREO3D_FRAMEPACKED_WIN)) || (IsFramePackedWin() && !ConfirmElevatedBeforeFullscreen(!CWinStereoPresenter::IsExclusive())) || !ConfirmAMDSoundBeforeFullscreen())) {
 		return;
 	}
 
@@ -13428,9 +13447,20 @@ void CMainFrame::ToggleD3DFullscreen(bool fSwitchScreenResWhenHasTo)
 			return;
 		}
 
+		if (!bIsFullscreen && !IsD3DFullScreenMode() && IsFramePackedNV()) {
+			if (m_eMediaLoadState == MLS_LOADING && !m_bSkipElevatedFSCheck && m_rtNV3DRecoverPos < 0) {
+				m_bFullscreenAfterLoad = !m_bFullscreenAfterLoad; // as in ToggleFullscreen(): what the file is, is known only then
+				DLog(L"CMainFrame::ToggleD3DFullscreen() : the file is being opened, fullscreen after that: %d", m_bFullscreenAfterLoad);
+				return;
+			}
+			if (!ConfirmAMDScreenBeforeFullscreen(STEREO3D_FRAMEPACKED_NV)) {
+				return;
+			}
+		}
+
 		// frame packed 3D changes the display mode: administrator windows on this monitor get moved by Windows. Ask first (nothing changed yet).
 		if (!bIsFullscreen && (IsFramePackedNV() || IsFramePackedCustom())
-				&& ((!(IsFramePackedNV() && NV3DProfile::UseBorderless()) && !ConfirmElevatedBeforeFullscreen()) || !ConfirmAMDSoundBeforeFullscreen())) {
+				&& (!ConfirmElevatedBeforeFullscreen(IsFramePackedNV() && NV3DProfile::UseBorderless()) || !ConfirmAMDSoundBeforeFullscreen())) {
 			return;
 		}
 
@@ -13457,6 +13487,13 @@ void CMainFrame::ToggleD3DFullscreen(bool fSwitchScreenResWhenHasTo)
 			if (m_bFPDispModeChanged) {
 				// frame packed 3D: back to the desktop mode we replaced
 				RestoreFramePackedDispMode();
+				if (!m_strWinStereoBackMonitor.IsEmpty()) {
+					// the player's window is on the shrunk desktop now, perhaps mostly under the display beside it, and Windows then moves it
+					// along with that display: put it back once more when the desktop has its old size
+					m_bWinStereoBackPending = true;
+					m_nWinStereoBackTicks = 0;
+					SetTimer(TIMER_WINSTEREO_WINDOW, 500, nullptr);
+				}
 			} else if (s.fullScreenModes.bEnabled == 1 && s.fullScreenModes.bApplyDefault) {
 				CString strFullScreenMonitor = s.strFullScreenMonitor;
 				CString strFullScreenMonitorID = s.strFullScreenMonitorID;
@@ -13492,6 +13529,20 @@ void CMainFrame::ToggleD3DFullscreen(bool fSwitchScreenResWhenHasTo)
 			// Set the fullscreen display mode
 			CString strFramePackedOSD;
 			const bool bFramePacked = IsFramePackedNV() || IsFramePackedCustom();
+			if (bFramePacked) {
+				// where the player's own window goes back to, see OnWinStereoWindowTimer() (still waiting for that: the last place stays valid)
+				if (!m_bWinStereoBackPending) {
+					m_strWinStereoBackMonitor.Empty();
+					MONITORINFOEXW mie = { sizeof(mie) };
+					if (!IsZoomed() && !IsIconic() && GetMonitorInfoW(MonitorFromWindow(m_hWnd, MONITOR_DEFAULTTONEAREST), &mie)) {
+						GetWindowRect(&m_lastWindowRect);
+						m_rcWinStereoBackMonitor = mie.rcMonitor;
+						m_strWinStereoBackMonitor = mie.szDevice;
+					}
+				}
+				m_bWinStereoBackPending = false;
+				KillTimer(TIMER_WINSTEREO_WINDOW);
+			}
 			m_bNV3DEnteredPaused = IsFramePackedNV() && m_eMediaLoadState == MLS_LOADED && GetMediaState() == State_Paused
 								   && !(m_pBDNav && m_pBDNav->IsMenuVisible()) && !m_bNV3DRecoverReenter;
 			if (bFramePacked) {
@@ -13837,32 +13888,14 @@ static HRESULT CALLBACK ReadmeTaskDialogCallback(HWND hwnd, UINT uNotification, 
 
 // Before the player goes fullscreen in one of the frame packed modes (the display mode of the monitor is about to change): maximized windows
 // of programs running as administrator on that monitor would be moved to another display by Windows, and the player cannot put them back.
-// Only for exclusive fullscreen (the caller knows) and with more than one display. Asks the user once per window; returns false when the user
-// cancels (the caller then does not go fullscreen).
-bool CMainFrame::ConfirmElevatedBeforeFullscreen()
+// Only with more than one display. Borderless has its own message, with a remedy, and only when another display slides under those windows.
+// Asks the user once per window; returns false when the user cancels (the caller then does not go fullscreen).
+bool CMainFrame::ConfirmElevatedBeforeFullscreen(bool bBorderless/* = false*/)
 {
 	CAppSettings& s = AfxGetAppSettings();
-	if (!s.bStereo3DWarnElevated || m_bSkipElevatedFSCheck || m_bElevatedBoxOpen || GetSystemMetrics(SM_CMONITORS) < 2) {
-		return true;
-	}
-
-	const HMONITOR hm = GetFullscreenMonitor();
-
-	// windows the user accepted just before the player restarted itself
-	WCHAR accepted[1024] = {};
-	if (GetEnvironmentVariableW(L"MPC3D_ELEVATED_OK", accepted, (DWORD)std::size(accepted))) {
-		SetEnvironmentVariableW(L"MPC3D_ELEVATED_OK", nullptr);
-		int pos = 0;
-		const CStringW strAccepted(accepted);
-		for (CStringW str = strAccepted.Tokenize(L" ", pos); pos >= 0; str = strAccepted.Tokenize(L" ", pos)) {
-			m_AcceptedElevatedWnds.push_back((HWND)(UINT_PTR)_wcstoui64(str, nullptr, 16));
-		}
-	}
-
 	std::vector<std::wstring> exeNames;
 	std::vector<HWND> wnds;
-	CWindowPositionKeeper::FindElevatedOnMonitor(hm, exeNames, &wnds, &m_AcceptedElevatedWnds);
-	if (exeNames.empty() || wnds.empty()) {
+	if (!FindElevatedToMove(bBorderless, exeNames, wnds)) {
 		return true;
 	}
 
@@ -13873,10 +13906,12 @@ bool CMainFrame::ConfirmElevatedBeforeFullscreen()
 		}
 		strNames.Append(name.c_str());
 	}
-	DLog(L"CMainFrame::ConfirmElevatedBeforeFullscreen() : %u elevated window(s) on the fullscreen monitor: %s", (UINT)wnds.size(), strNames.GetString());
+	DLog(L"CMainFrame::ConfirmElevatedBeforeFullscreen() : borderless %d, %u elevated window(s) on the fullscreen monitor: %s", bBorderless, (UINT)wnds.size(), strNames.GetString());
 
 	CString strMsg;
-	strMsg.Format(ResStr(IDS_WINSTEREO_ELEVATED), strNames.GetString());
+	strMsg.Format(ResStr(bBorderless ? IDS_BORDERLESS_MOVE_TEXT : IDS_WINSTEREO_ELEVATED), strNames.GetString());
+	const CString strTitle = bBorderless ? ResStr(IDS_BORDERLESS_MOVE_TITLE) : CString();
+	const CString strContent = bBorderless ? strMsg + L"\n\n<A HREF=\"readme\">" + ResStr(IDS_AMDSCREEN_LINK) + L"</A>" : strMsg;
 	const CString strContinue = ResStr(IDS_WINSTEREO_ELEVATED_CONTINUE);
 	const CString strCancel = ResStr(IDS_WINSTEREO_ELEVATED_CANCEL);
 	const CString strDontShow = ResStr(IDS_AMDSOUND_DONTSHOW);
@@ -13891,7 +13926,12 @@ bool CMainFrame::ConfirmElevatedBeforeFullscreen()
 	tdc.dwFlags = TDF_ALLOW_DIALOG_CANCELLATION | TDF_POSITION_RELATIVE_TO_WINDOW;
 	tdc.pszWindowTitle = L"MPC-3D";
 	tdc.pszMainIcon = TD_WARNING_ICON;
-	tdc.pszContent = strMsg.GetString();
+	if (bBorderless) {
+		tdc.dwFlags |= TDF_ENABLE_HYPERLINKS;
+		tdc.pszMainInstruction = strTitle.GetString();
+		tdc.lpCallbackData = (LONG_PTR)L"keep-administrator-windows-in-place";
+	}
+	tdc.pszContent = strContent.GetString();
 	tdc.cButtons = (UINT)std::size(buttons);
 	tdc.pButtons = buttons;
 	tdc.nDefaultButton = BTN_CANCEL;
@@ -13902,11 +13942,11 @@ bool CMainFrame::ConfirmElevatedBeforeFullscreen()
 	BOOL bDontShow = FALSE;
 	const HRESULT hr = ShowPausedTaskDialog(tdc, nButton, bDontShow);
 	if (SUCCEEDED(hr) && bDontShow) {
-		s.bStereo3DWarnElevated = false;
+		(bBorderless ? s.bStereo3DWarnBorderlessMove : s.bStereo3DWarnElevated) = false;
 	}
 	if (FAILED(hr)) {
 		// no common controls v6: a plain box, OK = continue
-		nButton = AfxMessageBox(strMsg + L"\n\n" + strContinue + L": OK\n" + strCancel + L": Cancel", MB_ICONWARNING | MB_OKCANCEL | MB_DEFBUTTON2) == IDOK ? BTN_CONTINUE : BTN_CANCEL;
+		nButton = AfxMessageBox((bBorderless ? strTitle + L"\n\n" : CString()) + strMsg + L"\n\n" + strContinue + L": OK\n" + strCancel + L": Cancel", MB_ICONWARNING | MB_OKCANCEL | MB_DEFBUTTON2) == IDOK ? BTN_CONTINUE : BTN_CANCEL;
 	}
 
 	if (nButton != BTN_CONTINUE) {
@@ -13916,6 +13956,72 @@ bool CMainFrame::ConfirmElevatedBeforeFullscreen()
 
 	m_AcceptedElevatedWnds.insert(m_AcceptedElevatedWnds.end(), wnds.begin(), wnds.end());
 	return true;
+}
+
+// Does another display slide when this one shrinks to 1920x1080? The main display never moves and the others stay next to it, so a display on
+// the right of this one or below it comes to lie under the maximized 4K windows here, and Windows gives them to that display (measured with a
+// maximized administrator window: moved with the other display on the right, not with it on the left).
+static bool OtherDisplaySlides(HMONITOR hMonitor)
+{
+	MONITORINFO mi = { sizeof(mi) };
+	if (!hMonitor || !GetMonitorInfoW(hMonitor, &mi)) {
+		return false;
+	}
+	struct Data {
+		HMONITOR hm;
+		CRect    rc;
+		bool     bSlides;
+	} data = { hMonitor, mi.rcMonitor, false };
+	if (data.rc.Width() <= 1920 && data.rc.Height() <= 1080) {
+		return false;
+	}
+	EnumDisplayMonitors(nullptr, nullptr, [](HMONITOR h, HDC, LPRECT, LPARAM lParam) -> BOOL {
+		Data& d = *reinterpret_cast<Data*>(lParam);
+		MONITORINFO mi = { sizeof(mi) };
+		if (h != d.hm && GetMonitorInfoW(h, &mi) && !(mi.dwFlags & MONITORINFOF_PRIMARY)
+				&& (mi.rcMonitor.left >= d.rc.right || mi.rcMonitor.top >= d.rc.bottom)) {
+			d.bSlides = true;
+		}
+		return TRUE;
+	}, reinterpret_cast<LPARAM>(&data));
+	return data.bSlides;
+}
+
+// The windows that ConfirmElevatedBeforeFullscreen() asks about
+bool CMainFrame::FindElevatedToMove(bool bBorderless, std::vector<std::wstring>& exeNames, std::vector<HWND>& wnds)
+{
+	const CAppSettings& s = AfxGetAppSettings();
+	if (!(bBorderless ? s.bStereo3DWarnBorderlessMove : s.bStereo3DWarnElevated)
+			|| m_bSkipElevatedFSCheck || m_bElevatedBoxOpen || GetSystemMetrics(SM_CMONITORS) < 2) {
+		return false;
+	}
+	const HMONITOR hm = GetFullscreenMonitor();
+	if (bBorderless && !OtherDisplaySlides(hm)) {
+		return false;
+	}
+
+	// windows the user accepted just before the player restarted itself
+	WCHAR accepted[1024] = {};
+	if (GetEnvironmentVariableW(L"MPC3D_ELEVATED_OK", accepted, (DWORD)std::size(accepted))) {
+		SetEnvironmentVariableW(L"MPC3D_ELEVATED_OK", nullptr);
+		int pos = 0;
+		const CStringW strAccepted(accepted);
+		for (CStringW str = strAccepted.Tokenize(L" ", pos); pos >= 0; str = strAccepted.Tokenize(L" ", pos)) {
+			m_AcceptedElevatedWnds.push_back((HWND)(UINT_PTR)_wcstoui64(str, nullptr, 16));
+		}
+	}
+
+	CWindowPositionKeeper::FindElevatedOnMonitor(hm, exeNames, &wnds, &m_AcceptedElevatedWnds);
+	return !exeNames.empty() && !wnds.empty();
+}
+
+bool CMainFrame::AsksBorderlessMove(bool bAnySource/* = false*/)
+{
+	std::vector<std::wstring> exeNames;
+	std::vector<HWND> wnds;
+	return IsFramePackedWin() && !CWinStereoPresenter::IsExclusive()
+		   && m_rtNV3DRecoverPos < 0 && !m_bNV3DRecoverPlay && !m_bNV3DRecoverPaused // the 3D recovery enters fullscreen by itself
+		   && (bAnySource || IsStereo3DSourceLoaded()) && FindElevatedToMove(true, exeNames, wnds);
 }
 
 // A 3D video is loaded: MVC (3D Blu-ray), or side by side / top-bottom, detected or picked by hand.
@@ -14129,7 +14235,7 @@ bool CMainFrame::ConfirmAMDSoundBeforeFullscreen()
 
 // Shows a box with the video waiting while the user reads it or the README. The box itself can not start a second one.
 // nKeepPausedButton: another box may follow after this button, the caller calls ResumeAfterBox().
-HRESULT CMainFrame::ShowPausedTaskDialog(const TASKDIALOGCONFIG& tdc, int& nButton, BOOL& bChecked, int nKeepPausedButton)
+HRESULT CMainFrame::ShowPausedTaskDialog(const TASKDIALOGCONFIG& tdc, int& nButton, BOOL& bChecked, int nKeepPausedButton, int nKeepPausedButton2)
 {
 	m_bElevatedBoxOpen = true;
 	if (GetMediaState() == State_Running) {
@@ -14140,7 +14246,7 @@ HRESULT CMainFrame::ShowPausedTaskDialog(const TASKDIALOGCONFIG& tdc, int& nButt
 		}
 	}
 	const HRESULT hr = TaskDialogIndirect(&tdc, &nButton, nullptr, &bChecked);
-	if (FAILED(hr) || !nKeepPausedButton || nButton != nKeepPausedButton) {
+	if (FAILED(hr) || !nButton || (nButton != nKeepPausedButton && nButton != nKeepPausedButton2)) {
 		ResumeAfterBox();
 	}
 	m_bElevatedBoxOpen = false;
@@ -14218,6 +14324,9 @@ std::vector<std::pair<int, CString>> CMainFrame::GetHiddenMessages() const
 	if (!s.bStereo3DWarnElevated) {
 		msgs.emplace_back(HIDDENMSG_ELEVATED, ResStr(IDS_HIDDENMSG_ELEVATED));
 	}
+	if (!s.bStereo3DWarnBorderlessMove) {
+		msgs.emplace_back(HIDDENMSG_BORDERLESSMOVE, ResStr(IDS_HIDDENMSG_BORDERLESS_MOVE));
+	}
 	if (!s.bStereo3DWarnAMDSound) {
 		msgs.emplace_back(HIDDENMSG_AMDSOUND, ResStr(IDS_AMDSOUND_TITLE));
 	}
@@ -14241,6 +14350,10 @@ void CMainFrame::ShowHiddenMessageAgain(int id)
 		s.bStereo3DWarnElevated = true;
 		m_AcceptedElevatedWnds.clear();
 		SetEnvironmentVariableW(L"MPC3D_ELEVATED_OK", nullptr); // "Continue anyway" from before the restart, not looked at while the message was off
+		break;
+	case HIDDENMSG_BORDERLESSMOVE:
+		s.bStereo3DWarnBorderlessMove = true;
+		m_AcceptedElevatedWnds.clear();
 		break;
 	case HIDDENMSG_AMDSOUND:
 		s.bStereo3DWarnAMDSound = true;
@@ -14370,10 +14483,10 @@ void CMainFrame::OnCursorKeeperTimer()
 	m_dwCursorTick = now;
 }
 
-// Borderless AMD 3D is composed by Windows, which keeps time with one screen only: the fastest one, or the main one when CompositorClockPolicy
-// is 0. If that is not the 3D screen, pictures are left out and shown twice (measured at the output). And if the 3D screen is not the main one,
-// Windows offers no borderless 3D there (IsWindowedStereoEnabled() is 0).
-static bool IsAnotherScreenTheClock(HMONITOR hm, double fps, bool& bMain, bool& bRegistryDone)
+// Borderless 3D is composed by Windows, which keeps time with one screen only: the fastest one, or the main one when CompositorClockPolicy
+// is 0. If that is not the 3D screen, pictures are left out and shown twice (measured at the output, AMD and NVIDIA). And if the 3D screen is
+// not the main one, Windows offers no borderless Windows stereo there (IsWindowedStereoEnabled() is 0).
+static bool IsAnotherScreenTheClock(HMONITOR hm, int iMode, double fps, bool& bMain, bool& bRegistryDone)
 {
 	struct Screens {
 		HMONITOR hm;
@@ -14409,27 +14522,31 @@ static bool IsAnotherScreenTheClock(HMONITOR hm, double fps, bool& bMain, bool& 
 	if (RegGetValueW(HKEY_LOCAL_MACHINE, L"SOFTWARE\\Microsoft\\Windows\\Dwm", L"CompositorClockPolicy", RRF_RT_REG_DWORD, nullptr, &policy, &size) != ERROR_SUCCESS) {
 		policy = 1;
 	}
-	const DWORD rate3D = fps > 55 ? 60 : fps > 30.5 || (fps > 24.5 && fps < 25.5) ? 50 : fps > 25.5 ? 60 : 24; // the 3D display modes
-	const bool bOther = !screens.bNvidia && screens.maxOther && (!screens.bMain || (policy != 0 && screens.maxOther > rate3D));
+	const DWORD rate3D = iMode != STEREO3D_FRAMEPACKED_WIN ? 24 : fps > 55 ? 60 : fps > 30.5 || (fps > 24.5 && fps < 25.5) ? 50 : fps > 25.5 ? 60 : 24; // the 3D display modes
+	// on the wrong graphics card there is no 3D, and a message says so
+	const bool b3DCard = screens.bNvidia == (iMode == STEREO3D_FRAMEPACKED_NV);
+	const bool bOther = b3DCard && screens.maxOther && (!screens.bMain || (policy != 0 && screens.maxOther > rate3D));
 	bMain = screens.bMain;
 	bRegistryDone = policy == 0;
-	DLog(L"IsAnotherScreenTheClock() : %d (3D screen: main %d, NVIDIA %d, %u Hz in 3D; fastest other screen %u Hz; CompositorClockPolicy %u)",
-		 bOther, screens.bMain, screens.bNvidia, rate3D, screens.maxOther, policy);
+	DLog(L"IsAnotherScreenTheClock() : %d (mode %d, 3D screen: main %d, NVIDIA %d, %u Hz in 3D; fastest other screen %u Hz; CompositorClockPolicy %u)",
+		 bOther, iMode, screens.bMain, screens.bNvidia, rate3D, screens.maxOther, policy);
 	return bOther;
 }
 
-// Before a 3D video goes fullscreen in the AMD mode: borderless or exclusive, when Windows keeps time with another screen. On another screen
+// Before a 3D video goes fullscreen in the AMD or the NVIDIA mode: borderless or exclusive, when Windows keeps time with another screen. On another screen
 // than the main one always, unless exclusive was chosen.
-bool CMainFrame::NeedsAMDScreenChoice(bool bAMDMode, bool& bMain, bool& bRegistryDone, bool bAnySource)
+bool CMainFrame::NeedsAMDScreenChoice(int iMode, bool& bMain, bool& bRegistryDone, bool bAnySource)
 {
 	CAppSettings& s = AfxGetAppSettings();
-	if (!bAMDMode || CWinStereoPresenter::IsExclusive() || m_bSkipElevatedFSCheck || m_bElevatedBoxOpen
+	if ((iMode != STEREO3D_FRAMEPACKED_WIN && iMode != STEREO3D_FRAMEPACKED_NV)
+			|| (iMode == STEREO3D_FRAMEPACKED_NV && !NV3DProfile::UseBorderless()) // exclusive already
+			|| CWinStereoPresenter::IsExclusive() || m_bSkipElevatedFSCheck || m_bElevatedBoxOpen
 			|| m_rtNV3DRecoverPos >= 0 || m_bNV3DRecoverPlay || m_bNV3DRecoverPaused // the 3D recovery enters fullscreen by itself
 			|| (!bAnySource && !IsStereo3DSourceLoaded())) {
 		return false;
 	}
 	const REFTIME avg = bAnySource ? 0 : GetAvgTimePerFrame();
-	if (!IsAnotherScreenTheClock(GetFullscreenMonitor(), avg > 0 ? 1.0 / avg : 0, bMain, bRegistryDone)) {
+	if (!IsAnotherScreenTheClock(GetFullscreenMonitor(), iMode, avg > 0 ? 1.0 / avg : 0, bMain, bRegistryDone)) {
 		return false;
 	}
 	return !(bMain && (m_bAMDScreenAccepted || s.iStereo3DAMDScreen == CAppSettings::STEREO3D_AMDSCREEN_BORDERLESS));
@@ -14443,8 +14560,8 @@ void CMainFrame::OnAMDScreenAskTimer()
 		CWinStereoPresenter::SetHold(false);
 		return;
 	}
-	const bool bGo = ConfirmAMDScreenBeforeFullscreen(true)
-					 && (!CWinStereoPresenter::IsExclusive() || ConfirmElevatedBeforeFullscreen())
+	const bool bGo = ConfirmAMDScreenBeforeFullscreen(STEREO3D_FRAMEPACKED_WIN)
+					 && ConfirmElevatedBeforeFullscreen(!CWinStereoPresenter::IsExclusive())
 					 && ConfirmAMDSoundBeforeFullscreen();
 	if (!bGo && m_eMediaLoadState == MLS_LOADED && m_bFullScreen && AfxGetMyApp()->m_strRestartParams.IsEmpty()) {
 		ToggleFullscreen(true, true); // cancelled, or to set up borderless: the window, paused
@@ -14459,11 +14576,11 @@ void CMainFrame::OnAMDScreenAskTimer()
 }
 
 // Returns false when the user cancels or the player restarts for it (the caller then does not go fullscreen).
-bool CMainFrame::ConfirmAMDScreenBeforeFullscreen(bool bAMDMode)
+bool CMainFrame::ConfirmAMDScreenBeforeFullscreen(int iMode)
 {
 	CAppSettings& s = AfxGetAppSettings();
 	bool bMain = false, bRegistryDone = false;
-	if (!NeedsAMDScreenChoice(bAMDMode, bMain, bRegistryDone)) {
+	if (!NeedsAMDScreenChoice(iMode, bMain, bRegistryDone)) {
 		return true;
 	}
 
@@ -14491,20 +14608,21 @@ bool CMainFrame::ConfirmAMDScreenBeforeFullscreen(bool bAMDMode)
 	tdc.pButtons = buttons;
 	tdc.nDefaultButton = BTN_BORDERLESS;
 	tdc.pfCallback = ReadmeTaskDialogCallback;
-	tdc.lpCallbackData = (LONG_PTR)L"amd-3d-borderless-or-exclusive";
+	tdc.lpCallbackData = (LONG_PTR)L"frame-packed-3d-borderless-or-exclusive";
 
 	int nButton = BTN_BORDERLESS;
 	BOOL bRemember = FALSE;
-	const HRESULT hr = ShowPausedTaskDialog(tdc, nButton, bRemember, BTN_EXCLUSIVE);
+	const HRESULT hr = ShowPausedTaskDialog(tdc, nButton, bRemember, BTN_EXCLUSIVE, bMain ? 0 : BTN_BORDERLESS);
 	DLog(L"CMainFrame::ConfirmAMDScreenBeforeFullscreen() : 0x%08x, button %d, remember %d", hr, nButton, bRemember);
 	if (FAILED(hr)) {
 		return m_eMediaLoadState == MLS_LOADED;
 	}
 	if (nButton == BTN_BORDERLESS && !bMain) {
+		m_bBoxPaused = false; // the video stays paused while the user reads the help and changes the settings
 		if (m_bFullScreen) {
 			ToggleFullscreen(true, true); // first, or the player would come in front of the help again
 		}
-		OpenReadme(m_hWnd, L"amd-3d-borderless-or-exclusive");
+		OpenReadme(m_hWnd, L"frame-packed-3d-borderless-or-exclusive");
 		return false;
 	}
 	if (nButton == BTN_BORDERLESS) {
@@ -15116,7 +15234,9 @@ bool CMainFrame::ApplyFramePackedDispMode(CString& strOSD, bool* pbChanged/* = n
 	// 23.976 is reported as 23 Hz by D3D9/GDI, 24.000 as 24 Hz. Only real 24.000 fps uses 24 Hz: anything else
 	// (25, 29.97, 59.94 menus and trailers) stays at 23.976 like 3D Blu-ray video, so the TV does not resync
 	// between the sections of a disc.
-	const int wantHz = std::abs(dFPS - 24.0) < 0.005 ? 24 : 23;
+	// NVIDIA exclusive fullscreen: the driver waits for the refresh there and lets only the whole number of the mode's name through, 23.0
+	// pictures a second at 23.976, too few for the film (the sound cut out every 26 s). At 24 Hz it is 24.0: one picture in 42 s is shown twice.
+	const int wantHz = std::abs(dFPS - 24.0) < 0.005 || (!bCustom && !NV3DProfile::UseBorderless()) ? 24 : 23;
 
 	dispmode cur;
 	if (!GetCurDispMode(cur, strMonitor)) {
@@ -15124,7 +15244,7 @@ bool CMainFrame::ApplyFramePackedDispMode(CString& strOSD, bool* pbChanged/* = n
 	}
 
 	dispmode best;
-	for (const int hz : { wantHz, 24 }) { // fall back to 24 Hz if 23 is not offered
+	for (const int hz : { wantHz, 24, 23 }) { // fall back to the other one if it is not offered
 		for (DWORD i = 0; ; i++) {
 			dispmode dm;
 			if (!GetDispMode(i, dm, strMonitor)) {
@@ -22043,7 +22163,7 @@ void CMainFrame::SetLoadState(MPC_LOADSTATE iState)
 			if (m_bFullScreen) {
 				// what the file is, is known only when it is open, but the renderer would go to 3D before that
 				bool bMain = false, bRegistryDone = false;
-				CWinStereoPresenter::SetHold(NeedsAMDScreenChoice(IsFramePackedWin(), bMain, bRegistryDone, true));
+				CWinStereoPresenter::SetHold(IsFramePackedWin() && (NeedsAMDScreenChoice(STEREO3D_FRAMEPACKED_WIN, bMain, bRegistryDone, true) || AsksBorderlessMove(true)));
 			}
 			break;
 		case MLS_LOADED:

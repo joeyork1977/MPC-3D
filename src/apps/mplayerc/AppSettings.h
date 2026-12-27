@@ -652,6 +652,7 @@ public:
 	int				iStereo3DOffsetNVIDIA;
 	bool			bStereo3DWarnAMDSound; // before frame packed fullscreen: AMD's HDMI sound is on, but not used
 	bool			bStereo3DWarnElevated; // exclusive 3D fullscreen: warn about maximized administrator programs
+	bool			bStereo3DWarnBorderlessMove; // the same for borderless, where it depends on the place of the other display
 	// full screen of the AMD mode when Windows keeps time with another screen: 0 ask, 1 borderless, 2 exclusive
 	int				iStereo3DAMDScreen;
 	enum { STEREO3D_AMDSCREEN_ASK = 0, STEREO3D_AMDSCREEN_BORDERLESS, STEREO3D_AMDSCREEN_EXCLUSIVE };

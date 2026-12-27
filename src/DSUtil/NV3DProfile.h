@@ -18,6 +18,8 @@
 
 #pragma once
 
+#include <atomic>
+
 // MPC-3D: the two settings of the NVIDIA driver that allow 3D in a window, for this program only. The installer adds them
 // (command line /nv3dprofile add) and the uninstaller removes them (/nv3dprofile remove); both need administrator rights.
 namespace NV3DProfile
@@ -168,9 +170,15 @@ namespace NV3DProfile
 	}
 
 	// 3D in a borderless window over the whole screen. Without the two settings the driver shows both pictures side by side there:
-	// exclusive fullscreen then, which needs no settings. The environment variable MPC3D_NV_EXCLUSIVE forces it. Read once.
+	// exclusive fullscreen then, which needs no settings. The environment variable MPC3D_NV_EXCLUSIVE forces it. Read once,
+	// but the user can choose exclusive while the player runs.
+	inline std::atomic<bool> g_bForceExclusive = false; // the user chose exclusive, see CWinStereoPresenter::SetExclusive()
+
 	inline bool UseBorderless()
 	{
+		if (g_bForceExclusive) {
+			return false;
+		}
 		static const bool bBorderless = [] {
 			if (GetEnvironmentVariableW(L"MPC3D_NV_EXCLUSIVE", nullptr, 0)) {
 				return false;

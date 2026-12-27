@@ -695,14 +695,16 @@ protected:
 	bool		m_bElevatedBoxOpen = false;     // the box is open now (no second one)
 	std::vector<HWND> m_AcceptedElevatedWnds;   // maximized administrator windows the user accepted ("Continue anyway") before going fullscreen
 	bool		m_bSkipElevatedFSCheck = false; // fullscreen entry while a file is being opened (launch in fullscreen): no box then
-	bool		ConfirmElevatedBeforeFullscreen();
+	bool		ConfirmElevatedBeforeFullscreen(bool bBorderless = false);
+	bool		FindElevatedToMove(bool bBorderless, std::vector<std::wstring>& exeNames, std::vector<HWND>& wnds);
+	bool		AsksBorderlessMove(bool bAnySource = false); // AMD mode: the borderless message is due
 	bool		m_bAMDSoundAccepted = false;    // "Continue" was pressed in this session
 	bool		IsStereo3DSourceLoaded();
 	bool		ConfirmAMDSoundBeforeFullscreen();
 	bool		m_bAMDScreenAccepted = false;   // borderless or exclusive was chosen in this session
-	bool		NeedsAMDScreenChoice(bool bAMDMode, bool& bMain, bool& bRegistryDone, bool bAnySource = false);
+	bool		NeedsAMDScreenChoice(int iMode, bool& bMain, bool& bRegistryDone, bool bAnySource = false); // iMode: STEREO3D_FRAMEPACKED_WIN or _NV
 	void		OnAMDScreenAskTimer();
-	bool		ConfirmAMDScreenBeforeFullscreen(bool bAMDMode); // bAMDMode: the AMD mode is on, or about to be
+	bool		ConfirmAMDScreenBeforeFullscreen(int iMode);
 	bool	IsFullscreenMonitorNvidia();    // is it connected to an NVIDIA card?
 	HMONITOR	GetFullscreenMonitor();         // the monitor that goes fullscreen
 	bool		m_bBoxPaused = false;           // the video waits for a box
@@ -719,12 +721,12 @@ protected:
 	DWORD		m_dwCursorStart = 0;
 	DWORD		m_dwCursorEnd = 0;
 	void		ResumeAfterBox();
-	HRESULT		ShowPausedTaskDialog(const struct _TASKDIALOGCONFIG& tdc, int& nButton, BOOL& bChecked, int nKeepPausedButton = 0);
+	HRESULT		ShowPausedTaskDialog(const struct _TASKDIALOGCONFIG& tdc, int& nButton, BOOL& bChecked, int nKeepPausedButton = 0, int nKeepPausedButton2 = 0);
 	bool		m_bFullscreenAfterLoad = false; // fullscreen was asked for while the file was being opened: the boxes need the loaded file
 public:
 	static bool	IsRealExclusiveOn(bool bRemembered);
 	static void	SetRealExclusive(bool bOn);
-	enum { HIDDENMSG_AMDSCREEN, HIDDENMSG_ELEVATED, HIDDENMSG_AMDSOUND };
+	enum { HIDDENMSG_AMDSCREEN, HIDDENMSG_ELEVATED, HIDDENMSG_AMDSOUND, HIDDENMSG_BORDERLESSMOVE };
 	std::vector<std::pair<int, CString>> GetHiddenMessages() const;
 	void		ShowHiddenMessageAgain(int id);
 	void		OpenReadmeFromBox(HWND hBox, LPCWSTR section);
