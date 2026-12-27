@@ -405,6 +405,8 @@ public:
 		TIMER_WINSTEREO_CONTROLS,    // Windows stereo fullscreen: refreshes the bars drawn in the picture, notices when the 3D screen is gone
 		TIMER_WINSTEREO_UNLOCK,      // Windows stereo: Windows was unlocked, 3D fullscreen again and play
 		TIMER_WINSTEREO_LINK,        // Windows stereo: the monitor of the 3D screen went or came (AV receiver, TV): once it is back and quiet, rewind and play
+		TIMER_README_FRONT,          // the browser with the help comes in front of the player
+		TIMER_CURSOR_KEEPER,         // the mouse pointer stays on its display while the display mode changes
 		TIMER_AMDSCREEN_ASK,         // Windows stereo: a 3D file was opened in fullscreen, ask borderless or exclusive before it plays
 		TIMER_WINSTEREO_REPAINT,     // Windows stereo: the renderer's screen is new or resized (empty), show a paused picture in it
 		TIMER_PAUSED_REFRESH,        // a paused video lost its picture to a renderer device reset: show it again once the resets have stopped
@@ -697,14 +699,28 @@ protected:
 	bool		ConfirmAMDScreenBeforeFullscreen(bool bAMDMode); // bAMDMode: the AMD mode is on, or about to be
 	HMONITOR	GetFullscreenMonitor();         // the monitor that goes fullscreen
 	bool		m_bBoxPaused = false;           // the video waits for a box
+	void		OpenReadme(HWND hOwner, LPCWSTR section);
+	void		OnReadmeFrontTimer();
+	int			m_nReadmeFrontTicks = 0;
+	void		StartCursorKeeper();            // Windows can move the mouse pointer to the main display when the display mode changes
+	void		OnCursorKeeperTimer();
+	CPoint		m_ptCursorLast;
+	CRect		m_rcCursorMonitor;
+	CString		m_strCursorMonitor;
+	DWORD		m_dwCursorTick = 0;             // of the last look at the pointer
+	bool		m_bCursorKeeper = false;
+	DWORD		m_dwCursorStart = 0;
+	DWORD		m_dwCursorEnd = 0;
 	void		ResumeAfterBox();
 	HRESULT		ShowPausedTaskDialog(const struct _TASKDIALOGCONFIG& tdc, int& nButton, BOOL& bChecked, int nKeepPausedButton = 0);
 	bool		m_bFullscreenAfterLoad = false; // fullscreen was asked for while the file was being opened: the boxes need the loaded file
 public:
 	static bool	IsRealExclusiveOn(bool bRemembered);
 	static void	SetRealExclusive(bool bOn);
-	bool		HasHiddenMessages() const;
-	void		ShowHiddenMessagesAgain();
+	enum { HIDDENMSG_AMDSCREEN, HIDDENMSG_ELEVATED, HIDDENMSG_AMDSOUND };
+	std::vector<std::pair<int, CString>> GetHiddenMessages() const;
+	void		ShowHiddenMessageAgain(int id);
+	void		OpenReadmeFromBox(HWND hBox, LPCWSTR section);
 private:
 	dispmode	m_dmFPPrev;
 	CString		m_strFPMonitor;

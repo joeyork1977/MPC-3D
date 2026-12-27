@@ -23,6 +23,47 @@
 #include "MainFrm.h"
 #include "PPageMisc.h"
 #include "DSUtil/Filehandle.h"
+#include "controls/DarkTheme.h"
+
+// the messages the user turned off, to choose which of them come back
+class CHiddenMessagesDlg : public CDialog
+{
+	CListCtrl m_list;
+
+public:
+	CHiddenMessagesDlg(CWnd* pParent) : CDialog(IDD_HIDDENMESSAGES, pParent) {}
+
+protected:
+	void DoDataExchange(CDataExchange* pDX) override
+	{
+		__super::DoDataExchange(pDX);
+		DDX_Control(pDX, IDC_LIST1, m_list);
+	}
+
+	BOOL OnInitDialog() override
+	{
+		__super::OnInitDialog();
+		m_list.SetExtendedStyle(m_list.GetExtendedStyle() | LVS_EX_CHECKBOXES | LVS_EX_FULLROWSELECT | LVS_EX_DOUBLEBUFFER);
+		m_list.InsertColumn(0, L"");
+		for (const auto& [id, text] : AfxGetMainFrame()->GetHiddenMessages()) {
+			const int n = m_list.InsertItem(m_list.GetItemCount(), text);
+			m_list.SetItemData(n, id);
+		}
+		m_list.SetColumnWidth(0, LVSCW_AUTOSIZE_USEHEADER);
+		DarkTheme::ThemeDialog(GetSafeHwnd());
+		return TRUE;
+	}
+
+	void OnOK() override
+	{
+		for (int n = 0; n < m_list.GetItemCount(); n++) {
+			if (m_list.GetCheck(n)) {
+				AfxGetMainFrame()->ShowHiddenMessageAgain((int)m_list.GetItemData(n));
+			}
+		}
+		__super::OnOK();
+	}
+};
 
 // CPPageMisc dialog
 
@@ -126,7 +167,7 @@ BOOL CPPageMisc::OnInitDialog()
 	UpdateData(FALSE);
 
 	if (CWnd* pWnd = GetDlgItem(IDC_SHOW_MESSAGES)) { // not in an older language file
-		pWnd->EnableWindow(AfxGetMainFrame()->HasHiddenMessages());
+		pWnd->EnableWindow(!AfxGetMainFrame()->GetHiddenMessages().empty());
 	}
 
 	return TRUE;
@@ -188,9 +229,12 @@ void CPPageMisc::OnResetSettings()
 // "Don't show this again" and "Remember my choice" of the message boxes: ask again
 void CPPageMisc::OnShowMessages()
 {
-	AfxGetMainFrame()->ShowHiddenMessagesAgain();
-	SetFocus();
-	GetDlgItem(IDC_SHOW_MESSAGES)->EnableWindow(FALSE);
+	CHiddenMessagesDlg dlg(this);
+	dlg.DoModal();
+	if (AfxGetMainFrame()->GetHiddenMessages().empty()) {
+		SetFocus();
+		GetDlgItem(IDC_SHOW_MESSAGES)->EnableWindow(FALSE);
+	}
 }
 
 void CPPageMisc::OnExportSettings()

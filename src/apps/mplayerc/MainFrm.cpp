@@ -2442,6 +2442,9 @@ void CMainFrame::OnDisplayChange() // untested, not sure if it's working...
 			DLog(L"CMainFrame::OnDisplayChange() : %s is now %dx%d @ %d Hz", m_strFPFullscreenMonitor.GetString(), dmNow.size.cx, dmNow.size.cy, dmNow.freq);
 		}
 	}
+	if (m_dwCursorEnd && (int)(GetTickCount() - m_dwCursorEnd) < 0 && GetTickCount() - m_dwCursorStart < 15000) {
+		m_dwCursorEnd = GetTickCount() + 2000;
+	}
 	if (m_bWinStereoBackPending) {
 		SetTimer(TIMER_WINSTEREO_WINDOW, 500, nullptr); // counted from the last display change
 	}
@@ -3503,6 +3506,12 @@ void CMainFrame::OnTimer(UINT_PTR nIDEvent)
 			break;
 		case TIMER_WINSTEREO_UNLOCK:
 			OnWinStereoUnlockTimer();
+			break;
+		case TIMER_README_FRONT:
+			OnReadmeFrontTimer();
+			break;
+		case TIMER_CURSOR_KEEPER:
+			OnCursorKeeperTimer();
 			break;
 		case TIMER_AMDSCREEN_ASK:
 			OnAMDScreenAskTimer();
@@ -9075,11 +9084,15 @@ void CMainFrame::OnViewStereo3DMode(UINT nID)
 		PostMessageW(WM_COMMAND, ID_VIEW_FULLSCREEN);
 	}
 
+	const bool bAskedInFullscreen = m_bFullScreen;
 	// already in normal fullscreen, where these two modes start without entering fullscreen again: ask now
 	if (m_bFullScreen && !IsD3DFullScreenMode() && iNewMode != s.iStereo3DMode
 			&& (iNewMode == STEREO3D_FRAMEPACKED_CUSTOM || iNewMode == STEREO3D_FRAMEPACKED_WIN)
 			&& !ConfirmAMDSoundBeforeFullscreen()) {
 		return;
+	}
+	if (bAskedInFullscreen && !m_bFullScreen) {
+		PostMessageW(WM_COMMAND, ID_VIEW_FULLSCREEN); // the help was opened from the box: back to fullscreen after the choice
 	}
 
 	// a plain file that is not 24 fps: the frame packed modes step aside (the mode itself is still changed and checked)
@@ -13108,6 +13121,9 @@ void CMainFrame::ToggleFullscreen(bool fToNearest, bool fSwitchScreenResWhenHasT
 	}
 
 	m_bFullScreenChangingMode = true;
+	if (IsFramePackedWin() || IsFramePackedCustom()) {
+		StartCursorKeeper();
+	}
 
 	CAppSettings& s = AfxGetAppSettings();
 	CRect r;
@@ -13920,7 +13936,7 @@ static void OpenLocalReadme(HWND hwnd, LPCWSTR section)
 static HRESULT CALLBACK ReadmeTaskDialogCallback(HWND hwnd, UINT uNotification, WPARAM wParam, LPARAM lParam, LONG_PTR dwRefData)
 {
 	if (uNotification == TDN_HYPERLINK_CLICKED && dwRefData) {
-		OpenLocalReadme(hwnd, (LPCWSTR)dwRefData);
+		AfxGetMainFrame()->OpenReadmeFromBox(hwnd, (LPCWSTR)dwRefData);
 	} else if (uNotification == TDN_CREATED) {
 		// in the middle of the player's screen
 		const HWND hOwner = GetWindow(hwnd, GW_OWNER);
@@ -14092,26 +14108,166 @@ void CMainFrame::SetRealExclusive(bool bOn)
 	DLog(L"CMainFrame::SetRealExclusive(%d) : '%s' -> '%s', %d", bOn, strOld.GetString(), strNew.GetString(), ret);
 }
 
-bool CMainFrame::HasHiddenMessages() const
+std::vector<std::pair<int, CString>> CMainFrame::GetHiddenMessages() const
 {
 	const CAppSettings& s = AfxGetAppSettings();
-	return !s.bStereo3DWarnAMDSound || !s.bStereo3DWarnElevated || s.iStereo3DAMDScreen != CAppSettings::STEREO3D_AMDSCREEN_ASK;
+	std::vector<std::pair<int, CString>> msgs;
+	if (s.iStereo3DAMDScreen != CAppSettings::STEREO3D_AMDSCREEN_ASK) {
+		msgs.emplace_back(HIDDENMSG_AMDSCREEN, ResStr(s.iStereo3DAMDScreen == CAppSettings::STEREO3D_AMDSCREEN_EXCLUSIVE ? IDS_HIDDENMSG_EXCLUSIVE : IDS_HIDDENMSG_BORDERLESS));
+	}
+	if (!s.bStereo3DWarnElevated) {
+		msgs.emplace_back(HIDDENMSG_ELEVATED, ResStr(IDS_HIDDENMSG_ELEVATED));
+	}
+	if (!s.bStereo3DWarnAMDSound) {
+		msgs.emplace_back(HIDDENMSG_AMDSOUND, ResStr(IDS_AMDSOUND_TITLE));
+	}
+	return msgs;
 }
 
-// "Don't show this again" and "Remember my choice": ask again
-void CMainFrame::ShowHiddenMessagesAgain()
+void CMainFrame::ShowHiddenMessageAgain(int id)
 {
 	CAppSettings& s = AfxGetAppSettings();
-	if (s.iStereo3DAMDScreen == CAppSettings::STEREO3D_AMDSCREEN_EXCLUSIVE) {
-		SetRealExclusive(false);
+	DLog(L"CMainFrame::ShowHiddenMessageAgain() : %d", id);
+	switch (id) {
+	case HIDDENMSG_AMDSCREEN:
+		if (s.iStereo3DAMDScreen == CAppSettings::STEREO3D_AMDSCREEN_EXCLUSIVE) {
+			SetRealExclusive(false);
+		}
+		s.iStereo3DAMDScreen = CAppSettings::STEREO3D_AMDSCREEN_ASK;
+		CWinStereoPresenter::SetExclusive(false);
+		m_bAMDScreenAccepted = false;
+		break;
+	case HIDDENMSG_ELEVATED:
+		s.bStereo3DWarnElevated = true;
+		m_AcceptedElevatedWnds.clear();
+		SetEnvironmentVariableW(L"MPC3D_ELEVATED_OK", nullptr); // "Continue anyway" from before the restart, not looked at while the message was off
+		break;
+	case HIDDENMSG_AMDSOUND:
+		s.bStereo3DWarnAMDSound = true;
+		m_bAMDSoundAccepted = false;
+		break;
 	}
-	s.iStereo3DAMDScreen = CAppSettings::STEREO3D_AMDSCREEN_ASK;
-	s.bStereo3DWarnAMDSound = true;
-	s.bStereo3DWarnElevated = true;
-	m_AcceptedElevatedWnds.clear();
-	CWinStereoPresenter::SetExclusive(false);
-	m_bAMDSoundAccepted = false;
-	m_bAMDScreenAccepted = false;
+}
+
+// The help from a link in a box. In fullscreen it would open behind the player: the player goes to its window first, the box stays
+// open, and the player goes back to fullscreen after the choice.
+void CMainFrame::OpenReadmeFromBox(HWND hBox, LPCWSTR section)
+{
+	if (m_bFullScreen && !IsD3DFullScreenMode()) {
+		ToggleFullscreen(true, true);
+	}
+	OpenReadme(hBox, section);
+}
+
+void CMainFrame::OpenReadme(HWND hOwner, LPCWSTR section)
+{
+	OpenLocalReadme(hOwner, section);
+	m_nReadmeFrontTicks = 0;
+	SetTimer(TIMER_README_FRONT, 200, nullptr);
+}
+
+// only the active program can put another one in front: as long as this is the player, it looks for the browser with the help
+void CMainFrame::OnReadmeFrontTimer()
+{
+	const HWND hFg = ::GetForegroundWindow();
+	DWORD pidFg = 0;
+	::GetWindowThreadProcessId(hFg, &pidFg);
+	if (++m_nReadmeFrontTicks > 25 || (hFg && pidFg != GetCurrentProcessId())) {
+		DLog(L"CMainFrame::OnReadmeFrontTimer() : ends after %d looks, player still active %d", m_nReadmeFrontTicks, pidFg == GetCurrentProcessId());
+		KillTimer(TIMER_README_FRONT);
+		return;
+	}
+	HWND hHelp = nullptr;
+	EnumWindows([](HWND hWnd, LPARAM lParam) -> BOOL {
+		WCHAR title[256] = {};
+		if (::IsWindowVisible(hWnd) && ::GetWindowTextW(hWnd, title, (int)std::size(title)) && !wcsncmp(title, L"MPC-3D README", 13)) {
+			*reinterpret_cast<HWND*>(lParam) = hWnd;
+			return FALSE;
+		}
+		return TRUE;
+	}, reinterpret_cast<LPARAM>(&hHelp));
+	if (hHelp) {
+		if (::IsIconic(hHelp)) {
+			::ShowWindowAsync(hHelp, SW_RESTORE);
+		}
+		const BOOL bFront = ::SetForegroundWindow(hHelp);
+		DLog(L"CMainFrame::OnReadmeFrontTimer() : the help in front: %d", bFront);
+	}
+}
+
+void CMainFrame::StartCursorKeeper()
+{
+	if (m_bCursorKeeper) {
+		OnCursorKeeperTimer(); // fullscreen left again before the first look: put the pointer back first
+	}
+	MONITORINFOEXW mi = { sizeof(mi) };
+	if (!::GetCursorPos(&m_ptCursorLast) || !GetMonitorInfoW(MonitorFromPoint(m_ptCursorLast, MONITOR_DEFAULTTONEAREST), &mi)) {
+		return;
+	}
+	m_rcCursorMonitor = mi.rcMonitor;
+	m_strCursorMonitor = mi.szDevice;
+	m_dwCursorTick = m_dwCursorStart = GetTickCount();
+	m_dwCursorEnd = m_dwCursorStart + 4000;
+	DLog(L"CMainFrame::StartCursorKeeper() : pointer at %d,%d on %s", m_ptCursorLast.x, m_ptCursorLast.y, mi.szDevice);
+	m_bCursorKeeper = true;
+	SetTimer(TIMER_CURSOR_KEEPER, 50, nullptr);
+}
+
+void CMainFrame::OnCursorKeeperTimer()
+{
+	const DWORD now = GetTickCount();
+	CPoint pt;
+	MONITORINFOEXW mi = { sizeof(mi) };
+	if ((int)(now - m_dwCursorEnd) > 0 && (now - m_dwCursorTick < 1000 || now - m_dwCursorStart > 30000)) { // (one more look if the display change kept the player busy)
+		::GetCursorPos(&pt);
+		DLog(L"CMainFrame::OnCursorKeeperTimer() : ends, pointer at %d,%d", pt.x, pt.y);
+		KillTimer(TIMER_CURSOR_KEEPER);
+		m_bCursorKeeper = false;
+		return;
+	}
+	if (!::GetCursorPos(&pt) || !GetMonitorInfoW(MonitorFromPoint(pt, MONITOR_DEFAULTTONEAREST), &mi)) {
+		return;
+	}
+	// Windows puts the pointer in the middle of the main display when a display mode changes. The mouse can have moved it on from
+	// there before this look (entering 3D keeps the player busy for seconds); a pointer moved by hand is seen at the edge first.
+	const CSize szMain(GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN));
+	const CPoint ptMain(szMain.cx / 2, szMain.cy / 2);
+	const bool bMainMiddle = (mi.dwFlags & MONITORINFOF_PRIMARY) && abs(pt.x - ptMain.x) < szMain.cx / 6 && abs(pt.y - ptMain.y) < szMain.cy / 6;
+	if (m_strCursorMonitor != mi.szDevice || (pt == ptMain && m_ptCursorLast != ptMain)) {
+		LASTINPUTINFO li = { sizeof(li) };
+		GetLastInputInfo(&li);
+		// moved without any input since the last look (the key that started this may just have been released): not by the user
+		const bool bUser = !bMainMiddle && (int)(li.dwTime - m_dwCursorTick) > 0 && li.dwTime - m_dwCursorStart > 400;
+		DLog(L"CMainFrame::OnCursorKeeperTimer() : pointer went from %d,%d on %s to %d,%d on %s, by the user %d (last input %u ms ago, last look %u ms ago)",
+			 m_ptCursorLast.x, m_ptCursorLast.y, m_strCursorMonitor.GetString(), pt.x, pt.y, mi.szDevice, bUser, now - li.dwTime, now - m_dwCursorTick);
+		if (!bUser) {
+			struct Find { LPCWSTR name; CRect rc; } find = { m_strCursorMonitor, CRect() };
+			EnumDisplayMonitors(nullptr, nullptr, [](HMONITOR h, HDC, LPRECT, LPARAM l) -> BOOL {
+				Find* p = (Find*)l;
+				MONITORINFOEXW m = { sizeof(m) };
+				if (GetMonitorInfoW(h, &m) && !_wcsicmp(m.szDevice, p->name)) {
+					p->rc = m.rcMonitor;
+				}
+				return TRUE;
+			}, (LPARAM)&find);
+			if (find.rc.IsRectEmpty() || m_rcCursorMonitor.IsRectEmpty()) {
+				return; // the display is away for a moment: look again
+			}
+			// the same place on it, also when its size has changed
+			pt.x = find.rc.left + MulDiv(m_ptCursorLast.x - m_rcCursorMonitor.left, find.rc.Width(), m_rcCursorMonitor.Width());
+			pt.y = find.rc.top + MulDiv(m_ptCursorLast.y - m_rcCursorMonitor.top, find.rc.Height(), m_rcCursorMonitor.Height());
+			const BOOL bSet = ::SetCursorPos(pt.x, pt.y);
+			CPoint ptNow;
+			::GetCursorPos(&ptNow);
+			DLog(L"CMainFrame::OnCursorKeeperTimer() : put back to %d,%d (display %d,%d %dx%d) : %d, now at %d,%d", pt.x, pt.y, find.rc.left, find.rc.top, find.rc.Width(), find.rc.Height(), bSet, ptNow.x, ptNow.y);
+			mi.rcMonitor = find.rc;
+		} else {
+			m_strCursorMonitor = mi.szDevice;
+		}
+	}
+	m_ptCursorLast = pt;
+	m_rcCursorMonitor = mi.rcMonitor;
+	m_dwCursorTick = now;
 }
 
 // Borderless AMD 3D is composed by Windows, which keeps time with one screen only: the fastest one, or the main one when CompositorClockPolicy
@@ -14194,6 +14350,9 @@ void CMainFrame::OnAMDScreenAskTimer()
 		ToggleFullscreen(true, true); // cancelled, or to set up borderless: the window, paused
 	}
 	CWinStereoPresenter::SetHold(false);
+	if (bGo && m_eMediaLoadState == MLS_LOADED && !m_bFullScreen) {
+		OnViewFullscreen(); // the help was opened from the box: back to fullscreen after the choice
+	}
 	if (bGo && m_eMediaLoadState == MLS_LOADED) {
 		SendMessageW(WM_COMMAND, ID_PLAY_PLAY);
 	}
@@ -14242,7 +14401,10 @@ bool CMainFrame::ConfirmAMDScreenBeforeFullscreen(bool bAMDMode)
 		return m_eMediaLoadState == MLS_LOADED;
 	}
 	if (nButton == BTN_BORDERLESS && !bMain) {
-		OpenLocalReadme(m_hWnd, L"amd-3d-borderless-or-exclusive");
+		if (m_bFullScreen) {
+			ToggleFullscreen(true, true); // first, or the player would come in front of the help again
+		}
+		OpenReadme(m_hWnd, L"amd-3d-borderless-or-exclusive");
 		return false;
 	}
 	if (nButton == BTN_BORDERLESS) {

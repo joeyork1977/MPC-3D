@@ -613,6 +613,7 @@
 #define IDD_PLAYLISTNAME                10034
 #define IDD_ADDCOMMAND_DLG              10035
 #define IDD_HISTORY                     10036
+#define IDD_HIDDENMESSAGES              10037
 // page for options
 #define IDD_PPAGEPLAYER                 10101
 #define IDD_PPAGEFORMATS                10102
@@ -1879,6 +1880,9 @@
 #define IDS_AMDSCREEN_MAIN_DONE         44149
 #define IDS_AMDSCREEN_EXCLUSIVE_NOW     44150
 #define IDS_WINSTEREO_FAILED            44151
+#define IDS_HIDDENMSG_BORDERLESS        44152
+#define IDS_HIDDENMSG_EXCLUSIVE         44153
+#define IDS_HIDDENMSG_ELEVATED          44154
 #define IDC_CHECK_BD_MENU               22054
 #define IDC_CHECK_BD_PLAYER_SUBS        22055
 #define IDC_CHECK_STEREO3D_KEEP_SOURCE  22056
@@ -1891,7 +1895,7 @@
 //
 #ifdef APSTUDIO_INVOKED
 #ifndef APSTUDIO_READONLY_SYMBOLS
-#define _APS_NEXT_RESOURCE_VALUE        44152
+#define _APS_NEXT_RESOURCE_VALUE        44155
 #define _APS_NEXT_COMMAND_VALUE         1204
 #define _APS_NEXT_CONTROL_VALUE         22061
 #define _APS_NEXT_SYMED_VALUE           24044

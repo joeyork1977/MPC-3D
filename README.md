@@ -257,7 +257,7 @@ Other changes from MPC-BE:
 - Window size and position are remembered by default.
 - The player stays full screen when a file ends (Options, **Player**, **Fullscreen**, **Exit fullscreen at the end of playback** is off by default). Leaving full screen while the TV is set to split side by side or top-bottom by hand would split the desktop too.
 - The MPC-BE online update check was removed.
-- Options, **Miscellaneous**, **Show hidden messages again** brings back the messages you turned off with "Don't show this again" or "Remember my choice".
+- Options, **Miscellaneous**, **Hidden messages...** lists the messages you turned off with "Don't show this again" or "Remember my choice". Check the ones you want to see again.
 - **Auto** plays 3D Blu-ray as Row Interleaved, full (MPC-BE's Row Interleaved (2x)), full height per eye, instead of MPC-BE's half-height version (EVR (CP) renderer).
 
 ## Troubleshooting
@@ -342,7 +342,7 @@ To undo it, enter this command the same way and restart the PC:
 reg delete "HKLM\SOFTWARE\Microsoft\Windows\Dwm" /v CompositorClockPolicy /f
 ```
 
-**To change your choice later**, go to Options, **Miscellaneous**, and choose **Show hidden messages again**. MPC-3D asks again the next time it is needed.
+**To change your choice later**, go to Options, **Miscellaneous**, choose **Hidden messages...**, check "Borderless or Exclusive 3D" and choose **OK**. MPC-3D asks again the next time it is needed.
 
 ## Building from source
 
