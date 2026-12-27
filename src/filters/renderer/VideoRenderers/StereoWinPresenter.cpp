@@ -194,7 +194,9 @@ struct CWinStereoPresenter::Impl
 		g_hScreenWnd = m_hWndPopup;
 		HoldSync(1500);
 		m_nCorrections = 0;
-		m_llAdvance = (LONGLONG)((double)STEREO3D_OFFSET_AMD_DEFAULT * FrameMs() / (1001.0 / 24) * 10000); // 100 ms at 23.976 Hz (measured on Radeon graphics); it is a number of frames
+		// how long a frame needs to the TV. Borderless: Windows takes what was sent at the start of the TV's next picture and shows it one picture
+		// later, so 1 to 2 pictures (measured at the output). Fullscreen: 100 ms at 23.976 Hz with the queue (measured on Radeon graphics)
+		m_llAdvance = (LONGLONG)((m_bBorderless ? 1.5 * FrameMs() : (double)STEREO3D_OFFSET_AMD_DEFAULT * FrameMs() / (1001.0 / 24)) * 10000);
 		return true;
 	}
 
@@ -1394,6 +1396,9 @@ struct CWinStereoPresenter::Impl
 			return 1;
 		}
 		m_dFrameMs = m_dFrameMs > 0 ? m_dFrameMs * 0.9 + step * 0.1 : step;
+		if (m_bBorderless) {
+			return 1; // no queue in which frames could get late
+		}
 		const int nRefreshes = std::clamp((int)std::lround(m_dFrameMs / T), 1, 2); // of a frame
 		const ULONGLONG now = GetTickCount64();
 		if (now < m_tSyncHold || m_nError < 6 || fabs(m_dError) < std::max(0.67 * T * nRefreshes, 28.0)) { // a correction moves the picture by a whole frame; nobody sees less than 28 ms
@@ -1466,7 +1471,8 @@ struct CWinStereoPresenter::Impl
 		if (!step) {
 			return S_OK;
 		}
-		HRESULT hr = m_pSC->Present(m_kind == KindFullscreen ? step : bVSync ? 1 : 0, 0);
+		// Borderless 3D: like the NVIDIA mode, each frame is sent at its time by the render thread and does not wait for a refresh in a queue
+		HRESULT hr = m_pSC->Present(m_kind == KindFullscreen ? (m_bBorderless ? 0 : step) : bVSync ? 1 : 0, 0);
 		Perf(PerfPresent, (GetPerfCounter() - llPresent) / 10000.0);
 		MeasureShown(hr, llDue);
 		int why = 0;
