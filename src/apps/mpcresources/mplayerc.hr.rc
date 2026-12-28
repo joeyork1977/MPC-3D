@@ -324,9 +324,9 @@ BEGIN
                     "Button",BS_AUTOCHECKBOX | WS_TABSTOP,10,152,278,9
     CONTROL         "Započni prikaz od Glavnog Naslova",IDC_CHECK3,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,10,164,220,9
     CONTROL         "Blu-ray: prikaži izbornik diska (inače reproduciraj glavni film)",IDC_CHECK_BD_MENU,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,10,176,278,9
-    CONTROL         "Blu-ray: let MPC-3D choose the subtitles (else follow the disc)",IDC_CHECK_BD_PLAYER_SUBS,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,10,188,278,9
-    CONTROL         "3D: use a file layout picked by hand also for the next files in which none is detected; keep the 3D subtitle choice",IDC_CHECK_STEREO3D_KEEP_SOURCE,"Button",BS_AUTOCHECKBOX | BS_TOP | BS_MULTILINE | WS_TABSTOP,10,200,278,18
-    GROUPBOX        "Frame packed 3D: video offset in ms (higher: the picture comes earlier)",IDC_STATIC,5,229,286,31
+    CONTROL         "Blu-ray: neka MPC-3D odabere titlove (inače prema disku)",IDC_CHECK_BD_PLAYER_SUBS,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,10,188,278,9
+    CONTROL         "3D: ručno odabran raspored koristi i za sljedeće datoteke u kojima nije otkriven; zadrži izbor 3D titlova",IDC_CHECK_STEREO3D_KEEP_SOURCE,"Button",BS_AUTOCHECKBOX | BS_TOP | BS_MULTILINE | WS_TABSTOP,10,200,278,18
+    GROUPBOX        "Pakirani okviri 3D: pomak videa u ms (veće: slika dolazi ranije)",IDC_STATIC,5,229,286,31
     LTEXT           "NVIDIA:",IDC_STATIC,10,243,34,8
     EDITTEXT        IDC_EDIT_3DOFFSET_NVIDIA,46,241,34,13,ES_RIGHT | ES_AUTOHSCROLL
     LTEXT           "AMD, Intel:",IDC_STATIC,94,243,44,8
@@ -1137,7 +1137,7 @@ BEGIN
     GROUPBOX        "Upravljanje postavkama",IDC_STATIC,5,209,286,28
     PUSHBUTTON      "Reset",IDC_RESET_SETTINGS,10,220,55,14
     PUSHBUTTON      "Izvoz",IDC_EXPORT_SETTINGS,73,220,55,14
-    PUSHBUTTON      "Hidden messages...",IDC_SHOW_MESSAGES,136,220,150,14
+    PUSHBUTTON      "Skrivene poruke...",IDC_SHOW_MESSAGES,136,220,150,14
 END
 
 IDD_TUNER_SCAN DIALOGEX 0, 0, 407, 246
@@ -1353,10 +1353,10 @@ END
 
 IDD_HIDDENMESSAGES DIALOGEX 0, 0, 260, 104
 STYLE DS_SETFONT | DS_MODALFRAME | WS_POPUP | WS_CAPTION | WS_SYSMENU
-CAPTION "Hidden messages"
+CAPTION "Skrivene poruke"
 FONT 8, "MS Shell Dlg", 400, 0, 0x1
 BEGIN
-    LTEXT           "Check the messages you want to see again:",IDC_STATIC,7,7,246,10
+    LTEXT           "Označite poruke koje želite opet vidjeti:",IDC_STATIC,7,7,246,10
     CONTROL         "",IDC_LIST1,"SysListView32",LVS_REPORT | LVS_SINGLESEL | LVS_ALIGNLEFT | LVS_NOCOLUMNHEADER | WS_BORDER | WS_TABSTOP,7,20,246,56
     DEFPUSHBUTTON   "OK",IDOK,149,83,50,14
     PUSHBUTTON      "Cancel",IDCANCEL,203,83,50,14
@@ -1750,38 +1750,38 @@ BEGIN
             MENUITEM "Pola PrekoIspod",              ID_STEREO3D_HALFOVERUNDER
             MENUITEM "PrekoIspod",                   ID_STEREO3D_OVERUNDER
             MENUITEM "Pakirani okviri (NVIDIA 3D Vision)", ID_STEREO3D_FRAMEPACKED_NV
-            MENUITEM "Frame packed (custom 1920x2205 resolution)", ID_STEREO3D_FRAMEPACKED_CUSTOM
-            MENUITEM "Frame packed (AMD, Intel before 12th Gen)", ID_STEREO3D_FRAMEPACKED_WIN
-            MENUITEM "Side by side, full (3840x1080)", ID_STEREO3D_SBS_FULL
-            MENUITEM "Side by side, half (1920x1080)", ID_STEREO3D_SBS_HALF
+            MENUITEM "Pakirani okviri (vlastita razlučivost 1920x2205)", ID_STEREO3D_FRAMEPACKED_CUSTOM
+            MENUITEM "Pakirani okviri (AMD, Intel prije 12th Gen)", ID_STEREO3D_FRAMEPACKED_WIN
+            MENUITEM "Jedno uz drugo, puno (3840x1080)", ID_STEREO3D_SBS_FULL
+            MENUITEM "Jedno uz drugo, pola (1920x1080)", ID_STEREO3D_SBS_HALF
             MENUITEM SEPARATOR
             MENUITEM "Zamjena Lijevo/Desno",             ID_STEREO3D_SWAP_LEFTRIGHT
             MENUITEM SEPARATOR
-            POPUP "File layout (if not detected)"
+            POPUP "Raspored (ako nije otkriven)"
             BEGIN
                 MENUITEM "Auto",                        ID_STEREO3D_SOURCE_AUTO
                 MENUITEM "2D",                          ID_STEREO3D_SOURCE_2D
-                MENUITEM "Side by side",                ID_STEREO3D_SOURCE_SBS
-                MENUITEM "Top-bottom",                  ID_STEREO3D_SOURCE_TB
+                MENUITEM "Jedno uz drugo",                ID_STEREO3D_SOURCE_SBS
+                MENUITEM "Gore-dolje",                  ID_STEREO3D_SOURCE_TB
             END
             MENUITEM SEPARATOR
-            POPUP "3D subtitles"
+            POPUP "3D titlovi"
             BEGIN
                 MENUITEM "Auto",                        ID_STEREO3D_SUBS_AUTO
-                MENUITEM "Split per eye",               ID_STEREO3D_SUBS_SPLIT
-                MENUITEM "Left copy in both eyes",      ID_STEREO3D_SUBS_LEFT
-                MENUITEM "Whole in both eyes",          ID_STEREO3D_SUBS_WHOLE
+                MENUITEM "Podijeljeni po oku",               ID_STEREO3D_SUBS_SPLIT
+                MENUITEM "Lijeva kopija u oba oka",      ID_STEREO3D_SUBS_LEFT
+                MENUITEM "Cijeli u oba oka",          ID_STEREO3D_SUBS_WHOLE
                 MENUITEM SEPARATOR
-                MENUITEM "Depth +",                     ID_STEREO3D_SUBS_DEPTH_INC
-                MENUITEM "Depth -",                     ID_STEREO3D_SUBS_DEPTH_DEC
+                MENUITEM "Dubina +",                     ID_STEREO3D_SUBS_DEPTH_INC
+                MENUITEM "Dubina -",                     ID_STEREO3D_SUBS_DEPTH_DEC
             END
             MENUITEM SEPARATOR
-            POPUP "Per-eye controls (full screen)"
+            POPUP "Kontrole po oku (puni zaslon)"
             BEGIN
                 MENUITEM "Auto",                         ID_STEREO3D_PEREYE_AUTO
-                MENUITEM "Side by side",                 ID_STEREO3D_PEREYE_SBS
-                MENUITEM "Over/under",                   ID_STEREO3D_PEREYE_TB
-                MENUITEM "Off",                          ID_STEREO3D_PEREYE_OFF
+                MENUITEM "Jedno uz drugo",                 ID_STEREO3D_PEREYE_SBS
+                MENUITEM "Preko/ispod",                   ID_STEREO3D_PEREYE_TB
+                MENUITEM "Isključeno",                          ID_STEREO3D_PEREYE_OFF
             END
         END
         MENUITEM SEPARATOR
@@ -1963,38 +1963,38 @@ BEGIN
             MENUITEM "Pola PrekoIspod",              ID_STEREO3D_HALFOVERUNDER
             MENUITEM "PrekoIspod",                   ID_STEREO3D_OVERUNDER
             MENUITEM "Pakirani okviri (NVIDIA 3D Vision)", ID_STEREO3D_FRAMEPACKED_NV
-            MENUITEM "Frame packed (custom 1920x2205 resolution)", ID_STEREO3D_FRAMEPACKED_CUSTOM
-            MENUITEM "Frame packed (AMD, Intel before 12th Gen)", ID_STEREO3D_FRAMEPACKED_WIN
-            MENUITEM "Side by side, full (3840x1080)", ID_STEREO3D_SBS_FULL
-            MENUITEM "Side by side, half (1920x1080)", ID_STEREO3D_SBS_HALF
+            MENUITEM "Pakirani okviri (vlastita razlučivost 1920x2205)", ID_STEREO3D_FRAMEPACKED_CUSTOM
+            MENUITEM "Pakirani okviri (AMD, Intel prije 12th Gen)", ID_STEREO3D_FRAMEPACKED_WIN
+            MENUITEM "Jedno uz drugo, puno (3840x1080)", ID_STEREO3D_SBS_FULL
+            MENUITEM "Jedno uz drugo, pola (1920x1080)", ID_STEREO3D_SBS_HALF
             MENUITEM SEPARATOR
             MENUITEM "Zamjena Lijevo/Desno",             ID_STEREO3D_SWAP_LEFTRIGHT
             MENUITEM SEPARATOR
-            POPUP "File layout (if not detected)"
+            POPUP "Raspored (ako nije otkriven)"
             BEGIN
                 MENUITEM "Auto",                        ID_STEREO3D_SOURCE_AUTO
                 MENUITEM "2D",                          ID_STEREO3D_SOURCE_2D
-                MENUITEM "Side by side",                ID_STEREO3D_SOURCE_SBS
-                MENUITEM "Top-bottom",                  ID_STEREO3D_SOURCE_TB
+                MENUITEM "Jedno uz drugo",                ID_STEREO3D_SOURCE_SBS
+                MENUITEM "Gore-dolje",                  ID_STEREO3D_SOURCE_TB
             END
             MENUITEM SEPARATOR
-            POPUP "3D subtitles"
+            POPUP "3D titlovi"
             BEGIN
                 MENUITEM "Auto",                        ID_STEREO3D_SUBS_AUTO
-                MENUITEM "Split per eye",               ID_STEREO3D_SUBS_SPLIT
-                MENUITEM "Left copy in both eyes",      ID_STEREO3D_SUBS_LEFT
-                MENUITEM "Whole in both eyes",          ID_STEREO3D_SUBS_WHOLE
+                MENUITEM "Podijeljeni po oku",               ID_STEREO3D_SUBS_SPLIT
+                MENUITEM "Lijeva kopija u oba oka",      ID_STEREO3D_SUBS_LEFT
+                MENUITEM "Cijeli u oba oka",          ID_STEREO3D_SUBS_WHOLE
                 MENUITEM SEPARATOR
-                MENUITEM "Depth +",                     ID_STEREO3D_SUBS_DEPTH_INC
-                MENUITEM "Depth -",                     ID_STEREO3D_SUBS_DEPTH_DEC
+                MENUITEM "Dubina +",                     ID_STEREO3D_SUBS_DEPTH_INC
+                MENUITEM "Dubina -",                     ID_STEREO3D_SUBS_DEPTH_DEC
             END
             MENUITEM SEPARATOR
-            POPUP "Per-eye controls (full screen)"
+            POPUP "Kontrole po oku (puni zaslon)"
             BEGIN
                 MENUITEM "Auto",                         ID_STEREO3D_PEREYE_AUTO
-                MENUITEM "Side by side",                 ID_STEREO3D_PEREYE_SBS
-                MENUITEM "Over/under",                   ID_STEREO3D_PEREYE_TB
-                MENUITEM "Off",                          ID_STEREO3D_PEREYE_OFF
+                MENUITEM "Jedno uz drugo",                 ID_STEREO3D_PEREYE_SBS
+                MENUITEM "Preko/ispod",                   ID_STEREO3D_PEREYE_TB
+                MENUITEM "Isključeno",                          ID_STEREO3D_PEREYE_OFF
             END
         END
         MENUITEM SEPARATOR
@@ -2084,38 +2084,38 @@ BEGIN
                 MENUITEM "Pola PrekoIspod",              ID_STEREO3D_HALFOVERUNDER
                 MENUITEM "PrekoIspod",                   ID_STEREO3D_OVERUNDER
                 MENUITEM "Pakirani okviri (NVIDIA 3D Vision)", ID_STEREO3D_FRAMEPACKED_NV
-                MENUITEM "Frame packed (custom 1920x2205 resolution)", ID_STEREO3D_FRAMEPACKED_CUSTOM
-                MENUITEM "Frame packed (AMD, Intel before 12th Gen)", ID_STEREO3D_FRAMEPACKED_WIN
-                MENUITEM "Side by side, full (3840x1080)", ID_STEREO3D_SBS_FULL
-                MENUITEM "Side by side, half (1920x1080)", ID_STEREO3D_SBS_HALF
+                MENUITEM "Pakirani okviri (vlastita razlučivost 1920x2205)", ID_STEREO3D_FRAMEPACKED_CUSTOM
+                MENUITEM "Pakirani okviri (AMD, Intel prije 12th Gen)", ID_STEREO3D_FRAMEPACKED_WIN
+                MENUITEM "Jedno uz drugo, puno (3840x1080)", ID_STEREO3D_SBS_FULL
+                MENUITEM "Jedno uz drugo, pola (1920x1080)", ID_STEREO3D_SBS_HALF
                 MENUITEM SEPARATOR
                 MENUITEM "Zamjena Lijevo/Desno",             ID_STEREO3D_SWAP_LEFTRIGHT
                 MENUITEM SEPARATOR
-                POPUP "File layout (if not detected)"
+                POPUP "Raspored (ako nije otkriven)"
                 BEGIN
                     MENUITEM "Auto",                        ID_STEREO3D_SOURCE_AUTO
                     MENUITEM "2D",                          ID_STEREO3D_SOURCE_2D
-                    MENUITEM "Side by side",                ID_STEREO3D_SOURCE_SBS
-                    MENUITEM "Top-bottom",                  ID_STEREO3D_SOURCE_TB
+                    MENUITEM "Jedno uz drugo",                ID_STEREO3D_SOURCE_SBS
+                    MENUITEM "Gore-dolje",                  ID_STEREO3D_SOURCE_TB
                 END
                 MENUITEM SEPARATOR
-                POPUP "3D subtitles"
+                POPUP "3D titlovi"
                 BEGIN
                     MENUITEM "Auto",                        ID_STEREO3D_SUBS_AUTO
-                    MENUITEM "Split per eye",               ID_STEREO3D_SUBS_SPLIT
-                    MENUITEM "Left copy in both eyes",      ID_STEREO3D_SUBS_LEFT
-                    MENUITEM "Whole in both eyes",          ID_STEREO3D_SUBS_WHOLE
+                    MENUITEM "Podijeljeni po oku",               ID_STEREO3D_SUBS_SPLIT
+                    MENUITEM "Lijeva kopija u oba oka",      ID_STEREO3D_SUBS_LEFT
+                    MENUITEM "Cijeli u oba oka",          ID_STEREO3D_SUBS_WHOLE
                     MENUITEM SEPARATOR
-                    MENUITEM "Depth +",                     ID_STEREO3D_SUBS_DEPTH_INC
-                    MENUITEM "Depth -",                     ID_STEREO3D_SUBS_DEPTH_DEC
+                    MENUITEM "Dubina +",                     ID_STEREO3D_SUBS_DEPTH_INC
+                    MENUITEM "Dubina -",                     ID_STEREO3D_SUBS_DEPTH_DEC
                 END
                 MENUITEM SEPARATOR
-                POPUP "Per-eye controls (full screen)"
+                POPUP "Kontrole po oku (puni zaslon)"
                 BEGIN
                     MENUITEM "Auto",                         ID_STEREO3D_PEREYE_AUTO
-                    MENUITEM "Side by side",                 ID_STEREO3D_PEREYE_SBS
-                    MENUITEM "Over/under",                   ID_STEREO3D_PEREYE_TB
-                    MENUITEM "Off",                          ID_STEREO3D_PEREYE_OFF
+                    MENUITEM "Jedno uz drugo",                 ID_STEREO3D_PEREYE_SBS
+                    MENUITEM "Preko/ispod",                   ID_STEREO3D_PEREYE_TB
+                    MENUITEM "Isključeno",                          ID_STEREO3D_PEREYE_OFF
                 END
             END
             MENUITEM SEPARATOR
@@ -2194,38 +2194,38 @@ BEGIN
             MENUITEM "Pola PrekoIspod",              ID_STEREO3D_HALFOVERUNDER
             MENUITEM "PrekoIspod",                   ID_STEREO3D_OVERUNDER
             MENUITEM "Pakirani okviri (NVIDIA 3D Vision)", ID_STEREO3D_FRAMEPACKED_NV
-            MENUITEM "Frame packed (custom 1920x2205 resolution)", ID_STEREO3D_FRAMEPACKED_CUSTOM
-            MENUITEM "Frame packed (AMD, Intel before 12th Gen)", ID_STEREO3D_FRAMEPACKED_WIN
-            MENUITEM "Side by side, full (3840x1080)", ID_STEREO3D_SBS_FULL
-            MENUITEM "Side by side, half (1920x1080)", ID_STEREO3D_SBS_HALF
+            MENUITEM "Pakirani okviri (vlastita razlučivost 1920x2205)", ID_STEREO3D_FRAMEPACKED_CUSTOM
+            MENUITEM "Pakirani okviri (AMD, Intel prije 12th Gen)", ID_STEREO3D_FRAMEPACKED_WIN
+            MENUITEM "Jedno uz drugo, puno (3840x1080)", ID_STEREO3D_SBS_FULL
+            MENUITEM "Jedno uz drugo, pola (1920x1080)", ID_STEREO3D_SBS_HALF
             MENUITEM SEPARATOR
             MENUITEM "Zamjena Lijevo/Desno",             ID_STEREO3D_SWAP_LEFTRIGHT
             MENUITEM SEPARATOR
-            POPUP "File layout (if not detected)"
+            POPUP "Raspored (ako nije otkriven)"
             BEGIN
                 MENUITEM "Auto",                        ID_STEREO3D_SOURCE_AUTO
                 MENUITEM "2D",                          ID_STEREO3D_SOURCE_2D
-                MENUITEM "Side by side",                ID_STEREO3D_SOURCE_SBS
-                MENUITEM "Top-bottom",                  ID_STEREO3D_SOURCE_TB
+                MENUITEM "Jedno uz drugo",                ID_STEREO3D_SOURCE_SBS
+                MENUITEM "Gore-dolje",                  ID_STEREO3D_SOURCE_TB
             END
             MENUITEM SEPARATOR
-            POPUP "3D subtitles"
+            POPUP "3D titlovi"
             BEGIN
                 MENUITEM "Auto",                        ID_STEREO3D_SUBS_AUTO
-                MENUITEM "Split per eye",               ID_STEREO3D_SUBS_SPLIT
-                MENUITEM "Left copy in both eyes",      ID_STEREO3D_SUBS_LEFT
-                MENUITEM "Whole in both eyes",          ID_STEREO3D_SUBS_WHOLE
+                MENUITEM "Podijeljeni po oku",               ID_STEREO3D_SUBS_SPLIT
+                MENUITEM "Lijeva kopija u oba oka",      ID_STEREO3D_SUBS_LEFT
+                MENUITEM "Cijeli u oba oka",          ID_STEREO3D_SUBS_WHOLE
                 MENUITEM SEPARATOR
-                MENUITEM "Depth +",                     ID_STEREO3D_SUBS_DEPTH_INC
-                MENUITEM "Depth -",                     ID_STEREO3D_SUBS_DEPTH_DEC
+                MENUITEM "Dubina +",                     ID_STEREO3D_SUBS_DEPTH_INC
+                MENUITEM "Dubina -",                     ID_STEREO3D_SUBS_DEPTH_DEC
             END
             MENUITEM SEPARATOR
-            POPUP "Per-eye controls (full screen)"
+            POPUP "Kontrole po oku (puni zaslon)"
             BEGIN
                 MENUITEM "Auto",                         ID_STEREO3D_PEREYE_AUTO
-                MENUITEM "Side by side",                 ID_STEREO3D_PEREYE_SBS
-                MENUITEM "Over/under",                   ID_STEREO3D_PEREYE_TB
-                MENUITEM "Off",                          ID_STEREO3D_PEREYE_OFF
+                MENUITEM "Jedno uz drugo",                 ID_STEREO3D_PEREYE_SBS
+                MENUITEM "Preko/ispod",                   ID_STEREO3D_PEREYE_TB
+                MENUITEM "Isključeno",                          ID_STEREO3D_PEREYE_OFF
             END
         END
         MENUITEM SEPARATOR
@@ -3122,56 +3122,78 @@ BEGIN
     IDS_FRAMEPACKED_NO_DISPLAY_MODE "3D s pakiranim okvirima: nije dostupan način prikaza 1920x1080 @ 23/24 Hz"
     IDS_FRAMEPACKED_DISPLAY_MODE_FORMAT "3D s pakiranim okvirima (%s): 1920x1080 @ %s Hz"
     IDS_FRAMEPACKED_DISPLAY_MODE_FAILED "3D s pakiranim okvirima: postavljanje načina prikaza 1920x1080 nije uspjelo"
-    IDS_FRAMEPACKED_STEP_ASIDE "Frame packed 3D needs 24 fps: this %s fps file is shown as it is (use your TV's 3D mode)"
+    IDS_FRAMEPACKED_STEP_ASIDE "3D s pakiranim okvirima treba 24 fps: ova datoteka od %s fps prikazuje se kakva jest (upotrijebite 3D način TV-a)"
     IDS_MENU3D_EMPTY "(prazno)"
-    IDS_STEREO3D_SOURCE_SBS "3D source: side by side"
-    IDS_STEREO3D_SOURCE_TB "3D source: top-bottom"
-    IDS_STEREO3D_SOURCE_2D "3D source: 2D"
-    IDS_STEREO3D_SOURCE_AUTO_SBS "Auto (side by side)"
-    IDS_STEREO3D_SOURCE_AUTO_TB "Auto (top-bottom)"
-    IDS_STEREO3D_SOURCE_AUTO "Source: Auto"
-    IDS_STEREO3D_SUBS_AUTO_WHOLE "Auto (whole in both eyes)"
-    IDS_STEREO3D_SUBS_AUTO_PICTURE "Auto (decided for each subtitle picture)"
-    IDS_STEREO3D_SUBS_OSD_AUTO "3D subtitles: Auto"
-    IDS_STEREO3D_SUBS_OSD_WHOLE "3D subtitles: whole in both eyes"
-    IDS_STEREO3D_SUBS_OSD_SPLIT "3D subtitles: split per eye"
-    IDS_STEREO3D_SUBS_OSD_LEFT "3D subtitles: left copy in both eyes"
-    IDS_STEREO3D_SUBS_DEPTH_OSD "3D subtitle depth: %d"
-    IDS_STEREO3D_SUBS_DEPTH_OSD_ZERO "3D subtitle depth: 0 (at screen level)"
-    IDS_STEREO3D_AUTO_UNCONVERTED "unconverted"
-    IDS_AG_STEREO3D_SUBS_DEPTH_INC "3D subtitle depth +"
-    IDS_AG_STEREO3D_SUBS_DEPTH_DEC "3D subtitle depth -"
-    IDS_WINSTEREO_NOT_AVAILABLE "Windows 3D display modes are not available on this display: move the player to a display connected to AMD graphics, or to Intel graphics older than 12th Gen Core (Intel removed 3D display modes from 12th Gen on)"
+    IDS_STEREO3D_SOURCE_SBS "3D izvor: jedno uz drugo"
+    IDS_STEREO3D_SOURCE_TB "3D izvor: gore-dolje"
+    IDS_STEREO3D_SOURCE_2D "3D izvor: 2D"
+    IDS_STEREO3D_SOURCE_AUTO_SBS "Auto (jedno uz drugo)"
+    IDS_STEREO3D_SOURCE_AUTO_TB "Auto (gore-dolje)"
+    IDS_STEREO3D_SOURCE_AUTO "Izvor: Auto"
+    IDS_STEREO3D_SUBS_AUTO_WHOLE "Auto (cijeli u oba oka)"
+    IDS_STEREO3D_SUBS_AUTO_PICTURE "Auto (odlučuje se za svaku sliku titla)"
+    IDS_STEREO3D_SUBS_OSD_AUTO "3D titlovi: Auto"
+    IDS_STEREO3D_SUBS_OSD_WHOLE "3D titlovi: cijeli u oba oka"
+    IDS_STEREO3D_SUBS_OSD_SPLIT "3D titlovi: podijeljeni po oku"
+    IDS_STEREO3D_SUBS_OSD_LEFT "3D titlovi: lijeva kopija u oba oka"
+    IDS_STEREO3D_SUBS_DEPTH_OSD "Dubina 3D titlova: %d"
+    IDS_STEREO3D_SUBS_DEPTH_OSD_ZERO "Dubina 3D titlova: 0 (u razini zaslona)"
+    IDS_STEREO3D_AUTO_UNCONVERTED "bez pretvorbe"
+    IDS_AG_STEREO3D_SUBS_DEPTH_INC "Dubina 3D titlova +"
+    IDS_AG_STEREO3D_SUBS_DEPTH_DEC "Dubina 3D titlova -"
+    IDS_WINSTEREO_NOT_AVAILABLE "3D načini prikaza sustava Windows nisu dostupni na ovom zaslonu: premjestite reproduktor na zaslon spojen na AMD grafiku ili na Intel grafiku stariju od 12th Gen Core (Intel je od 12th Gen uklonio 3D načine prikaza)"
     IDS_NV3D_NOT_AVAILABLE  "NVIDIA 3D s pakiranim okvirima nije dostupan na ovom zaslonu: premjestite player na zaslon spojen na NVIDIA karticu"
     IDS_NV3D_FAILED         "NVIDIA 3D nije pokrenut. Izađite iz punog zaslona i ponovno prijeđite na puni zaslon."
-    IDS_BORDERLESS_MOVE_TITLE "These programs may be moved to your other display"
-    IDS_BORDERLESS_MOVE_TEXT "%s\n\nThey run as administrator, so MPC-3D cannot move them back. To prevent this, place your other display to the left of this one: Settings > System > Display."
-    IDS_HIDDENMSG_BORDERLESS_MOVE "Administrator programs that Borderless 3D may move"
+    IDS_BORDERLESS_MOVE_TITLE "Ovi se programi mogu premjestiti na vaš drugi zaslon"
+    IDS_BORDERLESS_MOVE_TEXT "%s\n\nPokrenuti su kao administrator pa ih MPC-3D ne može vratiti. Da to spriječite, postavite drugi zaslon lijevo od ovoga: Postavke > Sustav > Zaslon."
+    IDS_HIDDENMSG_BORDERLESS_MOVE "Administratorski programi koje 3D Bez obruba može premjestiti"
+    IDS_VDF_MVC_GROUP "3D Blu-ray (MVC 3D)"
+    IDS_VDF_MVC_HW "Koristi Intelovo hardversko dekodiranje (samo Intel grafika)"
+    IDS_VDF_MVC_HW_NOTE "Isključeno: koristi se softverski dekoder (preporučeno). Promjena vrijedi od sljedeće otvorene datoteke."
+    IDS_VDF_MVC_HW_WARNING "Intelov hardverski dekoder može uzrokovati zamrzavanje reproduktora s 3D Blu-ray diskovima i MVC datotekama, na primjer pri izlasku iz 3D punog zaslona.\n\nAko se to dogodi, ponovno isključite ovu kvačicu: tada se koristi softverski dekoder.\n\nIpak koristiti Intelovo hardversko dekodiranje?"
+    IDS_NVSETUP_TITLE "NVIDIA 3D nije potpuno postavljen"
+    IDS_NVSETUP_VISION_OK "NVIDIA 3D Vision: instaliran"
+    IDS_NVSETUP_VISION_MISSING "NVIDIA 3D Vision: nedostaje"
+    IDS_NVSETUP_SETTINGS_OK "Postavke upravljačkog programa za MPC-3D: instalirane"
+    IDS_NVSETUP_SETTINGS_MISSING "Postavke upravljačkog programa za MPC-3D: nedostaju"
+    IDS_NVSETUP_VISION_TEXT "Bez 3D Visiona TV ne prelazi u 3D. Novi NVIDIA upravljački programi više ga ne sadrže, ali možete ga dodati. Pomoć pokazuje kako."
+    IDS_NVSETUP_SETTINGS_TEXT "Bez postavki upravljačkog programa 3D je moguć samo u Ekskluzivnom punom zaslonu, ne Bez obruba. MPC-3D ih može sada dodati: Windows traži administratorsko dopuštenje, a MPC-3D se ponovno pokreće."
+    IDS_NVSETUP_ADD "Dodaj postavke upravljačkog programa"
+    IDS_NVSETUP_FAILED "Postavke upravljačkog programa nisu se mogle dodati (pogreška %d)."
+    IDS_NVSETUP_LINK "Kako postaviti NVIDIA 3D"
+    IDS_HIDDENMSG_NVSETUP "NVIDIA 3D nije potpuno postavljen"
+    IDS_UPDATE_BOX_TITLE "Dostupna je nova verzija MPC-3D"
+    IDS_UPDATE_BOX_TEXT "Dostupan je MPC-3D %s. Vi imate verziju %s."
+    IDS_UPDATE_DOWNLOAD "Idi na stranicu za preuzimanje"
+    IDS_UPDATE_SKIP "Preskoči ovu verziju"
+    IDS_UPDATE_LATER "Podsjeti me kasnije"
+    IDS_UPDATE_TURNOFF "Ne provjeravaj nadogradnje automatski"
+    IDS_UPDATE_OSD "Dostupan je MPC-3D %s. Preuzimanje: Pomoć > Provjera nadogradnji"
     IDS_WINSTEREO_MODE_FORMAT "Windows Stereo (%s): %dx%d @ %s Hz"
-    IDS_WINSTEREO_SELECTED "3D: Frame packed (Windows stereo)"
-    IDS_WINSTEREO_ELEVATED  "These programs on this display are maximized and run as administrator: %s\n\nWhen frame-packed 3D switches the display mode to Exclusive Full Screen, Windows moves their maximized windows to another display, and it does not let MPC-3D put windows of administrator programs back. To avoid this, start them normally (not as administrator), or move them to another display."
-    IDS_WINSTEREO_ELEVATED_CONTINUE "Continue anyway"
-    IDS_WINSTEREO_ELEVATED_CANCEL "Cancel"
-    IDS_AMDSOUND_TITLE      "AMD's HDMI sound could crash this PC"
-    IDS_AMDSOUND_TEXT       "If the TV or AV receiver is switched off while AMD's HDMI sound is on, Windows can crash with a blue screen. You are not using that sound output now, so you can turn it off."
-    IDS_AMDSOUND_LINK       "How to turn it off"
-    IDS_AMDSOUND_DONTSHOW   "Don't show this again"
-    IDS_AMDSOUND_CONTINUE   "Continue"
-    IDS_AMDSCREEN_TITLE     "3D may stutter with your screens"
-    IDS_AMDSCREEN_TEXT      "Windows keeps time with another screen, not with this one, so the 3D picture can jump."
-    IDS_AMDSCREEN_LINK      "More info"
-    IDS_AMDSCREEN_REMEMBER  "Remember my choice"
-    IDS_AMDSCREEN_BORDERLESS "Borderless\nYou can use your other screens during the 3D. Smooth after a one-time change to Windows (see More info)."
-    IDS_AMDSCREEN_EXCLUSIVE "Exclusive\nNo change to Windows. The 3D ends when you switch to another program. MPC-3D restarts once."
-    IDS_AMDSCREEN_BORDERLESS_MAIN "Set up Borderless (recommended)\nOpens the help, which shows both steps."
-    IDS_AMDSCREEN_MAIN_TITLE "Borderless 3D is better, but it only works on your main display"
-    IDS_AMDSCREEN_MAIN_TEXT "With Borderless, the 3D keeps playing while you use your other displays.\n\nTo use it:\n1. Make this 3D display your main display: Settings > System > Display > Multiple displays > Make this my main display.\n2. Add one registry entry and restart Windows, so that the 3D is smooth. More info shows the exact command."
-    IDS_AMDSCREEN_MAIN_DONE " (Already done on this PC.)"
-    IDS_AMDSCREEN_EXCLUSIVE_NOW "Use Exclusive\nThe 3D ends when you switch to another program. MPC-3D restarts once."
-    IDS_WINSTEREO_FAILED    "Windows did not start 3D full screen. Leave full screen and go to full screen again."
-    IDS_HIDDENMSG_BORDERLESS "Borderless or Exclusive 3D (your remembered choice: Borderless)"
-    IDS_HIDDENMSG_EXCLUSIVE "Borderless or Exclusive 3D (your remembered choice: Exclusive)"
-    IDS_HIDDENMSG_ELEVATED  "Administrator programs that Exclusive 3D would move"
+    IDS_WINSTEREO_SELECTED "3D: pakirani okviri (Windows stereo)"
+    IDS_WINSTEREO_ELEVATED  "Ovi su programi na ovom zaslonu maksimizirani i pokrenuti kao administrator: %s\n\nKada 3D s pakiranim okvirima prebaci prikaz u Ekskluzivni puni zaslon, Windows premješta njihove maksimizirane prozore na drugi zaslon i ne dopušta da MPC-3D vrati prozore administratorskih programa. Da to izbjegnete, pokrenite ih normalno (ne kao administrator) ili ih premjestite na drugi zaslon."
+    IDS_WINSTEREO_ELEVATED_CONTINUE "Ipak nastavi"
+    IDS_WINSTEREO_ELEVATED_CANCEL "Odustani"
+    IDS_AMDSOUND_TITLE      "AMD-ov HDMI zvuk mogao bi srušiti ovo računalo"
+    IDS_AMDSOUND_TEXT       "Ako se TV ili AV prijemnik isključi dok je AMD-ov HDMI zvuk uključen, Windows se može srušiti s plavim zaslonom. Taj izlaz zvuka sada ne koristite pa ga možete isključiti."
+    IDS_AMDSOUND_LINK       "Kako ga isključiti"
+    IDS_AMDSOUND_DONTSHOW   "Ne prikazuj više"
+    IDS_AMDSOUND_CONTINUE   "Nastavi"
+    IDS_AMDSCREEN_TITLE     "3D bi mogao zapinjati s vašim zaslonima"
+    IDS_AMDSCREEN_TEXT      "Windows mjeri vrijeme prema drugom zaslonu, a ne prema ovom, pa 3D slika može preskakati."
+    IDS_AMDSCREEN_LINK      "Više informacija"
+    IDS_AMDSCREEN_REMEMBER  "Zapamti moj izbor"
+    IDS_AMDSCREEN_BORDERLESS "Bez obruba\nTijekom 3D-a možete koristiti druge zaslone. Glatko nakon jednokratne promjene u Windowsima (vidi Više informacija)."
+    IDS_AMDSCREEN_EXCLUSIVE "Ekskluzivni\nBez promjena u Windowsima. 3D završava kad prijeđete u drugi program. MPC-3D se jednom ponovno pokreće."
+    IDS_AMDSCREEN_BORDERLESS_MAIN "Postavi Bez obruba (preporučeno)\nOtvara pomoć, koja prikazuje oba koraka."
+    IDS_AMDSCREEN_MAIN_TITLE "3D Bez obruba je bolji, ali radi samo na glavnom zaslonu"
+    IDS_AMDSCREEN_MAIN_TEXT "Uz Bez obruba 3D se nastavlja reproducirati dok koristite druge zaslone.\n\nZa korištenje:\n1. Postavite ovaj 3D zaslon kao glavni: Postavke > Sustav > Zaslon > Više zaslona > Postavi kao moj glavni zaslon.\n2. Dodajte jedan unos u registar i ponovno pokrenite Windows kako bi 3D bio gladak. Više informacija prikazuje točnu naredbu."
+    IDS_AMDSCREEN_MAIN_DONE " (Već učinjeno na ovom računalu.)"
+    IDS_AMDSCREEN_EXCLUSIVE_NOW "Koristi Ekskluzivni\n3D završava kad prijeđete u drugi program. MPC-3D se jednom ponovno pokreće."
+    IDS_WINSTEREO_FAILED    "Windows nije pokrenuo 3D puni zaslon. Izađite iz punog zaslona i ponovno prijeđite na puni zaslon."
+    IDS_HIDDENMSG_BORDERLESS "3D Bez obruba ili Ekskluzivni (zapamćeni izbor: Bez obruba)"
+    IDS_HIDDENMSG_EXCLUSIVE "3D Bez obruba ili Ekskluzivni (zapamćeni izbor: Ekskluzivni)"
+    IDS_HIDDENMSG_ELEVATED  "Administratorski programi koje bi Ekskluzivni 3D premjestio"
 END
 
 STRINGTABLE

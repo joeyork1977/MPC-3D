@@ -28,6 +28,10 @@
 #define IDS_VDF_COLOR_STANDARD          7433
 #define IDS_VDF_COLOR_CONVERT_TO_RGB    7434
 #define IDS_VDF_COLOR_RGB_LEVELS        7435
+#define IDS_VDF_MVC_GROUP               44160
+#define IDS_VDF_MVC_HW                  44161
+#define IDS_VDF_MVC_HW_NOTE             44162
+#define IDS_VDF_MVC_HW_WARNING          44163
 #define IDS_VDF_STATUS                  7440
 #define IDS_VDF_STATUS_INPUT            7441
 #define IDS_VDF_STATUS_FRAMESIZE        7442

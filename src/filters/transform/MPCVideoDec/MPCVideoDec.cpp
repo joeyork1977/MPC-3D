@@ -79,6 +79,7 @@ extern "C" {
 #define OPT_HwAdapter        L"HwAdapter"
 #define OPT_DXVACheck        L"DXVACheckCompatibility"
 #define OPT_DisableDXVA_SD   L"DisableDXVA_SD"
+#define OPT_MvcHwDecoding    L"MvcHwDecoding"
 #define OPT_SW_prefix        L"Sw_"
 #define OPT_SwConvertToRGB   L"SwConvertToRGB"
 #define OPT_SwRGBLevels      L"SwRGBLevels"
@@ -1154,6 +1155,9 @@ CMPCVideoDecFilter::CMPCVideoDecFilter(LPUNKNOWN lpunk, HRESULT* phr)
 		if (ERROR_SUCCESS == key.QueryDWORDValue(OPT_DisableDXVA_SD, dw)) {
 			m_nDXVA_SD = dw;
 		}
+		if (ERROR_SUCCESS == key.QueryDWORDValue(OPT_MvcHwDecoding, dw)) {
+			m_bMvcHwDecoding = !!dw;
+		}
 
 		for (int i = 0; i < PixFmt_count; i++) {
 			CString optname = OPT_SW_prefix;
@@ -1203,6 +1207,7 @@ CMPCVideoDecFilter::CMPCVideoDecFilter(LPUNKNOWN lpunk, HRESULT* phr)
 	}
 	profile.ReadInt(OPT_SECTION_VideoDec, OPT_DXVACheck, m_nDXVACheckCompatibility);
 	profile.ReadInt(OPT_SECTION_VideoDec, OPT_DisableDXVA_SD, m_nDXVA_SD);
+	profile.ReadBool(OPT_SECTION_VideoDec, OPT_MvcHwDecoding, m_bMvcHwDecoding);
 	profile.ReadBool(OPT_SECTION_VideoDec, OPT_SwConvertToRGB, m_bSwConvertToRGB);
 	profile.ReadInt(OPT_SECTION_VideoDec, OPT_SwRGBLevels, m_nSwRGBLevels);
 	for (int i = 0; i < PixFmt_count; i++) {
@@ -4740,6 +4745,7 @@ STDMETHODIMP CMPCVideoDecFilter::SaveSettings()
 		key.SetStringValue(OPT_HwAdapter, str);
 		key.SetDWORDValue(OPT_DXVACheck, m_nDXVACheckCompatibility);
 		key.SetDWORDValue(OPT_DisableDXVA_SD, m_nDXVA_SD);
+		key.SetDWORDValue(OPT_MvcHwDecoding, m_bMvcHwDecoding);
 
 		for (int i = 0; i < PixFmt_count; i++) {
 			CString optname = OPT_SW_prefix;
@@ -4770,6 +4776,7 @@ STDMETHODIMP CMPCVideoDecFilter::SaveSettings()
 	profile.WriteString(OPT_SECTION_VideoDec, OPT_HwAdapter, str);
 	profile.WriteInt(OPT_SECTION_VideoDec, OPT_DXVACheck, m_nDXVACheckCompatibility);
 	profile.WriteInt(OPT_SECTION_VideoDec, OPT_DisableDXVA_SD, m_nDXVA_SD);
+	profile.WriteBool(OPT_SECTION_VideoDec, OPT_MvcHwDecoding, m_bMvcHwDecoding);
 	profile.WriteBool(OPT_SECTION_VideoDec, OPT_SwConvertToRGB, m_bSwConvertToRGB);
 	profile.WriteInt(OPT_SECTION_VideoDec, OPT_SwRGBLevels, m_nSwRGBLevels);
 	for (int i = 0; i < PixFmt_count; i++) {
@@ -4973,6 +4980,19 @@ STDMETHODIMP_(bool) CMPCVideoDecFilter::GetSwConvertToRGB()
 {
 	CAutoLock cAutoLock(&m_csProps);
 	return m_bSwConvertToRGB;
+}
+
+STDMETHODIMP CMPCVideoDecFilter::SetMvcHwDecoding(bool bValue)
+{
+	CAutoLock cAutoLock(&m_csProps);
+	m_bMvcHwDecoding = bValue;
+	return S_OK;
+}
+
+STDMETHODIMP_(bool) CMPCVideoDecFilter::GetMvcHwDecoding()
+{
+	CAutoLock cAutoLock(&m_csProps);
+	return m_bMvcHwDecoding;
 }
 
 STDMETHODIMP CMPCVideoDecFilter::SetSwRGBLevels(int nValue)

@@ -153,6 +153,8 @@ public IUnknown {
 	STDMETHOD_(int, GetDXVACheckCompatibility()) PURE;
 	STDMETHOD(SetDXVA_SD(int nValue)) PURE;
 	STDMETHOD_(int, GetDXVA_SD()) PURE;
+	STDMETHOD(SetMvcHwDecoding(bool bValue)) PURE; // MPC-3D: Intel's hardware decoder for MVC 3D instead of the software one
+	STDMETHOD_(bool, GetMvcHwDecoding()) PURE;
 
 	STDMETHOD(SetSwRefresh(int nValue)) PURE;
 	STDMETHOD(SetSwPixelFormat(MPCPixelFormat pf, bool enable)) PURE;

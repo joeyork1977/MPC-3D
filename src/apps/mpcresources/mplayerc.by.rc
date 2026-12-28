@@ -324,9 +324,9 @@ BEGIN
                     "Button",BS_AUTOCHECKBOX | WS_TABSTOP,10,152,278,9
     CONTROL         "Start playback from Main Title",IDC_CHECK3,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,10,164,220,9
     CONTROL         "Blu-ray: паказваць меню дыска (інакш прайграваць асноўны фільм)",IDC_CHECK_BD_MENU,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,10,176,278,9
-    CONTROL         "Blu-ray: let MPC-3D choose the subtitles (else follow the disc)",IDC_CHECK_BD_PLAYER_SUBS,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,10,188,278,9
-    CONTROL         "3D: use a file layout picked by hand also for the next files in which none is detected; keep the 3D subtitle choice",IDC_CHECK_STEREO3D_KEEP_SOURCE,"Button",BS_AUTOCHECKBOX | BS_TOP | BS_MULTILINE | WS_TABSTOP,10,200,278,18
-    GROUPBOX        "Frame packed 3D: video offset in ms (higher: the picture comes earlier)",IDC_STATIC,5,229,286,31
+    CONTROL         "Blu-ray: MPC-3D выбірае субцітры (інакш паводле дыска)",IDC_CHECK_BD_PLAYER_SUBS,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,10,188,278,9
+    CONTROL         "3D: выбраная ўручную раскладка і для наступных файлаў, дзе яна не вызначана; захоўваць выбар субцітраў 3D",IDC_CHECK_STEREO3D_KEEP_SOURCE,"Button",BS_AUTOCHECKBOX | BS_TOP | BS_MULTILINE | WS_TABSTOP,10,200,278,18
+    GROUPBOX        "3D з упакаванымі кадрамі: зрух відэа ў мс (больш: выява раней)",IDC_STATIC,5,229,286,31
     LTEXT           "NVIDIA:",IDC_STATIC,10,243,34,8
     EDITTEXT        IDC_EDIT_3DOFFSET_NVIDIA,46,241,34,13,ES_RIGHT | ES_AUTOHSCROLL
     LTEXT           "AMD, Intel:",IDC_STATIC,94,243,44,8
@@ -1128,16 +1128,16 @@ BEGIN
     CONTROL         "Enable MiniDump",IDC_CHECK2,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,7,137,184,9
     LTEXT           "FFmpeg executable file:",IDC_STATIC,7,152,104,8
     COMBOBOX        IDC_COMBO1,113,150,170,30,CBS_DROPDOWN | CBS_AUTOHSCROLL | WS_VSCROLL | WS_TABSTOP
-    GROUPBOX        "Update check",IDC_STATIC,5,167,286,40
-    CONTROL         "Enable automatic update check",IDC_CHECK3,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,10,179,250,9
-    LTEXT           "Delay between each check:",IDC_STATIC5,10,192,110,8
+    GROUPBOX        "Праверка абнаўленняў",IDC_STATIC,5,167,286,40
+    CONTROL         "Аўтаматычна правяраць абнаўленні",IDC_CHECK3,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,10,179,250,9
+    LTEXT           "Інтэрвал паміж праверкамі:",IDC_STATIC5,10,192,110,8
     EDITTEXT        IDC_EDIT4,120,190,30,13,ES_CENTER | ES_AUTOHSCROLL | ES_NUMBER
     CONTROL         "",IDC_SPIN1,"msctls_updown32",UDS_SETBUDDYINT | UDS_ALIGNRIGHT | UDS_AUTOBUDDY | UDS_ARROWKEYS | UDS_NOTHOUSANDS | UDS_HOTTRACK,140,190,13,14
-    LTEXT           "day(s)",IDC_STATIC6,155,192,50,8
+    LTEXT           "дзён",IDC_STATIC6,155,192,50,8
     GROUPBOX        "Settings management",IDC_STATIC,5,209,286,28
     PUSHBUTTON      "Скід",IDC_RESET_SETTINGS,10,220,55,14
     PUSHBUTTON      "Экспарт",IDC_EXPORT_SETTINGS,73,220,55,14
-    PUSHBUTTON      "Hidden messages...",IDC_SHOW_MESSAGES,136,220,150,14
+    PUSHBUTTON      "Схаваныя паведамленні...",IDC_SHOW_MESSAGES,136,220,150,14
 END
 
 IDD_TUNER_SCAN DIALOGEX 0, 0, 407, 246
@@ -1353,10 +1353,10 @@ END
 
 IDD_HIDDENMESSAGES DIALOGEX 0, 0, 260, 104
 STYLE DS_SETFONT | DS_MODALFRAME | WS_POPUP | WS_CAPTION | WS_SYSMENU
-CAPTION "Hidden messages"
+CAPTION "Схаваныя паведамленні"
 FONT 8, "MS Shell Dlg", 400, 0, 0x1
 BEGIN
-    LTEXT           "Check the messages you want to see again:",IDC_STATIC,7,7,246,10
+    LTEXT           "Адзначце паведамленні, якія хочаце бачыць зноў:",IDC_STATIC,7,7,246,10
     CONTROL         "",IDC_LIST1,"SysListView32",LVS_REPORT | LVS_SINGLESEL | LVS_ALIGNLEFT | LVS_NOCOLUMNHEADER | WS_BORDER | WS_TABSTOP,7,20,246,56
     DEFPUSHBUTTON   "OK",IDOK,149,83,50,14
     PUSHBUTTON      "Cancel",IDCANCEL,203,83,50,14
@@ -1752,38 +1752,38 @@ BEGIN
             MENUITEM "Half OverUnder",              ID_STEREO3D_HALFOVERUNDER
             MENUITEM "OverUnder",                   ID_STEREO3D_OVERUNDER
             MENUITEM "Упакаваныя кадры (NVIDIA 3D Vision)", ID_STEREO3D_FRAMEPACKED_NV
-            MENUITEM "Frame packed (custom 1920x2205 resolution)", ID_STEREO3D_FRAMEPACKED_CUSTOM
-            MENUITEM "Frame packed (AMD, Intel before 12th Gen)", ID_STEREO3D_FRAMEPACKED_WIN
-            MENUITEM "Side by side, full (3840x1080)", ID_STEREO3D_SBS_FULL
-            MENUITEM "Side by side, half (1920x1080)", ID_STEREO3D_SBS_HALF
+            MENUITEM "Упакаваныя кадры (раздзяляльнасць 1920x2205)", ID_STEREO3D_FRAMEPACKED_CUSTOM
+            MENUITEM "Упакаваныя кадры (AMD, Intel да 12-га пак.)", ID_STEREO3D_FRAMEPACKED_WIN
+            MENUITEM "Побач, поўны (3840x1080)", ID_STEREO3D_SBS_FULL
+            MENUITEM "Побач, палова (1920x1080)", ID_STEREO3D_SBS_HALF
             MENUITEM SEPARATOR
             MENUITEM "Swap Left/Right",             ID_STEREO3D_SWAP_LEFTRIGHT
             MENUITEM SEPARATOR
-            POPUP "File layout (if not detected)"
+            POPUP "Раскладка файла (калі не вызначана)"
             BEGIN
                 MENUITEM "Auto",                        ID_STEREO3D_SOURCE_AUTO
                 MENUITEM "2D",                          ID_STEREO3D_SOURCE_2D
-                MENUITEM "Side by side",                ID_STEREO3D_SOURCE_SBS
-                MENUITEM "Top-bottom",                  ID_STEREO3D_SOURCE_TB
+                MENUITEM "Побач",                ID_STEREO3D_SOURCE_SBS
+                MENUITEM "Зверху і знізу",                  ID_STEREO3D_SOURCE_TB
             END
             MENUITEM SEPARATOR
-            POPUP "3D subtitles"
+            POPUP "Субцітры 3D"
             BEGIN
                 MENUITEM "Auto",                        ID_STEREO3D_SUBS_AUTO
-                MENUITEM "Split per eye",               ID_STEREO3D_SUBS_SPLIT
-                MENUITEM "Left copy in both eyes",      ID_STEREO3D_SUBS_LEFT
-                MENUITEM "Whole in both eyes",          ID_STEREO3D_SUBS_WHOLE
+                MENUITEM "Падзяліць па вачах",               ID_STEREO3D_SUBS_SPLIT
+                MENUITEM "Левая копія ў абодвух вачах",      ID_STEREO3D_SUBS_LEFT
+                MENUITEM "Цалкам у абодвух вачах",          ID_STEREO3D_SUBS_WHOLE
                 MENUITEM SEPARATOR
-                MENUITEM "Depth +",                     ID_STEREO3D_SUBS_DEPTH_INC
-                MENUITEM "Depth -",                     ID_STEREO3D_SUBS_DEPTH_DEC
+                MENUITEM "Глыбіня +",                     ID_STEREO3D_SUBS_DEPTH_INC
+                MENUITEM "Глыбіня -",                     ID_STEREO3D_SUBS_DEPTH_DEC
             END
             MENUITEM SEPARATOR
-            POPUP "Per-eye controls (full screen)"
+            POPUP "Элементы для кожнага вока (увесь экран)"
             BEGIN
                 MENUITEM "Auto",                         ID_STEREO3D_PEREYE_AUTO
-                MENUITEM "Side by side",                 ID_STEREO3D_PEREYE_SBS
-                MENUITEM "Over/under",                   ID_STEREO3D_PEREYE_TB
-                MENUITEM "Off",                          ID_STEREO3D_PEREYE_OFF
+                MENUITEM "Побач",                 ID_STEREO3D_PEREYE_SBS
+                MENUITEM "Адно над адным",                   ID_STEREO3D_PEREYE_TB
+                MENUITEM "Выкл.",                          ID_STEREO3D_PEREYE_OFF
             END
         END
         MENUITEM SEPARATOR
@@ -1835,7 +1835,7 @@ BEGIN
     POPUP "&Дапамога"
     BEGIN
         MENUITEM "Хатняя старонка",             ID_HELP_HOMEPAGE
-        MENUITEM "Check for &updates",          ID_HELP_CHECKFORUPDATE
+        MENUITEM "Праверыць &абнаўленні",          ID_HELP_CHECKFORUPDATE
         MENUITEM "Параметры каманднага радка",  ID_HELP_SHOWCOMMANDLINESWITCHES
         MENUITEM "Download &Toolbar Images",    ID_HELP_TOOLBARIMAGES
         MENUITEM SEPARATOR
@@ -1965,38 +1965,38 @@ BEGIN
             MENUITEM "Half OverUnder",              ID_STEREO3D_HALFOVERUNDER
             MENUITEM "OverUnder",                   ID_STEREO3D_OVERUNDER
             MENUITEM "Упакаваныя кадры (NVIDIA 3D Vision)", ID_STEREO3D_FRAMEPACKED_NV
-            MENUITEM "Frame packed (custom 1920x2205 resolution)", ID_STEREO3D_FRAMEPACKED_CUSTOM
-            MENUITEM "Frame packed (AMD, Intel before 12th Gen)", ID_STEREO3D_FRAMEPACKED_WIN
-            MENUITEM "Side by side, full (3840x1080)", ID_STEREO3D_SBS_FULL
-            MENUITEM "Side by side, half (1920x1080)", ID_STEREO3D_SBS_HALF
+            MENUITEM "Упакаваныя кадры (раздзяляльнасць 1920x2205)", ID_STEREO3D_FRAMEPACKED_CUSTOM
+            MENUITEM "Упакаваныя кадры (AMD, Intel да 12-га пак.)", ID_STEREO3D_FRAMEPACKED_WIN
+            MENUITEM "Побач, поўны (3840x1080)", ID_STEREO3D_SBS_FULL
+            MENUITEM "Побач, палова (1920x1080)", ID_STEREO3D_SBS_HALF
             MENUITEM SEPARATOR
             MENUITEM "Swap Left/Right",             ID_STEREO3D_SWAP_LEFTRIGHT
             MENUITEM SEPARATOR
-            POPUP "File layout (if not detected)"
+            POPUP "Раскладка файла (калі не вызначана)"
             BEGIN
                 MENUITEM "Auto",                        ID_STEREO3D_SOURCE_AUTO
                 MENUITEM "2D",                          ID_STEREO3D_SOURCE_2D
-                MENUITEM "Side by side",                ID_STEREO3D_SOURCE_SBS
-                MENUITEM "Top-bottom",                  ID_STEREO3D_SOURCE_TB
+                MENUITEM "Побач",                ID_STEREO3D_SOURCE_SBS
+                MENUITEM "Зверху і знізу",                  ID_STEREO3D_SOURCE_TB
             END
             MENUITEM SEPARATOR
-            POPUP "3D subtitles"
+            POPUP "Субцітры 3D"
             BEGIN
                 MENUITEM "Auto",                        ID_STEREO3D_SUBS_AUTO
-                MENUITEM "Split per eye",               ID_STEREO3D_SUBS_SPLIT
-                MENUITEM "Left copy in both eyes",      ID_STEREO3D_SUBS_LEFT
-                MENUITEM "Whole in both eyes",          ID_STEREO3D_SUBS_WHOLE
+                MENUITEM "Падзяліць па вачах",               ID_STEREO3D_SUBS_SPLIT
+                MENUITEM "Левая копія ў абодвух вачах",      ID_STEREO3D_SUBS_LEFT
+                MENUITEM "Цалкам у абодвух вачах",          ID_STEREO3D_SUBS_WHOLE
                 MENUITEM SEPARATOR
-                MENUITEM "Depth +",                     ID_STEREO3D_SUBS_DEPTH_INC
-                MENUITEM "Depth -",                     ID_STEREO3D_SUBS_DEPTH_DEC
+                MENUITEM "Глыбіня +",                     ID_STEREO3D_SUBS_DEPTH_INC
+                MENUITEM "Глыбіня -",                     ID_STEREO3D_SUBS_DEPTH_DEC
             END
             MENUITEM SEPARATOR
-            POPUP "Per-eye controls (full screen)"
+            POPUP "Элементы для кожнага вока (увесь экран)"
             BEGIN
                 MENUITEM "Auto",                         ID_STEREO3D_PEREYE_AUTO
-                MENUITEM "Side by side",                 ID_STEREO3D_PEREYE_SBS
-                MENUITEM "Over/under",                   ID_STEREO3D_PEREYE_TB
-                MENUITEM "Off",                          ID_STEREO3D_PEREYE_OFF
+                MENUITEM "Побач",                 ID_STEREO3D_PEREYE_SBS
+                MENUITEM "Адно над адным",                   ID_STEREO3D_PEREYE_TB
+                MENUITEM "Выкл.",                          ID_STEREO3D_PEREYE_OFF
             END
         END
         MENUITEM SEPARATOR
@@ -2086,38 +2086,38 @@ BEGIN
                 MENUITEM "Half OverUnder",              ID_STEREO3D_HALFOVERUNDER
                 MENUITEM "OverUnder",                   ID_STEREO3D_OVERUNDER
                 MENUITEM "Упакаваныя кадры (NVIDIA 3D Vision)", ID_STEREO3D_FRAMEPACKED_NV
-                MENUITEM "Frame packed (custom 1920x2205 resolution)", ID_STEREO3D_FRAMEPACKED_CUSTOM
-                MENUITEM "Frame packed (AMD, Intel before 12th Gen)", ID_STEREO3D_FRAMEPACKED_WIN
-                MENUITEM "Side by side, full (3840x1080)", ID_STEREO3D_SBS_FULL
-                MENUITEM "Side by side, half (1920x1080)", ID_STEREO3D_SBS_HALF
+                MENUITEM "Упакаваныя кадры (раздзяляльнасць 1920x2205)", ID_STEREO3D_FRAMEPACKED_CUSTOM
+                MENUITEM "Упакаваныя кадры (AMD, Intel да 12-га пак.)", ID_STEREO3D_FRAMEPACKED_WIN
+                MENUITEM "Побач, поўны (3840x1080)", ID_STEREO3D_SBS_FULL
+                MENUITEM "Побач, палова (1920x1080)", ID_STEREO3D_SBS_HALF
                 MENUITEM SEPARATOR
                 MENUITEM "Swap Left/Right",             ID_STEREO3D_SWAP_LEFTRIGHT
                 MENUITEM SEPARATOR
-                POPUP "File layout (if not detected)"
+                POPUP "Раскладка файла (калі не вызначана)"
                 BEGIN
                     MENUITEM "Auto",                        ID_STEREO3D_SOURCE_AUTO
                     MENUITEM "2D",                          ID_STEREO3D_SOURCE_2D
-                    MENUITEM "Side by side",                ID_STEREO3D_SOURCE_SBS
-                    MENUITEM "Top-bottom",                  ID_STEREO3D_SOURCE_TB
+                    MENUITEM "Побач",                ID_STEREO3D_SOURCE_SBS
+                    MENUITEM "Зверху і знізу",                  ID_STEREO3D_SOURCE_TB
                 END
                 MENUITEM SEPARATOR
-                POPUP "3D subtitles"
+                POPUP "Субцітры 3D"
                 BEGIN
                     MENUITEM "Auto",                        ID_STEREO3D_SUBS_AUTO
-                    MENUITEM "Split per eye",               ID_STEREO3D_SUBS_SPLIT
-                    MENUITEM "Left copy in both eyes",      ID_STEREO3D_SUBS_LEFT
-                    MENUITEM "Whole in both eyes",          ID_STEREO3D_SUBS_WHOLE
+                    MENUITEM "Падзяліць па вачах",               ID_STEREO3D_SUBS_SPLIT
+                    MENUITEM "Левая копія ў абодвух вачах",      ID_STEREO3D_SUBS_LEFT
+                    MENUITEM "Цалкам у абодвух вачах",          ID_STEREO3D_SUBS_WHOLE
                     MENUITEM SEPARATOR
-                    MENUITEM "Depth +",                     ID_STEREO3D_SUBS_DEPTH_INC
-                    MENUITEM "Depth -",                     ID_STEREO3D_SUBS_DEPTH_DEC
+                    MENUITEM "Глыбіня +",                     ID_STEREO3D_SUBS_DEPTH_INC
+                    MENUITEM "Глыбіня -",                     ID_STEREO3D_SUBS_DEPTH_DEC
                 END
                 MENUITEM SEPARATOR
-                POPUP "Per-eye controls (full screen)"
+                POPUP "Элементы для кожнага вока (увесь экран)"
                 BEGIN
                     MENUITEM "Auto",                         ID_STEREO3D_PEREYE_AUTO
-                    MENUITEM "Side by side",                 ID_STEREO3D_PEREYE_SBS
-                    MENUITEM "Over/under",                   ID_STEREO3D_PEREYE_TB
-                    MENUITEM "Off",                          ID_STEREO3D_PEREYE_OFF
+                    MENUITEM "Побач",                 ID_STEREO3D_PEREYE_SBS
+                    MENUITEM "Адно над адным",                   ID_STEREO3D_PEREYE_TB
+                    MENUITEM "Выкл.",                          ID_STEREO3D_PEREYE_OFF
                 END
             END
             MENUITEM SEPARATOR
@@ -2154,7 +2154,7 @@ BEGIN
         POPUP "&Дапамога"
         BEGIN
             MENUITEM "Хатняя старонка",             ID_HELP_HOMEPAGE
-            MENUITEM "Check for &updates",          ID_HELP_CHECKFORUPDATE
+            MENUITEM "Праверыць &абнаўленні",          ID_HELP_CHECKFORUPDATE
             MENUITEM "Параметры каманднага радка",  ID_HELP_SHOWCOMMANDLINESWITCHES
             MENUITEM SEPARATOR
             MENUITEM "&Пра праграму...",             ID_HELP_ABOUT
@@ -2196,38 +2196,38 @@ BEGIN
             MENUITEM "Half OverUnder",              ID_STEREO3D_HALFOVERUNDER
             MENUITEM "OverUnder",                   ID_STEREO3D_OVERUNDER
             MENUITEM "Упакаваныя кадры (NVIDIA 3D Vision)", ID_STEREO3D_FRAMEPACKED_NV
-            MENUITEM "Frame packed (custom 1920x2205 resolution)", ID_STEREO3D_FRAMEPACKED_CUSTOM
-            MENUITEM "Frame packed (AMD, Intel before 12th Gen)", ID_STEREO3D_FRAMEPACKED_WIN
-            MENUITEM "Side by side, full (3840x1080)", ID_STEREO3D_SBS_FULL
-            MENUITEM "Side by side, half (1920x1080)", ID_STEREO3D_SBS_HALF
+            MENUITEM "Упакаваныя кадры (раздзяляльнасць 1920x2205)", ID_STEREO3D_FRAMEPACKED_CUSTOM
+            MENUITEM "Упакаваныя кадры (AMD, Intel да 12-га пак.)", ID_STEREO3D_FRAMEPACKED_WIN
+            MENUITEM "Побач, поўны (3840x1080)", ID_STEREO3D_SBS_FULL
+            MENUITEM "Побач, палова (1920x1080)", ID_STEREO3D_SBS_HALF
             MENUITEM SEPARATOR
             MENUITEM "Swap Left/Right",             ID_STEREO3D_SWAP_LEFTRIGHT
             MENUITEM SEPARATOR
-            POPUP "File layout (if not detected)"
+            POPUP "Раскладка файла (калі не вызначана)"
             BEGIN
                 MENUITEM "Auto",                        ID_STEREO3D_SOURCE_AUTO
                 MENUITEM "2D",                          ID_STEREO3D_SOURCE_2D
-                MENUITEM "Side by side",                ID_STEREO3D_SOURCE_SBS
-                MENUITEM "Top-bottom",                  ID_STEREO3D_SOURCE_TB
+                MENUITEM "Побач",                ID_STEREO3D_SOURCE_SBS
+                MENUITEM "Зверху і знізу",                  ID_STEREO3D_SOURCE_TB
             END
             MENUITEM SEPARATOR
-            POPUP "3D subtitles"
+            POPUP "Субцітры 3D"
             BEGIN
                 MENUITEM "Auto",                        ID_STEREO3D_SUBS_AUTO
-                MENUITEM "Split per eye",               ID_STEREO3D_SUBS_SPLIT
-                MENUITEM "Left copy in both eyes",      ID_STEREO3D_SUBS_LEFT
-                MENUITEM "Whole in both eyes",          ID_STEREO3D_SUBS_WHOLE
+                MENUITEM "Падзяліць па вачах",               ID_STEREO3D_SUBS_SPLIT
+                MENUITEM "Левая копія ў абодвух вачах",      ID_STEREO3D_SUBS_LEFT
+                MENUITEM "Цалкам у абодвух вачах",          ID_STEREO3D_SUBS_WHOLE
                 MENUITEM SEPARATOR
-                MENUITEM "Depth +",                     ID_STEREO3D_SUBS_DEPTH_INC
-                MENUITEM "Depth -",                     ID_STEREO3D_SUBS_DEPTH_DEC
+                MENUITEM "Глыбіня +",                     ID_STEREO3D_SUBS_DEPTH_INC
+                MENUITEM "Глыбіня -",                     ID_STEREO3D_SUBS_DEPTH_DEC
             END
             MENUITEM SEPARATOR
-            POPUP "Per-eye controls (full screen)"
+            POPUP "Элементы для кожнага вока (увесь экран)"
             BEGIN
                 MENUITEM "Auto",                         ID_STEREO3D_PEREYE_AUTO
-                MENUITEM "Side by side",                 ID_STEREO3D_PEREYE_SBS
-                MENUITEM "Over/under",                   ID_STEREO3D_PEREYE_TB
-                MENUITEM "Off",                          ID_STEREO3D_PEREYE_OFF
+                MENUITEM "Побач",                 ID_STEREO3D_PEREYE_SBS
+                MENUITEM "Адно над адным",                   ID_STEREO3D_PEREYE_TB
+                MENUITEM "Выкл.",                          ID_STEREO3D_PEREYE_OFF
             END
         END
         MENUITEM SEPARATOR
@@ -3124,56 +3124,78 @@ BEGIN
     IDS_FRAMEPACKED_NO_DISPLAY_MODE "3D з упакаванымі кадрамі: няма даступнага рэжыму дысплея 1920x1080 @ 23/24 Гц"
     IDS_FRAMEPACKED_DISPLAY_MODE_FORMAT "3D з упакаванымі кадрамі (%s): 1920x1080 @ %s Гц"
     IDS_FRAMEPACKED_DISPLAY_MODE_FAILED "3D з упакаванымі кадрамі: не ўдалося ўсталяваць рэжым дысплея 1920x1080"
-    IDS_FRAMEPACKED_STEP_ASIDE "Frame packed 3D needs 24 fps: this %s fps file is shown as it is (use your TV's 3D mode)"
+    IDS_FRAMEPACKED_STEP_ASIDE "3D з упакаванымі кадрамі патрабуе 24 fps: гэты файл з %s fps паказваецца як ёсць (выкарыстоўвайце рэжым 3D тэлевізара)"
     IDS_MENU3D_EMPTY "(пуста)"
-    IDS_STEREO3D_SOURCE_SBS "3D source: side by side"
-    IDS_STEREO3D_SOURCE_TB "3D source: top-bottom"
-    IDS_STEREO3D_SOURCE_2D "3D source: 2D"
-    IDS_STEREO3D_SOURCE_AUTO_SBS "Auto (side by side)"
-    IDS_STEREO3D_SOURCE_AUTO_TB "Auto (top-bottom)"
-    IDS_STEREO3D_SOURCE_AUTO "Source: Auto"
-    IDS_STEREO3D_SUBS_AUTO_WHOLE "Auto (whole in both eyes)"
-    IDS_STEREO3D_SUBS_AUTO_PICTURE "Auto (decided for each subtitle picture)"
-    IDS_STEREO3D_SUBS_OSD_AUTO "3D subtitles: Auto"
-    IDS_STEREO3D_SUBS_OSD_WHOLE "3D subtitles: whole in both eyes"
-    IDS_STEREO3D_SUBS_OSD_SPLIT "3D subtitles: split per eye"
-    IDS_STEREO3D_SUBS_OSD_LEFT "3D subtitles: left copy in both eyes"
-    IDS_STEREO3D_SUBS_DEPTH_OSD "3D subtitle depth: %d"
-    IDS_STEREO3D_SUBS_DEPTH_OSD_ZERO "3D subtitle depth: 0 (at screen level)"
-    IDS_STEREO3D_AUTO_UNCONVERTED "unconverted"
-    IDS_AG_STEREO3D_SUBS_DEPTH_INC "3D subtitle depth +"
-    IDS_AG_STEREO3D_SUBS_DEPTH_DEC "3D subtitle depth -"
-    IDS_WINSTEREO_NOT_AVAILABLE "Windows 3D display modes are not available on this display: move the player to a display connected to AMD graphics, or to Intel graphics older than 12th Gen Core (Intel removed 3D display modes from 12th Gen on)"
+    IDS_STEREO3D_SOURCE_SBS "Крыніца 3D: побач"
+    IDS_STEREO3D_SOURCE_TB "Крыніца 3D: зверху і знізу"
+    IDS_STEREO3D_SOURCE_2D "Крыніца 3D: 2D"
+    IDS_STEREO3D_SOURCE_AUTO_SBS "Аўта (побач)"
+    IDS_STEREO3D_SOURCE_AUTO_TB "Аўта (зверху і знізу)"
+    IDS_STEREO3D_SOURCE_AUTO "Крыніца: Аўта"
+    IDS_STEREO3D_SUBS_AUTO_WHOLE "Аўта (цалкам у абодвух вачах)"
+    IDS_STEREO3D_SUBS_AUTO_PICTURE "Аўта (вырашаецца для кожнай выявы субцітраў)"
+    IDS_STEREO3D_SUBS_OSD_AUTO "Субцітры 3D: Аўта"
+    IDS_STEREO3D_SUBS_OSD_WHOLE "Субцітры 3D: цалкам у абодвух вачах"
+    IDS_STEREO3D_SUBS_OSD_SPLIT "Субцітры 3D: падзеленыя па вачах"
+    IDS_STEREO3D_SUBS_OSD_LEFT "Субцітры 3D: левая копія ў абодвух вачах"
+    IDS_STEREO3D_SUBS_DEPTH_OSD "Глыбіня субцітраў 3D: %d"
+    IDS_STEREO3D_SUBS_DEPTH_OSD_ZERO "Глыбіня субцітраў 3D: 0 (на ўзроўні экрана)"
+    IDS_STEREO3D_AUTO_UNCONVERTED "без пераўтварэння"
+    IDS_AG_STEREO3D_SUBS_DEPTH_INC "Глыбіня субцітраў 3D +"
+    IDS_AG_STEREO3D_SUBS_DEPTH_DEC "Глыбіня субцітраў 3D -"
+    IDS_WINSTEREO_NOT_AVAILABLE "Рэжымы 3D-дысплея Windows недаступныя на гэтым дысплеі: перанясіце прайгравальнік на дысплей, падлучаны да графікі AMD або графікі Intel, старэйшай за 12-е пакаленне Core (Intel прыбрала рэжымы 3D з 12-га пакалення)"
     IDS_NV3D_NOT_AVAILABLE  "3D з упакаванымі кадрамі NVIDIA недаступны на гэтым дысплеі: перамясціце прайгравальнік на дысплей, падключаны да карты NVIDIA"
     IDS_NV3D_FAILED         "NVIDIA 3D не запусціўся. Выйдзіце з поўнага экрана і зноў перайдзіце на поўны экран."
-    IDS_BORDERLESS_MOVE_TITLE "These programs may be moved to your other display"
-    IDS_BORDERLESS_MOVE_TEXT "%s\n\nThey run as administrator, so MPC-3D cannot move them back. To prevent this, place your other display to the left of this one: Settings > System > Display."
-    IDS_HIDDENMSG_BORDERLESS_MOVE "Administrator programs that Borderless 3D may move"
-    IDS_WINSTEREO_MODE_FORMAT "Windows Stereo (%s): %dx%d @ %s Hz"
-    IDS_WINSTEREO_SELECTED "3D: Frame packed (Windows stereo)"
-    IDS_WINSTEREO_ELEVATED  "These programs on this display are maximized and run as administrator: %s\n\nWhen frame-packed 3D switches the display mode to Exclusive Full Screen, Windows moves their maximized windows to another display, and it does not let MPC-3D put windows of administrator programs back. To avoid this, start them normally (not as administrator), or move them to another display."
-    IDS_WINSTEREO_ELEVATED_CONTINUE "Continue anyway"
-    IDS_WINSTEREO_ELEVATED_CANCEL "Cancel"
-    IDS_AMDSOUND_TITLE      "AMD's HDMI sound could crash this PC"
-    IDS_AMDSOUND_TEXT       "If the TV or AV receiver is switched off while AMD's HDMI sound is on, Windows can crash with a blue screen. You are not using that sound output now, so you can turn it off."
-    IDS_AMDSOUND_LINK       "How to turn it off"
-    IDS_AMDSOUND_DONTSHOW   "Don't show this again"
-    IDS_AMDSOUND_CONTINUE   "Continue"
-    IDS_AMDSCREEN_TITLE     "3D may stutter with your screens"
-    IDS_AMDSCREEN_TEXT      "Windows keeps time with another screen, not with this one, so the 3D picture can jump."
-    IDS_AMDSCREEN_LINK      "More info"
-    IDS_AMDSCREEN_REMEMBER  "Remember my choice"
-    IDS_AMDSCREEN_BORDERLESS "Borderless\nYou can use your other screens during the 3D. Smooth after a one-time change to Windows (see More info)."
-    IDS_AMDSCREEN_EXCLUSIVE "Exclusive\nNo change to Windows. The 3D ends when you switch to another program. MPC-3D restarts once."
-    IDS_AMDSCREEN_BORDERLESS_MAIN "Set up Borderless (recommended)\nOpens the help, which shows both steps."
-    IDS_AMDSCREEN_MAIN_TITLE "Borderless 3D is better, but it only works on your main display"
-    IDS_AMDSCREEN_MAIN_TEXT "With Borderless, the 3D keeps playing while you use your other displays.\n\nTo use it:\n1. Make this 3D display your main display: Settings > System > Display > Multiple displays > Make this my main display.\n2. Add one registry entry and restart Windows, so that the 3D is smooth. More info shows the exact command."
-    IDS_AMDSCREEN_MAIN_DONE " (Already done on this PC.)"
-    IDS_AMDSCREEN_EXCLUSIVE_NOW "Use Exclusive\nThe 3D ends when you switch to another program. MPC-3D restarts once."
-    IDS_WINSTEREO_FAILED    "Windows did not start 3D full screen. Leave full screen and go to full screen again."
-    IDS_HIDDENMSG_BORDERLESS "Borderless or Exclusive 3D (your remembered choice: Borderless)"
-    IDS_HIDDENMSG_EXCLUSIVE "Borderless or Exclusive 3D (your remembered choice: Exclusive)"
-    IDS_HIDDENMSG_ELEVATED  "Administrator programs that Exclusive 3D would move"
+    IDS_BORDERLESS_MOVE_TITLE "Гэтыя праграмы могуць быць перанесены на ваш іншы дысплей"
+    IDS_BORDERLESS_MOVE_TEXT "%s\n\nЯны запушчаны ад імя адміністратара, таму MPC-3D не можа вярнуць іх назад. Каб гэтага пазбегнуць, размясціце іншы дысплей злева ад гэтага: Налады > Сістэма > Дысплей."
+    IDS_HIDDENMSG_BORDERLESS_MOVE "Праграмы адміністратара, якія 3D Без рамак можа перанесці"
+    IDS_VDF_MVC_GROUP "3D Blu-ray (MVC 3D)"
+    IDS_VDF_MVC_HW "Апаратнае дэкадаванне Intel (толькі графіка Intel)"
+    IDS_VDF_MVC_HW_NOTE "Выкл.: выкарыстоўваецца праграмны дэкодэр (рэкамендуецца). Змена дзейнічае з наступнага адкрытага файла."
+    IDS_VDF_MVC_HW_WARNING "Апаратны дэкодэр Intel можа прывесці да завісання прайгравальніка з дыскамі 3D Blu-ray і файламі MVC, напрыклад пры выхадзе з 3D на ўвесь экран.\n\nКалі гэта адбудзецца, зніміце гэты сцяжок: тады будзе выкарыстоўвацца праграмны дэкодэр.\n\nУсё роўна выкарыстоўваць апаратнае дэкадаванне Intel?"
+    IDS_NVSETUP_TITLE "NVIDIA 3D наладжана не цалкам"
+    IDS_NVSETUP_VISION_OK "NVIDIA 3D Vision: усталявана"
+    IDS_NVSETUP_VISION_MISSING "NVIDIA 3D Vision: адсутнічае"
+    IDS_NVSETUP_SETTINGS_OK "Налады драйвера для MPC-3D: усталяваныя"
+    IDS_NVSETUP_SETTINGS_MISSING "Налады драйвера для MPC-3D: адсутнічаюць"
+    IDS_NVSETUP_VISION_TEXT "Без 3D Vision тэлевізар не пераключаецца ў 3D. Новыя драйверы NVIDIA ўжо не ўключаюць яго, але вы можаце яго дадаць. Даведка паказвае як."
+    IDS_NVSETUP_SETTINGS_TEXT "Без налад драйвера 3D магчыма толькі на ўвесь экран у рэжыме Эксклюзіўны, а не Без рамак. MPC-3D можа дадаць іх зараз: Windows запытае дазвол адміністратара, і MPC-3D перазапусціцца."
+    IDS_NVSETUP_ADD "Дадаць налады драйвера"
+    IDS_NVSETUP_FAILED "Не ўдалося дадаць налады драйвера (памылка %d)."
+    IDS_NVSETUP_LINK "Як наладзіць NVIDIA 3D"
+    IDS_HIDDENMSG_NVSETUP "NVIDIA 3D наладжана не цалкам"
+    IDS_UPDATE_BOX_TITLE "Даступная новая версія MPC-3D"
+    IDS_UPDATE_BOX_TEXT "Даступная версія MPC-3D %s. У вас версія %s."
+    IDS_UPDATE_DOWNLOAD "Да старонкі спампоўкі"
+    IDS_UPDATE_SKIP "Прапусціць версію"
+    IDS_UPDATE_LATER "Нагадаць пазней"
+    IDS_UPDATE_TURNOFF "Не правяраць абнаўленні аўтаматычна"
+    IDS_UPDATE_OSD "Даступная версія MPC-3D %s. Каб атрымаць: Дапамога > Праверыць абнаўленні"
+    IDS_WINSTEREO_MODE_FORMAT "Windows Stereo (%s): %dx%d @ %s Гц"
+    IDS_WINSTEREO_SELECTED "3D: упакаваныя кадры (Windows stereo)"
+    IDS_WINSTEREO_ELEVATED  "Гэтыя праграмы на гэтым дысплеі разгорнуты і запушчаны ад імя адміністратара: %s\n\nКалі 3D з упакаванымі кадрамі пераключае рэжым дысплея на ўвесь экран Эксклюзіўны, Windows пераносіць іх разгорнутыя вокны на іншы дысплей і не дазваляе MPC-3D вярнуць вокны праграм адміністратара. Каб пазбегнуць гэтага, запускайце іх звычайна (не ад імя адміністратара) або перанясіце на іншы дысплей."
+    IDS_WINSTEREO_ELEVATED_CONTINUE "Усё роўна працягнуць"
+    IDS_WINSTEREO_ELEVATED_CANCEL "Скасаваць"
+    IDS_AMDSOUND_TITLE      "HDMI-гук AMD можа абрынуць гэты ПК"
+    IDS_AMDSOUND_TEXT       "Калі тэлевізар або AV-рэсівер выключыць, пакуль уключаны HDMI-гук AMD, Windows можа абрынуцца з сінім экранам. Зараз вы не выкарыстоўваеце гэты гукавы выхад, таму можаце яго выключыць."
+    IDS_AMDSOUND_LINK       "Як яго выключыць"
+    IDS_AMDSOUND_DONTSHOW   "Больш не паказваць"
+    IDS_AMDSOUND_CONTINUE   "Працягнуць"
+    IDS_AMDSCREEN_TITLE     "3D можа тармазіць з вашымі экранамі"
+    IDS_AMDSCREEN_TEXT      "Windows сінхранізуецца з іншым экранам, а не з гэтым, таму 3D-карцінка можа скакаць."
+    IDS_AMDSCREEN_LINK      "Падрабязней"
+    IDS_AMDSCREEN_REMEMBER  "Запомніць мой выбар"
+    IDS_AMDSCREEN_BORDERLESS "Без рамак\nПадчас 3D можна карыстацца іншымі экранамі. Плаўна пасля аднаразовай змены ў Windows (гл. Падрабязней)."
+    IDS_AMDSCREEN_EXCLUSIVE "Эксклюзіўны\nБез змен у Windows. 3D спыняецца, калі вы пераключаецеся на іншую праграму. MPC-3D перазапусціцца адзін раз."
+    IDS_AMDSCREEN_BORDERLESS_MAIN "Наладзіць Без рамак (рэкамендуецца)\nАдкрывае даведку, дзе паказаны абодва крокі."
+    IDS_AMDSCREEN_MAIN_TITLE "3D Без рамак лепшае, але працуе толькі на асноўным дысплеі"
+    IDS_AMDSCREEN_MAIN_TEXT "У рэжыме Без рамак 3D працягвае прайгравацца, пакуль вы карыстаецеся іншымі дысплеямі.\n\nКаб выкарыстоўваць:\n1. Зрабіце гэты 3D-дысплей асноўным: Налады > Сістэма > Дысплей > Некалькі дысплеяў > Зрабіць гэты дысплей асноўным.\n2. Дадайце адзін запіс у рэестр і перазапусціце Windows, каб 3D было плаўным. Падрабязней паказвае дакладную каманду."
+    IDS_AMDSCREEN_MAIN_DONE " (Ужо зроблена на гэтым ПК.)"
+    IDS_AMDSCREEN_EXCLUSIVE_NOW "Выкарыстаць Эксклюзіўны\n3D спыняецца, калі вы пераключаецеся на іншую праграму. MPC-3D перазапусціцца адзін раз."
+    IDS_WINSTEREO_FAILED    "Windows не запусціла 3D на ўвесь экран. Выйдзіце з поўнаэкраннага рэжыму і ўвайдзіце зноў."
+    IDS_HIDDENMSG_BORDERLESS "3D Без рамак або Эксклюзіўны (запомнены выбар: Без рамак)"
+    IDS_HIDDENMSG_EXCLUSIVE "3D Без рамак або Эксклюзіўны (запомнены выбар: Эксклюзіўны)"
+    IDS_HIDDENMSG_ELEVATED  "Праграмы адміністратара, якія перанёс бы 3D Эксклюзіўны"
 END
 
 STRINGTABLE
@@ -3962,10 +3984,10 @@ BEGIN
     IDS_SATURATION_INC      "Насычанасць павялічыць"
     IDS_SATURATION_DEC      "Насычанасць паменьшыць"
     IDS_RESET_COLOR         "Скінуць налады колеру"
-    IDS_UPDATE_ERROR_DATA   "The update server gives the wrong data.\n\nPlease try later."
-    IDS_USING_NEWER_VERSION "You are already using the latest version %s."
+    IDS_UPDATE_ERROR_DATA   "Сервер абнаўленняў перадае няправільныя даныя.\n\nПаспрабуйце пазней."
+    IDS_USING_NEWER_VERSION "Вы ўжо карыстаецеся апошняй версіяй %s."
     IDS_NEW_UPDATE_AVAILABLE  "A new %s is available.\n\nDo you want to visit MPC-BE's website to download it?"
-    IDS_UPDATE_ERROR_CONNECT  "Update server not found.\n\nPlease check your internet connection or try again later."
+    IDS_UPDATE_ERROR_CONNECT  "Не ўдалося злучыцца з серверам абнаўленняў.\n\nПаспрабуйце пазней."
     IDS_UPDATE_CLOSE        "&Close"
     IDS_OSD_ZOOM            "Zoom: %.0lf%%"
 END

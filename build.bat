@@ -458,8 +458,7 @@ IF /I "%NAME%" == "MPC-BE" (
 COPY /Y /V "..\LICENSE.txt"                  "%PCKG_NAME%" >NUL
 COPY /Y /V "..\docs\Authors.txt"             "%PCKG_NAME%" >NUL
 COPY /Y /V "..\docs\Authors mpc-hc team.txt" "%PCKG_NAME%" >NUL
-COPY /Y /V "..\docs\Changelog.txt"           "%PCKG_NAME%" >NUL
-COPY /Y /V "..\docs\Changelog.Rus.txt"       "%PCKG_NAME%" >NUL
+COPY /Y /V "..\docs\Changelog.MPC-3D.txt"    "%PCKG_NAME%\Changelog.txt" >NUL
 COPY /Y /V "..\docs\Readme.md"               "%PCKG_NAME%" >NUL
 
 IF /I "%NAME%" == "MPC-BE" (

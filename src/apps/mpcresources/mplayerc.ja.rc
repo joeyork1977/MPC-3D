@@ -324,9 +324,9 @@ BEGIN
                     "Button",BS_AUTOCHECKBOX | WS_TABSTOP,10,152,278,9
     CONTROL         "メイン タイトルから再生を開始する",IDC_CHECK3,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,10,164,220,9
     CONTROL         "Blu-ray: ディスクメニューを表示する (オフの場合は本編を再生)",IDC_CHECK_BD_MENU,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,10,176,278,9
-    CONTROL         "Blu-ray: let MPC-3D choose the subtitles (else follow the disc)",IDC_CHECK_BD_PLAYER_SUBS,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,10,188,278,9
-    CONTROL         "3D: use a file layout picked by hand also for the next files in which none is detected; keep the 3D subtitle choice",IDC_CHECK_STEREO3D_KEEP_SOURCE,"Button",BS_AUTOCHECKBOX | BS_TOP | BS_MULTILINE | WS_TABSTOP,10,200,278,18
-    GROUPBOX        "Frame packed 3D: video offset in ms (higher: the picture comes earlier)",IDC_STATIC,5,229,286,31
+    CONTROL         "Blu-ray: 字幕を MPC-3D が選ぶ (オフ: ディスクに従う)",IDC_CHECK_BD_PLAYER_SUBS,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,10,188,278,9
+    CONTROL         "3D: 手動で選んだ配置を、検出できない次のファイルにも使う。3D 字幕の選択を保持する",IDC_CHECK_STEREO3D_KEEP_SOURCE,"Button",BS_AUTOCHECKBOX | BS_TOP | BS_MULTILINE | WS_TABSTOP,10,200,278,18
+    GROUPBOX        "フレームパッキング 3D: 映像オフセット ms (大きいほど映像が早い)",IDC_STATIC,5,229,286,31
     LTEXT           "NVIDIA:",IDC_STATIC,10,243,34,8
     EDITTEXT        IDC_EDIT_3DOFFSET_NVIDIA,46,241,34,13,ES_RIGHT | ES_AUTOHSCROLL
     LTEXT           "AMD, Intel:",IDC_STATIC,94,243,44,8
@@ -1137,7 +1137,7 @@ BEGIN
     GROUPBOX        "設定の管理",IDC_STATIC,5,209,286,28
     PUSHBUTTON      "リセット",IDC_RESET_SETTINGS,10,220,55,14
     PUSHBUTTON      "エクスポート",IDC_EXPORT_SETTINGS,73,220,55,14
-    PUSHBUTTON      "Hidden messages...",IDC_SHOW_MESSAGES,136,220,150,14
+    PUSHBUTTON      "非表示のメッセージ...",IDC_SHOW_MESSAGES,136,220,150,14
 END
 
 IDD_TUNER_SCAN DIALOGEX 0, 0, 407, 246
@@ -1353,10 +1353,10 @@ END
 
 IDD_HIDDENMESSAGES DIALOGEX 0, 0, 260, 104
 STYLE DS_SETFONT | DS_MODALFRAME | WS_POPUP | WS_CAPTION | WS_SYSMENU
-CAPTION "Hidden messages"
+CAPTION "非表示のメッセージ"
 FONT 8, "MS Shell Dlg", 400, 0, 0x1
 BEGIN
-    LTEXT           "Check the messages you want to see again:",IDC_STATIC,7,7,246,10
+    LTEXT           "再び表示するメッセージにチェック:",IDC_STATIC,7,7,246,10
     CONTROL         "",IDC_LIST1,"SysListView32",LVS_REPORT | LVS_SINGLESEL | LVS_ALIGNLEFT | LVS_NOCOLUMNHEADER | WS_BORDER | WS_TABSTOP,7,20,246,56
     DEFPUSHBUTTON   "OK",IDOK,149,83,50,14
     PUSHBUTTON      "Cancel",IDCANCEL,203,83,50,14
@@ -1750,38 +1750,38 @@ BEGIN
             MENUITEM "上下分割 (縦圧縮)",              ID_STEREO3D_HALFOVERUNDER
             MENUITEM "上下分割",                   ID_STEREO3D_OVERUNDER
             MENUITEM "フレームパッキング (NVIDIA 3D Vision)", ID_STEREO3D_FRAMEPACKED_NV
-            MENUITEM "Frame packed (custom 1920x2205 resolution)", ID_STEREO3D_FRAMEPACKED_CUSTOM
-            MENUITEM "Frame packed (AMD, Intel before 12th Gen)", ID_STEREO3D_FRAMEPACKED_WIN
-            MENUITEM "Side by side, full (3840x1080)", ID_STEREO3D_SBS_FULL
-            MENUITEM "Side by side, half (1920x1080)", ID_STEREO3D_SBS_HALF
+            MENUITEM "フレームパッキング (カスタム解像度 1920x2205)", ID_STEREO3D_FRAMEPACKED_CUSTOM
+            MENUITEM "フレームパッキング (AMD、12th Gen より前の Intel)", ID_STEREO3D_FRAMEPACKED_WIN
+            MENUITEM "左右分割、フル (3840x1080)", ID_STEREO3D_SBS_FULL
+            MENUITEM "左右分割、ハーフ (1920x1080)", ID_STEREO3D_SBS_HALF
             MENUITEM SEPARATOR
             MENUITEM "左右入れ替え",             ID_STEREO3D_SWAP_LEFTRIGHT
             MENUITEM SEPARATOR
-            POPUP "File layout (if not detected)"
+            POPUP "ファイルの配置 (未検出時)"
             BEGIN
                 MENUITEM "Auto",                        ID_STEREO3D_SOURCE_AUTO
                 MENUITEM "2D",                          ID_STEREO3D_SOURCE_2D
-                MENUITEM "Side by side",                ID_STEREO3D_SOURCE_SBS
-                MENUITEM "Top-bottom",                  ID_STEREO3D_SOURCE_TB
+                MENUITEM "左右分割",                ID_STEREO3D_SOURCE_SBS
+                MENUITEM "上下分割",                  ID_STEREO3D_SOURCE_TB
             END
             MENUITEM SEPARATOR
-            POPUP "3D subtitles"
+            POPUP "3D 字幕"
             BEGIN
                 MENUITEM "Auto",                        ID_STEREO3D_SUBS_AUTO
-                MENUITEM "Split per eye",               ID_STEREO3D_SUBS_SPLIT
-                MENUITEM "Left copy in both eyes",      ID_STEREO3D_SUBS_LEFT
-                MENUITEM "Whole in both eyes",          ID_STEREO3D_SUBS_WHOLE
+                MENUITEM "左右の目に分割",               ID_STEREO3D_SUBS_SPLIT
+                MENUITEM "左側のコピーを両目に",      ID_STEREO3D_SUBS_LEFT
+                MENUITEM "両目に全体を表示",          ID_STEREO3D_SUBS_WHOLE
                 MENUITEM SEPARATOR
-                MENUITEM "Depth +",                     ID_STEREO3D_SUBS_DEPTH_INC
-                MENUITEM "Depth -",                     ID_STEREO3D_SUBS_DEPTH_DEC
+                MENUITEM "奥行き +",                     ID_STEREO3D_SUBS_DEPTH_INC
+                MENUITEM "奥行き -",                     ID_STEREO3D_SUBS_DEPTH_DEC
             END
             MENUITEM SEPARATOR
-            POPUP "Per-eye controls (full screen)"
+            POPUP "目ごとの操作パネル (全画面表示)"
             BEGIN
                 MENUITEM "Auto",                         ID_STEREO3D_PEREYE_AUTO
-                MENUITEM "Side by side",                 ID_STEREO3D_PEREYE_SBS
-                MENUITEM "Over/under",                   ID_STEREO3D_PEREYE_TB
-                MENUITEM "Off",                          ID_STEREO3D_PEREYE_OFF
+                MENUITEM "左右分割",                 ID_STEREO3D_PEREYE_SBS
+                MENUITEM "上下分割",                   ID_STEREO3D_PEREYE_TB
+                MENUITEM "オフ",                          ID_STEREO3D_PEREYE_OFF
             END
         END
         MENUITEM SEPARATOR
@@ -1963,38 +1963,38 @@ BEGIN
             MENUITEM "上下分割 (縦圧縮)",              ID_STEREO3D_HALFOVERUNDER
             MENUITEM "上下分割",                   ID_STEREO3D_OVERUNDER
             MENUITEM "フレームパッキング (NVIDIA 3D Vision)", ID_STEREO3D_FRAMEPACKED_NV
-            MENUITEM "Frame packed (custom 1920x2205 resolution)", ID_STEREO3D_FRAMEPACKED_CUSTOM
-            MENUITEM "Frame packed (AMD, Intel before 12th Gen)", ID_STEREO3D_FRAMEPACKED_WIN
-            MENUITEM "Side by side, full (3840x1080)", ID_STEREO3D_SBS_FULL
-            MENUITEM "Side by side, half (1920x1080)", ID_STEREO3D_SBS_HALF
+            MENUITEM "フレームパッキング (カスタム解像度 1920x2205)", ID_STEREO3D_FRAMEPACKED_CUSTOM
+            MENUITEM "フレームパッキング (AMD、12th Gen より前の Intel)", ID_STEREO3D_FRAMEPACKED_WIN
+            MENUITEM "左右分割、フル (3840x1080)", ID_STEREO3D_SBS_FULL
+            MENUITEM "左右分割、ハーフ (1920x1080)", ID_STEREO3D_SBS_HALF
             MENUITEM SEPARATOR
             MENUITEM "左右入れ替え",             ID_STEREO3D_SWAP_LEFTRIGHT
             MENUITEM SEPARATOR
-            POPUP "File layout (if not detected)"
+            POPUP "ファイルの配置 (未検出時)"
             BEGIN
                 MENUITEM "Auto",                        ID_STEREO3D_SOURCE_AUTO
                 MENUITEM "2D",                          ID_STEREO3D_SOURCE_2D
-                MENUITEM "Side by side",                ID_STEREO3D_SOURCE_SBS
-                MENUITEM "Top-bottom",                  ID_STEREO3D_SOURCE_TB
+                MENUITEM "左右分割",                ID_STEREO3D_SOURCE_SBS
+                MENUITEM "上下分割",                  ID_STEREO3D_SOURCE_TB
             END
             MENUITEM SEPARATOR
-            POPUP "3D subtitles"
+            POPUP "3D 字幕"
             BEGIN
                 MENUITEM "Auto",                        ID_STEREO3D_SUBS_AUTO
-                MENUITEM "Split per eye",               ID_STEREO3D_SUBS_SPLIT
-                MENUITEM "Left copy in both eyes",      ID_STEREO3D_SUBS_LEFT
-                MENUITEM "Whole in both eyes",          ID_STEREO3D_SUBS_WHOLE
+                MENUITEM "左右の目に分割",               ID_STEREO3D_SUBS_SPLIT
+                MENUITEM "左側のコピーを両目に",      ID_STEREO3D_SUBS_LEFT
+                MENUITEM "両目に全体を表示",          ID_STEREO3D_SUBS_WHOLE
                 MENUITEM SEPARATOR
-                MENUITEM "Depth +",                     ID_STEREO3D_SUBS_DEPTH_INC
-                MENUITEM "Depth -",                     ID_STEREO3D_SUBS_DEPTH_DEC
+                MENUITEM "奥行き +",                     ID_STEREO3D_SUBS_DEPTH_INC
+                MENUITEM "奥行き -",                     ID_STEREO3D_SUBS_DEPTH_DEC
             END
             MENUITEM SEPARATOR
-            POPUP "Per-eye controls (full screen)"
+            POPUP "目ごとの操作パネル (全画面表示)"
             BEGIN
                 MENUITEM "Auto",                         ID_STEREO3D_PEREYE_AUTO
-                MENUITEM "Side by side",                 ID_STEREO3D_PEREYE_SBS
-                MENUITEM "Over/under",                   ID_STEREO3D_PEREYE_TB
-                MENUITEM "Off",                          ID_STEREO3D_PEREYE_OFF
+                MENUITEM "左右分割",                 ID_STEREO3D_PEREYE_SBS
+                MENUITEM "上下分割",                   ID_STEREO3D_PEREYE_TB
+                MENUITEM "オフ",                          ID_STEREO3D_PEREYE_OFF
             END
         END
         MENUITEM SEPARATOR
@@ -2084,38 +2084,38 @@ BEGIN
                 MENUITEM "上下分割 (縦圧縮)",              ID_STEREO3D_HALFOVERUNDER
                 MENUITEM "上下分割",                   ID_STEREO3D_OVERUNDER
                 MENUITEM "フレームパッキング (NVIDIA 3D Vision)", ID_STEREO3D_FRAMEPACKED_NV
-                MENUITEM "Frame packed (custom 1920x2205 resolution)", ID_STEREO3D_FRAMEPACKED_CUSTOM
-                MENUITEM "Frame packed (AMD, Intel before 12th Gen)", ID_STEREO3D_FRAMEPACKED_WIN
-                MENUITEM "Side by side, full (3840x1080)", ID_STEREO3D_SBS_FULL
-                MENUITEM "Side by side, half (1920x1080)", ID_STEREO3D_SBS_HALF
+                MENUITEM "フレームパッキング (カスタム解像度 1920x2205)", ID_STEREO3D_FRAMEPACKED_CUSTOM
+                MENUITEM "フレームパッキング (AMD、12th Gen より前の Intel)", ID_STEREO3D_FRAMEPACKED_WIN
+                MENUITEM "左右分割、フル (3840x1080)", ID_STEREO3D_SBS_FULL
+                MENUITEM "左右分割、ハーフ (1920x1080)", ID_STEREO3D_SBS_HALF
                 MENUITEM SEPARATOR
                 MENUITEM "左右入れ替え",             ID_STEREO3D_SWAP_LEFTRIGHT
                 MENUITEM SEPARATOR
-                POPUP "File layout (if not detected)"
+                POPUP "ファイルの配置 (未検出時)"
                 BEGIN
                     MENUITEM "Auto",                        ID_STEREO3D_SOURCE_AUTO
                     MENUITEM "2D",                          ID_STEREO3D_SOURCE_2D
-                    MENUITEM "Side by side",                ID_STEREO3D_SOURCE_SBS
-                    MENUITEM "Top-bottom",                  ID_STEREO3D_SOURCE_TB
+                    MENUITEM "左右分割",                ID_STEREO3D_SOURCE_SBS
+                    MENUITEM "上下分割",                  ID_STEREO3D_SOURCE_TB
                 END
                 MENUITEM SEPARATOR
-                POPUP "3D subtitles"
+                POPUP "3D 字幕"
                 BEGIN
                     MENUITEM "Auto",                        ID_STEREO3D_SUBS_AUTO
-                    MENUITEM "Split per eye",               ID_STEREO3D_SUBS_SPLIT
-                    MENUITEM "Left copy in both eyes",      ID_STEREO3D_SUBS_LEFT
-                    MENUITEM "Whole in both eyes",          ID_STEREO3D_SUBS_WHOLE
+                    MENUITEM "左右の目に分割",               ID_STEREO3D_SUBS_SPLIT
+                    MENUITEM "左側のコピーを両目に",      ID_STEREO3D_SUBS_LEFT
+                    MENUITEM "両目に全体を表示",          ID_STEREO3D_SUBS_WHOLE
                     MENUITEM SEPARATOR
-                    MENUITEM "Depth +",                     ID_STEREO3D_SUBS_DEPTH_INC
-                    MENUITEM "Depth -",                     ID_STEREO3D_SUBS_DEPTH_DEC
+                    MENUITEM "奥行き +",                     ID_STEREO3D_SUBS_DEPTH_INC
+                    MENUITEM "奥行き -",                     ID_STEREO3D_SUBS_DEPTH_DEC
                 END
                 MENUITEM SEPARATOR
-                POPUP "Per-eye controls (full screen)"
+                POPUP "目ごとの操作パネル (全画面表示)"
                 BEGIN
                     MENUITEM "Auto",                         ID_STEREO3D_PEREYE_AUTO
-                    MENUITEM "Side by side",                 ID_STEREO3D_PEREYE_SBS
-                    MENUITEM "Over/under",                   ID_STEREO3D_PEREYE_TB
-                    MENUITEM "Off",                          ID_STEREO3D_PEREYE_OFF
+                    MENUITEM "左右分割",                 ID_STEREO3D_PEREYE_SBS
+                    MENUITEM "上下分割",                   ID_STEREO3D_PEREYE_TB
+                    MENUITEM "オフ",                          ID_STEREO3D_PEREYE_OFF
                 END
             END
             MENUITEM SEPARATOR
@@ -2194,38 +2194,38 @@ BEGIN
             MENUITEM "上下分割 (縦圧縮)",              ID_STEREO3D_HALFOVERUNDER
             MENUITEM "上下分割",                   ID_STEREO3D_OVERUNDER
             MENUITEM "フレームパッキング (NVIDIA 3D Vision)", ID_STEREO3D_FRAMEPACKED_NV
-            MENUITEM "Frame packed (custom 1920x2205 resolution)", ID_STEREO3D_FRAMEPACKED_CUSTOM
-            MENUITEM "Frame packed (AMD, Intel before 12th Gen)", ID_STEREO3D_FRAMEPACKED_WIN
-            MENUITEM "Side by side, full (3840x1080)", ID_STEREO3D_SBS_FULL
-            MENUITEM "Side by side, half (1920x1080)", ID_STEREO3D_SBS_HALF
+            MENUITEM "フレームパッキング (カスタム解像度 1920x2205)", ID_STEREO3D_FRAMEPACKED_CUSTOM
+            MENUITEM "フレームパッキング (AMD、12th Gen より前の Intel)", ID_STEREO3D_FRAMEPACKED_WIN
+            MENUITEM "左右分割、フル (3840x1080)", ID_STEREO3D_SBS_FULL
+            MENUITEM "左右分割、ハーフ (1920x1080)", ID_STEREO3D_SBS_HALF
             MENUITEM SEPARATOR
             MENUITEM "左右入れ替え",             ID_STEREO3D_SWAP_LEFTRIGHT
             MENUITEM SEPARATOR
-            POPUP "File layout (if not detected)"
+            POPUP "ファイルの配置 (未検出時)"
             BEGIN
                 MENUITEM "Auto",                        ID_STEREO3D_SOURCE_AUTO
                 MENUITEM "2D",                          ID_STEREO3D_SOURCE_2D
-                MENUITEM "Side by side",                ID_STEREO3D_SOURCE_SBS
-                MENUITEM "Top-bottom",                  ID_STEREO3D_SOURCE_TB
+                MENUITEM "左右分割",                ID_STEREO3D_SOURCE_SBS
+                MENUITEM "上下分割",                  ID_STEREO3D_SOURCE_TB
             END
             MENUITEM SEPARATOR
-            POPUP "3D subtitles"
+            POPUP "3D 字幕"
             BEGIN
                 MENUITEM "Auto",                        ID_STEREO3D_SUBS_AUTO
-                MENUITEM "Split per eye",               ID_STEREO3D_SUBS_SPLIT
-                MENUITEM "Left copy in both eyes",      ID_STEREO3D_SUBS_LEFT
-                MENUITEM "Whole in both eyes",          ID_STEREO3D_SUBS_WHOLE
+                MENUITEM "左右の目に分割",               ID_STEREO3D_SUBS_SPLIT
+                MENUITEM "左側のコピーを両目に",      ID_STEREO3D_SUBS_LEFT
+                MENUITEM "両目に全体を表示",          ID_STEREO3D_SUBS_WHOLE
                 MENUITEM SEPARATOR
-                MENUITEM "Depth +",                     ID_STEREO3D_SUBS_DEPTH_INC
-                MENUITEM "Depth -",                     ID_STEREO3D_SUBS_DEPTH_DEC
+                MENUITEM "奥行き +",                     ID_STEREO3D_SUBS_DEPTH_INC
+                MENUITEM "奥行き -",                     ID_STEREO3D_SUBS_DEPTH_DEC
             END
             MENUITEM SEPARATOR
-            POPUP "Per-eye controls (full screen)"
+            POPUP "目ごとの操作パネル (全画面表示)"
             BEGIN
                 MENUITEM "Auto",                         ID_STEREO3D_PEREYE_AUTO
-                MENUITEM "Side by side",                 ID_STEREO3D_PEREYE_SBS
-                MENUITEM "Over/under",                   ID_STEREO3D_PEREYE_TB
-                MENUITEM "Off",                          ID_STEREO3D_PEREYE_OFF
+                MENUITEM "左右分割",                 ID_STEREO3D_PEREYE_SBS
+                MENUITEM "上下分割",                   ID_STEREO3D_PEREYE_TB
+                MENUITEM "オフ",                          ID_STEREO3D_PEREYE_OFF
             END
         END
         MENUITEM SEPARATOR
@@ -3122,56 +3122,78 @@ BEGIN
     IDS_FRAMEPACKED_NO_DISPLAY_MODE "フレームパッキング 3D: 1920x1080 @ 23/24 Hz のディスプレイモードを利用できません"
     IDS_FRAMEPACKED_DISPLAY_MODE_FORMAT "フレームパッキング 3D (%s): 1920x1080 @ %s Hz"
     IDS_FRAMEPACKED_DISPLAY_MODE_FAILED "フレームパッキング 3D: 1920x1080 のディスプレイモードを設定できませんでした"
-    IDS_FRAMEPACKED_STEP_ASIDE "Frame packed 3D needs 24 fps: this %s fps file is shown as it is (use your TV's 3D mode)"
+    IDS_FRAMEPACKED_STEP_ASIDE "フレームパッキング 3D には 24 fps が必要です。この %s fps のファイルはそのまま表示します (テレビの 3D モードを使ってください)"
     IDS_MENU3D_EMPTY "(空)"
-    IDS_STEREO3D_SOURCE_SBS "3D source: side by side"
-    IDS_STEREO3D_SOURCE_TB "3D source: top-bottom"
-    IDS_STEREO3D_SOURCE_2D "3D source: 2D"
-    IDS_STEREO3D_SOURCE_AUTO_SBS "Auto (side by side)"
-    IDS_STEREO3D_SOURCE_AUTO_TB "Auto (top-bottom)"
-    IDS_STEREO3D_SOURCE_AUTO "Source: Auto"
-    IDS_STEREO3D_SUBS_AUTO_WHOLE "Auto (whole in both eyes)"
-    IDS_STEREO3D_SUBS_AUTO_PICTURE "Auto (decided for each subtitle picture)"
-    IDS_STEREO3D_SUBS_OSD_AUTO "3D subtitles: Auto"
-    IDS_STEREO3D_SUBS_OSD_WHOLE "3D subtitles: whole in both eyes"
-    IDS_STEREO3D_SUBS_OSD_SPLIT "3D subtitles: split per eye"
-    IDS_STEREO3D_SUBS_OSD_LEFT "3D subtitles: left copy in both eyes"
-    IDS_STEREO3D_SUBS_DEPTH_OSD "3D subtitle depth: %d"
-    IDS_STEREO3D_SUBS_DEPTH_OSD_ZERO "3D subtitle depth: 0 (at screen level)"
-    IDS_STEREO3D_AUTO_UNCONVERTED "unconverted"
-    IDS_AG_STEREO3D_SUBS_DEPTH_INC "3D subtitle depth +"
-    IDS_AG_STEREO3D_SUBS_DEPTH_DEC "3D subtitle depth -"
-    IDS_WINSTEREO_NOT_AVAILABLE "Windows 3D display modes are not available on this display: move the player to a display connected to AMD graphics, or to Intel graphics older than 12th Gen Core (Intel removed 3D display modes from 12th Gen on)"
+    IDS_STEREO3D_SOURCE_SBS "3D ソース: 左右分割"
+    IDS_STEREO3D_SOURCE_TB "3D ソース: 上下分割"
+    IDS_STEREO3D_SOURCE_2D "3D ソース: 2D"
+    IDS_STEREO3D_SOURCE_AUTO_SBS "自動 (左右分割)"
+    IDS_STEREO3D_SOURCE_AUTO_TB "自動 (上下分割)"
+    IDS_STEREO3D_SOURCE_AUTO "ソース: 自動"
+    IDS_STEREO3D_SUBS_AUTO_WHOLE "自動 (両目に全体を表示)"
+    IDS_STEREO3D_SUBS_AUTO_PICTURE "自動 (字幕画像ごとに判定)"
+    IDS_STEREO3D_SUBS_OSD_AUTO "3D 字幕: 自動"
+    IDS_STEREO3D_SUBS_OSD_WHOLE "3D 字幕: 両目に全体を表示"
+    IDS_STEREO3D_SUBS_OSD_SPLIT "3D 字幕: 左右の目に分割"
+    IDS_STEREO3D_SUBS_OSD_LEFT "3D 字幕: 左側のコピーを両目に表示"
+    IDS_STEREO3D_SUBS_DEPTH_OSD "3D 字幕の奥行き: %d"
+    IDS_STEREO3D_SUBS_DEPTH_OSD_ZERO "3D 字幕の奥行き: 0 (画面の位置)"
+    IDS_STEREO3D_AUTO_UNCONVERTED "無変換"
+    IDS_AG_STEREO3D_SUBS_DEPTH_INC "3D 字幕の奥行き +"
+    IDS_AG_STEREO3D_SUBS_DEPTH_DEC "3D 字幕の奥行き -"
+    IDS_WINSTEREO_NOT_AVAILABLE "このディスプレイでは Windows の 3D 表示モードを使えません。AMD のグラフィックス、または 12th Gen Core より前の Intel グラフィックスに接続したディスプレイにプレーヤーを移動してください (Intel は 12th Gen から 3D 表示モードを廃止しました)"
     IDS_NV3D_NOT_AVAILABLE  "このディスプレイでは NVIDIA フレームパッキング 3D を利用できません: NVIDIA カードに接続されたディスプレイにプレーヤーを移動してください"
     IDS_NV3D_FAILED         "NVIDIA 3D が開始されませんでした。全画面表示を終了してから、もう一度全画面表示にしてください。"
-    IDS_BORDERLESS_MOVE_TITLE "These programs may be moved to your other display"
-    IDS_BORDERLESS_MOVE_TEXT "%s\n\nThey run as administrator, so MPC-3D cannot move them back. To prevent this, place your other display to the left of this one: Settings > System > Display."
-    IDS_HIDDENMSG_BORDERLESS_MOVE "Administrator programs that Borderless 3D may move"
+    IDS_BORDERLESS_MOVE_TITLE "これらのプログラムは別のディスプレイに移動されることがあります"
+    IDS_BORDERLESS_MOVE_TEXT "%s\n\nこれらは管理者として実行されているため、MPC-3D は元に戻せません。防ぐには、別のディスプレイをこのディスプレイの左側に配置してください: 設定 > システム > ディスプレイ。"
+    IDS_HIDDENMSG_BORDERLESS_MOVE "ボーダーレス 3D が移動する可能性のある管理者プログラム"
+    IDS_VDF_MVC_GROUP "3D Blu-ray (MVC 3D)"
+    IDS_VDF_MVC_HW "Intel ハードウェア デコードを使う (Intel グラフィックスのみ)"
+    IDS_VDF_MVC_HW_NOTE "オフ: ソフトウェア デコーダーを使います (推奨)。変更は次に開くファイルから適用されます。"
+    IDS_VDF_MVC_HW_WARNING "Intel のハードウェア デコーダーでは、3D Blu-ray ディスクや MVC ファイルでプレーヤーが応答しなくなることがあります (3D 全画面表示の終了時など)。\n\nその場合は、このチェックをもう一度外してください。ソフトウェア デコーダーが使われます。\n\nそれでも Intel ハードウェア デコードを使いますか?"
+    IDS_NVSETUP_TITLE "NVIDIA 3D の設定が完了していません"
+    IDS_NVSETUP_VISION_OK "NVIDIA 3D Vision: インストール済み"
+    IDS_NVSETUP_VISION_MISSING "NVIDIA 3D Vision: ありません"
+    IDS_NVSETUP_SETTINGS_OK "MPC-3D 用ドライバー設定: インストール済み"
+    IDS_NVSETUP_SETTINGS_MISSING "MPC-3D 用ドライバー設定: ありません"
+    IDS_NVSETUP_VISION_TEXT "3D Vision がないと、テレビは 3D に切り替わりません。新しい NVIDIA ドライバーには含まれていませんが、追加できます。方法はヘルプをご覧ください。"
+    IDS_NVSETUP_SETTINGS_TEXT "ドライバー設定がないと、3D は排他の全画面表示でのみ可能で、ボーダーレスでは使えません。MPC-3D は今すぐ追加できます。Windows が管理者の許可を求め、MPC-3D が再起動します。"
+    IDS_NVSETUP_ADD "ドライバー設定を追加"
+    IDS_NVSETUP_FAILED "ドライバー設定を追加できませんでした (エラー %d)。"
+    IDS_NVSETUP_LINK "NVIDIA 3D の設定方法"
+    IDS_HIDDENMSG_NVSETUP "NVIDIA 3D の設定が完了していません"
+    IDS_UPDATE_BOX_TITLE "MPC-3D の新しいバージョンがあります"
+    IDS_UPDATE_BOX_TEXT "MPC-3D %s が利用できます。お使いのバージョンは %s です。"
+    IDS_UPDATE_DOWNLOAD "ダウンロード ページへ"
+    IDS_UPDATE_SKIP "このバージョンをスキップ"
+    IDS_UPDATE_LATER "後で通知"
+    IDS_UPDATE_TURNOFF "更新を自動的に確認しない"
+    IDS_UPDATE_OSD "MPC-3D %s が利用できます。入手するには: ヘルプ > 更新の確認"
     IDS_WINSTEREO_MODE_FORMAT "Windows Stereo (%s): %dx%d @ %s Hz"
-    IDS_WINSTEREO_SELECTED "3D: Frame packed (Windows stereo)"
-    IDS_WINSTEREO_ELEVATED  "These programs on this display are maximized and run as administrator: %s\n\nWhen frame-packed 3D switches the display mode to Exclusive Full Screen, Windows moves their maximized windows to another display, and it does not let MPC-3D put windows of administrator programs back. To avoid this, start them normally (not as administrator), or move them to another display."
-    IDS_WINSTEREO_ELEVATED_CONTINUE "Continue anyway"
-    IDS_WINSTEREO_ELEVATED_CANCEL "Cancel"
-    IDS_AMDSOUND_TITLE      "AMD's HDMI sound could crash this PC"
-    IDS_AMDSOUND_TEXT       "If the TV or AV receiver is switched off while AMD's HDMI sound is on, Windows can crash with a blue screen. You are not using that sound output now, so you can turn it off."
-    IDS_AMDSOUND_LINK       "How to turn it off"
-    IDS_AMDSOUND_DONTSHOW   "Don't show this again"
-    IDS_AMDSOUND_CONTINUE   "Continue"
-    IDS_AMDSCREEN_TITLE     "3D may stutter with your screens"
-    IDS_AMDSCREEN_TEXT      "Windows keeps time with another screen, not with this one, so the 3D picture can jump."
-    IDS_AMDSCREEN_LINK      "More info"
-    IDS_AMDSCREEN_REMEMBER  "Remember my choice"
-    IDS_AMDSCREEN_BORDERLESS "Borderless\nYou can use your other screens during the 3D. Smooth after a one-time change to Windows (see More info)."
-    IDS_AMDSCREEN_EXCLUSIVE "Exclusive\nNo change to Windows. The 3D ends when you switch to another program. MPC-3D restarts once."
-    IDS_AMDSCREEN_BORDERLESS_MAIN "Set up Borderless (recommended)\nOpens the help, which shows both steps."
-    IDS_AMDSCREEN_MAIN_TITLE "Borderless 3D is better, but it only works on your main display"
-    IDS_AMDSCREEN_MAIN_TEXT "With Borderless, the 3D keeps playing while you use your other displays.\n\nTo use it:\n1. Make this 3D display your main display: Settings > System > Display > Multiple displays > Make this my main display.\n2. Add one registry entry and restart Windows, so that the 3D is smooth. More info shows the exact command."
-    IDS_AMDSCREEN_MAIN_DONE " (Already done on this PC.)"
-    IDS_AMDSCREEN_EXCLUSIVE_NOW "Use Exclusive\nThe 3D ends when you switch to another program. MPC-3D restarts once."
-    IDS_WINSTEREO_FAILED    "Windows did not start 3D full screen. Leave full screen and go to full screen again."
-    IDS_HIDDENMSG_BORDERLESS "Borderless or Exclusive 3D (your remembered choice: Borderless)"
-    IDS_HIDDENMSG_EXCLUSIVE "Borderless or Exclusive 3D (your remembered choice: Exclusive)"
-    IDS_HIDDENMSG_ELEVATED  "Administrator programs that Exclusive 3D would move"
+    IDS_WINSTEREO_SELECTED "3D: フレームパッキング (Windows stereo)"
+    IDS_WINSTEREO_ELEVATED  "このディスプレイの次のプログラムは最大化され、管理者として実行されています: %s\n\nフレームパッキング 3D が表示モードを排他の全画面表示に切り替えると、Windows はこれらの最大化ウィンドウを別のディスプレイに移動し、MPC-3D が管理者プログラムのウィンドウを戻すことを許可しません。避けるには、通常どおり (管理者ではなく) 起動するか、別のディスプレイに移動してください。"
+    IDS_WINSTEREO_ELEVATED_CONTINUE "このまま続行"
+    IDS_WINSTEREO_ELEVATED_CANCEL "キャンセル"
+    IDS_AMDSOUND_TITLE      "AMD の HDMI サウンドでこの PC がクラッシュする可能性があります"
+    IDS_AMDSOUND_TEXT       "AMD の HDMI サウンドがオンのままテレビや AV アンプの電源を切ると、Windows がブルー スクリーンでクラッシュすることがあります。現在この音声出力は使っていないため、オフにできます。"
+    IDS_AMDSOUND_LINK       "オフにする方法"
+    IDS_AMDSOUND_DONTSHOW   "今後表示しない"
+    IDS_AMDSOUND_CONTINUE   "続行"
+    IDS_AMDSCREEN_TITLE     "お使いの画面構成では 3D がカクつくことがあります"
+    IDS_AMDSCREEN_TEXT      "Windows はこの画面ではなく別の画面に合わせて時間を刻むため、3D の映像が飛ぶことがあります。"
+    IDS_AMDSCREEN_LINK      "詳細情報"
+    IDS_AMDSCREEN_REMEMBER  "選択を記憶する"
+    IDS_AMDSCREEN_BORDERLESS "ボーダーレス\n3D 再生中も他の画面を使えます。Windows を一度変更すると滑らかになります (詳細情報を参照)。"
+    IDS_AMDSCREEN_EXCLUSIVE "排他\nWindows の変更は不要です。他のプログラムに切り替えると 3D は終了します。MPC-3D は一度再起動します。"
+    IDS_AMDSCREEN_BORDERLESS_MAIN "ボーダーレスを設定 (推奨)\n2 つの手順を示すヘルプを開きます。"
+    IDS_AMDSCREEN_MAIN_TITLE "ボーダーレス 3D の方が優れていますが、メイン ディスプレイでのみ動作します"
+    IDS_AMDSCREEN_MAIN_TEXT "ボーダーレスでは、他のディスプレイを使っている間も 3D の再生が続きます。\n\n使うには:\n1. この 3D ディスプレイをメイン ディスプレイにします: 設定 > システム > ディスプレイ > マルチ ディスプレイ > これをメイン ディスプレイにする。\n2. 3D を滑らかにするため、レジストリに項目を 1 つ追加して Windows を再起動します。正確なコマンドは詳細情報にあります。"
+    IDS_AMDSCREEN_MAIN_DONE " (この PC では実施済みです。)"
+    IDS_AMDSCREEN_EXCLUSIVE_NOW "排他を使う\n他のプログラムに切り替えると 3D は終了します。MPC-3D は一度再起動します。"
+    IDS_WINSTEREO_FAILED    "Windows が 3D 全画面表示を開始しませんでした。全画面表示を終了して、もう一度全画面表示にしてください。"
+    IDS_HIDDENMSG_BORDERLESS "ボーダーレスまたは排他の 3D (記憶した選択: ボーダーレス)"
+    IDS_HIDDENMSG_EXCLUSIVE "ボーダーレスまたは排他の 3D (記憶した選択: 排他)"
+    IDS_HIDDENMSG_ELEVATED  "排他の 3D で移動される管理者プログラム"
 END
 
 STRINGTABLE

@@ -710,6 +710,12 @@ protected:
 	bool		NeedsAMDScreenChoice(int iMode, bool& bMain, bool& bRegistryDone, bool bAnySource = false); // iMode: STEREO3D_FRAMEPACKED_WIN or _NV
 	void		OnAMDScreenAskTimer();
 	bool		ConfirmAMDScreenBeforeFullscreen(int iMode);
+	bool		m_bNVSetupAccepted = false;     // "Continue" was pressed in this session
+	bool		ConfirmNVSetupBeforeFullscreen();
+public:
+	void		OnUpdateChecked(const struct UpdateResult& result); // the update check has ended
+private:
+	void		RestartInFullscreen();
 	bool	IsFullscreenMonitorNvidia();    // is it connected to an NVIDIA card?
 	HMONITOR	GetFullscreenMonitor();         // the monitor that goes fullscreen
 	bool		m_bBoxPaused = false;           // the video waits for a box
@@ -731,7 +737,7 @@ protected:
 public:
 	static bool	IsRealExclusiveOn(bool bRemembered);
 	static void	SetRealExclusive(bool bOn);
-	enum { HIDDENMSG_AMDSCREEN, HIDDENMSG_ELEVATED, HIDDENMSG_AMDSOUND, HIDDENMSG_BORDERLESSMOVE };
+	enum { HIDDENMSG_AMDSCREEN, HIDDENMSG_ELEVATED, HIDDENMSG_AMDSOUND, HIDDENMSG_BORDERLESSMOVE, HIDDENMSG_NVSETUP };
 	std::vector<std::pair<int, CString>> GetHiddenMessages() const;
 	void		ShowHiddenMessageAgain(int id);
 	void		OpenReadmeFromBox(HWND hBox, LPCWSTR section);
@@ -1129,6 +1135,8 @@ public:
 	afx_msg void OnDisplayChange();
 	afx_msg void OnWindowPosChanging(WINDOWPOS* lpwndpos);
 	afx_msg BOOL OnQueryEndSession();
+	afx_msg void OnEndSession(BOOL bEnding);
+	CStringW GetReopenParams();
 
 	LRESULT OnDpiChanged(WPARAM wParam, LPARAM lParam);
 	LRESULT OnDwmCompositionChanged(WPARAM wParam, LPARAM lParam);
@@ -1629,7 +1637,6 @@ public:
 	void ReopenCurrentAt(REFERENCE_TIME rtPos);
 	afx_msg LRESULT OnBDNav(WPARAM wParam, LPARAM lParam);
 	afx_msg LRESULT OnInfoNoJava(WPARAM wParam, LPARAM lParam);
-	afx_msg LRESULT OnInfoNo3DVision(WPARAM wParam, LPARAM lParam);
 	afx_msg LRESULT OnInfoNoFramePackedCustom(WPARAM wParam, LPARAM lParam);
 	afx_msg LRESULT OnInfoWinStereo(WPARAM wParam, LPARAM lParam);
 	afx_msg LRESULT OnDeviceChangeMsg(WPARAM wParam, LPARAM lParam);

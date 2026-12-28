@@ -324,9 +324,9 @@ BEGIN
                     "Button",BS_AUTOCHECKBOX | WS_TABSTOP,10,152,278,9
     CONTROL         "从主标题开始播放",IDC_CHECK3,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,10,164,220,9
     CONTROL         "Blu-ray: 显示光盘菜单(否则直接播放主影片)",IDC_CHECK_BD_MENU,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,10,176,278,9
-    CONTROL         "Blu-ray: let MPC-3D choose the subtitles (else follow the disc)",IDC_CHECK_BD_PLAYER_SUBS,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,10,188,278,9
-    CONTROL         "3D: use a file layout picked by hand also for the next files in which none is detected; keep the 3D subtitle choice",IDC_CHECK_STEREO3D_KEEP_SOURCE,"Button",BS_AUTOCHECKBOX | BS_TOP | BS_MULTILINE | WS_TABSTOP,10,200,278,18
-    GROUPBOX        "Frame packed 3D: video offset in ms (higher: the picture comes earlier)",IDC_STATIC,5,229,286,31
+    CONTROL         "蓝光：由 MPC-3D 选择字幕（否则按光盘设置）",IDC_CHECK_BD_PLAYER_SUBS,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,10,188,278,9
+    CONTROL         "3D：手动选择的文件布局也用于后续未检测出布局的文件；保留 3D 字幕选择",IDC_CHECK_STEREO3D_KEEP_SOURCE,"Button",BS_AUTOCHECKBOX | BS_TOP | BS_MULTILINE | WS_TABSTOP,10,200,278,18
+    GROUPBOX        "帧封装 3D：视频偏移（毫秒，越大画面越早出现）",IDC_STATIC,5,229,286,31
     LTEXT           "NVIDIA:",IDC_STATIC,10,243,34,8
     EDITTEXT        IDC_EDIT_3DOFFSET_NVIDIA,46,241,34,13,ES_RIGHT | ES_AUTOHSCROLL
     LTEXT           "AMD, Intel:",IDC_STATIC,94,243,44,8
@@ -1137,7 +1137,7 @@ BEGIN
     GROUPBOX        "设置管理",IDC_STATIC,5,209,286,28
     PUSHBUTTON      "重置",IDC_RESET_SETTINGS,10,220,55,14
     PUSHBUTTON      "导出",IDC_EXPORT_SETTINGS,73,220,55,14
-    PUSHBUTTON      "Hidden messages...",IDC_SHOW_MESSAGES,136,220,150,14
+    PUSHBUTTON      "隐藏的消息...",IDC_SHOW_MESSAGES,136,220,150,14
 END
 
 IDD_TUNER_SCAN DIALOGEX 0, 0, 407, 246
@@ -1353,10 +1353,10 @@ END
 
 IDD_HIDDENMESSAGES DIALOGEX 0, 0, 260, 104
 STYLE DS_SETFONT | DS_MODALFRAME | WS_POPUP | WS_CAPTION | WS_SYSMENU
-CAPTION "Hidden messages"
+CAPTION "隐藏的消息"
 FONT 8, "MS Shell Dlg", 400, 0, 0x1
 BEGIN
-    LTEXT           "Check the messages you want to see again:",IDC_STATIC,7,7,246,10
+    LTEXT           "勾选要重新显示的消息：",IDC_STATIC,7,7,246,10
     CONTROL         "",IDC_LIST1,"SysListView32",LVS_REPORT | LVS_SINGLESEL | LVS_ALIGNLEFT | LVS_NOCOLUMNHEADER | WS_BORDER | WS_TABSTOP,7,20,246,56
     DEFPUSHBUTTON   "OK",IDOK,149,83,50,14
     PUSHBUTTON      "Cancel",IDCANCEL,203,83,50,14
@@ -1750,38 +1750,38 @@ BEGIN
             MENUITEM "上下半高",              ID_STEREO3D_HALFOVERUNDER
             MENUITEM "上下全高",                   ID_STEREO3D_OVERUNDER
             MENUITEM "帧封装 (NVIDIA 3D Vision)", ID_STEREO3D_FRAMEPACKED_NV
-            MENUITEM "Frame packed (custom 1920x2205 resolution)", ID_STEREO3D_FRAMEPACKED_CUSTOM
-            MENUITEM "Frame packed (AMD, Intel before 12th Gen)", ID_STEREO3D_FRAMEPACKED_WIN
-            MENUITEM "Side by side, full (3840x1080)", ID_STEREO3D_SBS_FULL
-            MENUITEM "Side by side, half (1920x1080)", ID_STEREO3D_SBS_HALF
+            MENUITEM "帧封装（自定义 1920x2205 分辨率）", ID_STEREO3D_FRAMEPACKED_CUSTOM
+            MENUITEM "帧封装（AMD、第 12 代之前的 Intel）", ID_STEREO3D_FRAMEPACKED_WIN
+            MENUITEM "左右全宽 (3840x1080)", ID_STEREO3D_SBS_FULL
+            MENUITEM "左右半宽 (1920x1080)", ID_STEREO3D_SBS_HALF
             MENUITEM SEPARATOR
             MENUITEM "左右互换",             ID_STEREO3D_SWAP_LEFTRIGHT
             MENUITEM SEPARATOR
-            POPUP "File layout (if not detected)"
+            POPUP "文件布局（未检测到时）"
             BEGIN
                 MENUITEM "Auto",                        ID_STEREO3D_SOURCE_AUTO
                 MENUITEM "2D",                          ID_STEREO3D_SOURCE_2D
-                MENUITEM "Side by side",                ID_STEREO3D_SOURCE_SBS
-                MENUITEM "Top-bottom",                  ID_STEREO3D_SOURCE_TB
+                MENUITEM "左右",                ID_STEREO3D_SOURCE_SBS
+                MENUITEM "上下",                  ID_STEREO3D_SOURCE_TB
             END
             MENUITEM SEPARATOR
-            POPUP "3D subtitles"
+            POPUP "3D 字幕"
             BEGIN
                 MENUITEM "Auto",                        ID_STEREO3D_SUBS_AUTO
-                MENUITEM "Split per eye",               ID_STEREO3D_SUBS_SPLIT
-                MENUITEM "Left copy in both eyes",      ID_STEREO3D_SUBS_LEFT
-                MENUITEM "Whole in both eyes",          ID_STEREO3D_SUBS_WHOLE
+                MENUITEM "按左右眼分割",               ID_STEREO3D_SUBS_SPLIT
+                MENUITEM "双眼显示左侧副本",      ID_STEREO3D_SUBS_LEFT
+                MENUITEM "双眼显示完整字幕",          ID_STEREO3D_SUBS_WHOLE
                 MENUITEM SEPARATOR
-                MENUITEM "Depth +",                     ID_STEREO3D_SUBS_DEPTH_INC
-                MENUITEM "Depth -",                     ID_STEREO3D_SUBS_DEPTH_DEC
+                MENUITEM "深度 +",                     ID_STEREO3D_SUBS_DEPTH_INC
+                MENUITEM "深度 -",                     ID_STEREO3D_SUBS_DEPTH_DEC
             END
             MENUITEM SEPARATOR
-            POPUP "Per-eye controls (full screen)"
+            POPUP "分眼显示控件（全屏幕）"
             BEGIN
                 MENUITEM "Auto",                         ID_STEREO3D_PEREYE_AUTO
-                MENUITEM "Side by side",                 ID_STEREO3D_PEREYE_SBS
-                MENUITEM "Over/under",                   ID_STEREO3D_PEREYE_TB
-                MENUITEM "Off",                          ID_STEREO3D_PEREYE_OFF
+                MENUITEM "左右",                 ID_STEREO3D_PEREYE_SBS
+                MENUITEM "上下",                   ID_STEREO3D_PEREYE_TB
+                MENUITEM "关闭",                          ID_STEREO3D_PEREYE_OFF
             END
         END
         MENUITEM SEPARATOR
@@ -1963,38 +1963,38 @@ BEGIN
             MENUITEM "上下半高",              ID_STEREO3D_HALFOVERUNDER
             MENUITEM "上下全高",                   ID_STEREO3D_OVERUNDER
             MENUITEM "帧封装 (NVIDIA 3D Vision)", ID_STEREO3D_FRAMEPACKED_NV
-            MENUITEM "Frame packed (custom 1920x2205 resolution)", ID_STEREO3D_FRAMEPACKED_CUSTOM
-            MENUITEM "Frame packed (AMD, Intel before 12th Gen)", ID_STEREO3D_FRAMEPACKED_WIN
-            MENUITEM "Side by side, full (3840x1080)", ID_STEREO3D_SBS_FULL
-            MENUITEM "Side by side, half (1920x1080)", ID_STEREO3D_SBS_HALF
+            MENUITEM "帧封装（自定义 1920x2205 分辨率）", ID_STEREO3D_FRAMEPACKED_CUSTOM
+            MENUITEM "帧封装（AMD、第 12 代之前的 Intel）", ID_STEREO3D_FRAMEPACKED_WIN
+            MENUITEM "左右全宽 (3840x1080)", ID_STEREO3D_SBS_FULL
+            MENUITEM "左右半宽 (1920x1080)", ID_STEREO3D_SBS_HALF
             MENUITEM SEPARATOR
             MENUITEM "左右互换",             ID_STEREO3D_SWAP_LEFTRIGHT
             MENUITEM SEPARATOR
-            POPUP "File layout (if not detected)"
+            POPUP "文件布局（未检测到时）"
             BEGIN
                 MENUITEM "Auto",                        ID_STEREO3D_SOURCE_AUTO
                 MENUITEM "2D",                          ID_STEREO3D_SOURCE_2D
-                MENUITEM "Side by side",                ID_STEREO3D_SOURCE_SBS
-                MENUITEM "Top-bottom",                  ID_STEREO3D_SOURCE_TB
+                MENUITEM "左右",                ID_STEREO3D_SOURCE_SBS
+                MENUITEM "上下",                  ID_STEREO3D_SOURCE_TB
             END
             MENUITEM SEPARATOR
-            POPUP "3D subtitles"
+            POPUP "3D 字幕"
             BEGIN
                 MENUITEM "Auto",                        ID_STEREO3D_SUBS_AUTO
-                MENUITEM "Split per eye",               ID_STEREO3D_SUBS_SPLIT
-                MENUITEM "Left copy in both eyes",      ID_STEREO3D_SUBS_LEFT
-                MENUITEM "Whole in both eyes",          ID_STEREO3D_SUBS_WHOLE
+                MENUITEM "按左右眼分割",               ID_STEREO3D_SUBS_SPLIT
+                MENUITEM "双眼显示左侧副本",      ID_STEREO3D_SUBS_LEFT
+                MENUITEM "双眼显示完整字幕",          ID_STEREO3D_SUBS_WHOLE
                 MENUITEM SEPARATOR
-                MENUITEM "Depth +",                     ID_STEREO3D_SUBS_DEPTH_INC
-                MENUITEM "Depth -",                     ID_STEREO3D_SUBS_DEPTH_DEC
+                MENUITEM "深度 +",                     ID_STEREO3D_SUBS_DEPTH_INC
+                MENUITEM "深度 -",                     ID_STEREO3D_SUBS_DEPTH_DEC
             END
             MENUITEM SEPARATOR
-            POPUP "Per-eye controls (full screen)"
+            POPUP "分眼显示控件（全屏幕）"
             BEGIN
                 MENUITEM "Auto",                         ID_STEREO3D_PEREYE_AUTO
-                MENUITEM "Side by side",                 ID_STEREO3D_PEREYE_SBS
-                MENUITEM "Over/under",                   ID_STEREO3D_PEREYE_TB
-                MENUITEM "Off",                          ID_STEREO3D_PEREYE_OFF
+                MENUITEM "左右",                 ID_STEREO3D_PEREYE_SBS
+                MENUITEM "上下",                   ID_STEREO3D_PEREYE_TB
+                MENUITEM "关闭",                          ID_STEREO3D_PEREYE_OFF
             END
         END
         MENUITEM SEPARATOR
@@ -2084,38 +2084,38 @@ BEGIN
                 MENUITEM "上下半高",              ID_STEREO3D_HALFOVERUNDER
                 MENUITEM "上下全高",                   ID_STEREO3D_OVERUNDER
                 MENUITEM "帧封装 (NVIDIA 3D Vision)", ID_STEREO3D_FRAMEPACKED_NV
-                MENUITEM "Frame packed (custom 1920x2205 resolution)", ID_STEREO3D_FRAMEPACKED_CUSTOM
-                MENUITEM "Frame packed (AMD, Intel before 12th Gen)", ID_STEREO3D_FRAMEPACKED_WIN
-                MENUITEM "Side by side, full (3840x1080)", ID_STEREO3D_SBS_FULL
-                MENUITEM "Side by side, half (1920x1080)", ID_STEREO3D_SBS_HALF
+                MENUITEM "帧封装（自定义 1920x2205 分辨率）", ID_STEREO3D_FRAMEPACKED_CUSTOM
+                MENUITEM "帧封装（AMD、第 12 代之前的 Intel）", ID_STEREO3D_FRAMEPACKED_WIN
+                MENUITEM "左右全宽 (3840x1080)", ID_STEREO3D_SBS_FULL
+                MENUITEM "左右半宽 (1920x1080)", ID_STEREO3D_SBS_HALF
                 MENUITEM SEPARATOR
                 MENUITEM "左右互换",             ID_STEREO3D_SWAP_LEFTRIGHT
                 MENUITEM SEPARATOR
-                POPUP "File layout (if not detected)"
+                POPUP "文件布局（未检测到时）"
                 BEGIN
                     MENUITEM "Auto",                        ID_STEREO3D_SOURCE_AUTO
                     MENUITEM "2D",                          ID_STEREO3D_SOURCE_2D
-                    MENUITEM "Side by side",                ID_STEREO3D_SOURCE_SBS
-                    MENUITEM "Top-bottom",                  ID_STEREO3D_SOURCE_TB
+                    MENUITEM "左右",                ID_STEREO3D_SOURCE_SBS
+                    MENUITEM "上下",                  ID_STEREO3D_SOURCE_TB
                 END
                 MENUITEM SEPARATOR
-                POPUP "3D subtitles"
+                POPUP "3D 字幕"
                 BEGIN
                     MENUITEM "Auto",                        ID_STEREO3D_SUBS_AUTO
-                    MENUITEM "Split per eye",               ID_STEREO3D_SUBS_SPLIT
-                    MENUITEM "Left copy in both eyes",      ID_STEREO3D_SUBS_LEFT
-                    MENUITEM "Whole in both eyes",          ID_STEREO3D_SUBS_WHOLE
+                    MENUITEM "按左右眼分割",               ID_STEREO3D_SUBS_SPLIT
+                    MENUITEM "双眼显示左侧副本",      ID_STEREO3D_SUBS_LEFT
+                    MENUITEM "双眼显示完整字幕",          ID_STEREO3D_SUBS_WHOLE
                     MENUITEM SEPARATOR
-                    MENUITEM "Depth +",                     ID_STEREO3D_SUBS_DEPTH_INC
-                    MENUITEM "Depth -",                     ID_STEREO3D_SUBS_DEPTH_DEC
+                    MENUITEM "深度 +",                     ID_STEREO3D_SUBS_DEPTH_INC
+                    MENUITEM "深度 -",                     ID_STEREO3D_SUBS_DEPTH_DEC
                 END
                 MENUITEM SEPARATOR
-                POPUP "Per-eye controls (full screen)"
+                POPUP "分眼显示控件（全屏幕）"
                 BEGIN
                     MENUITEM "Auto",                         ID_STEREO3D_PEREYE_AUTO
-                    MENUITEM "Side by side",                 ID_STEREO3D_PEREYE_SBS
-                    MENUITEM "Over/under",                   ID_STEREO3D_PEREYE_TB
-                    MENUITEM "Off",                          ID_STEREO3D_PEREYE_OFF
+                    MENUITEM "左右",                 ID_STEREO3D_PEREYE_SBS
+                    MENUITEM "上下",                   ID_STEREO3D_PEREYE_TB
+                    MENUITEM "关闭",                          ID_STEREO3D_PEREYE_OFF
                 END
             END
             MENUITEM SEPARATOR
@@ -2194,38 +2194,38 @@ BEGIN
             MENUITEM "上下半高",              ID_STEREO3D_HALFOVERUNDER
             MENUITEM "上下全高",                   ID_STEREO3D_OVERUNDER
             MENUITEM "帧封装 (NVIDIA 3D Vision)", ID_STEREO3D_FRAMEPACKED_NV
-            MENUITEM "Frame packed (custom 1920x2205 resolution)", ID_STEREO3D_FRAMEPACKED_CUSTOM
-            MENUITEM "Frame packed (AMD, Intel before 12th Gen)", ID_STEREO3D_FRAMEPACKED_WIN
-            MENUITEM "Side by side, full (3840x1080)", ID_STEREO3D_SBS_FULL
-            MENUITEM "Side by side, half (1920x1080)", ID_STEREO3D_SBS_HALF
+            MENUITEM "帧封装（自定义 1920x2205 分辨率）", ID_STEREO3D_FRAMEPACKED_CUSTOM
+            MENUITEM "帧封装（AMD、第 12 代之前的 Intel）", ID_STEREO3D_FRAMEPACKED_WIN
+            MENUITEM "左右全宽 (3840x1080)", ID_STEREO3D_SBS_FULL
+            MENUITEM "左右半宽 (1920x1080)", ID_STEREO3D_SBS_HALF
             MENUITEM SEPARATOR
             MENUITEM "左右互换",             ID_STEREO3D_SWAP_LEFTRIGHT
             MENUITEM SEPARATOR
-            POPUP "File layout (if not detected)"
+            POPUP "文件布局（未检测到时）"
             BEGIN
                 MENUITEM "Auto",                        ID_STEREO3D_SOURCE_AUTO
                 MENUITEM "2D",                          ID_STEREO3D_SOURCE_2D
-                MENUITEM "Side by side",                ID_STEREO3D_SOURCE_SBS
-                MENUITEM "Top-bottom",                  ID_STEREO3D_SOURCE_TB
+                MENUITEM "左右",                ID_STEREO3D_SOURCE_SBS
+                MENUITEM "上下",                  ID_STEREO3D_SOURCE_TB
             END
             MENUITEM SEPARATOR
-            POPUP "3D subtitles"
+            POPUP "3D 字幕"
             BEGIN
                 MENUITEM "Auto",                        ID_STEREO3D_SUBS_AUTO
-                MENUITEM "Split per eye",               ID_STEREO3D_SUBS_SPLIT
-                MENUITEM "Left copy in both eyes",      ID_STEREO3D_SUBS_LEFT
-                MENUITEM "Whole in both eyes",          ID_STEREO3D_SUBS_WHOLE
+                MENUITEM "按左右眼分割",               ID_STEREO3D_SUBS_SPLIT
+                MENUITEM "双眼显示左侧副本",      ID_STEREO3D_SUBS_LEFT
+                MENUITEM "双眼显示完整字幕",          ID_STEREO3D_SUBS_WHOLE
                 MENUITEM SEPARATOR
-                MENUITEM "Depth +",                     ID_STEREO3D_SUBS_DEPTH_INC
-                MENUITEM "Depth -",                     ID_STEREO3D_SUBS_DEPTH_DEC
+                MENUITEM "深度 +",                     ID_STEREO3D_SUBS_DEPTH_INC
+                MENUITEM "深度 -",                     ID_STEREO3D_SUBS_DEPTH_DEC
             END
             MENUITEM SEPARATOR
-            POPUP "Per-eye controls (full screen)"
+            POPUP "分眼显示控件（全屏幕）"
             BEGIN
                 MENUITEM "Auto",                         ID_STEREO3D_PEREYE_AUTO
-                MENUITEM "Side by side",                 ID_STEREO3D_PEREYE_SBS
-                MENUITEM "Over/under",                   ID_STEREO3D_PEREYE_TB
-                MENUITEM "Off",                          ID_STEREO3D_PEREYE_OFF
+                MENUITEM "左右",                 ID_STEREO3D_PEREYE_SBS
+                MENUITEM "上下",                   ID_STEREO3D_PEREYE_TB
+                MENUITEM "关闭",                          ID_STEREO3D_PEREYE_OFF
             END
         END
         MENUITEM SEPARATOR
@@ -3122,56 +3122,78 @@ BEGIN
     IDS_FRAMEPACKED_NO_DISPLAY_MODE "帧封装 3D: 没有可用的 1920x1080 @ 23/24 Hz 显示模式"
     IDS_FRAMEPACKED_DISPLAY_MODE_FORMAT "帧封装 3D (%s): 1920x1080 @ %s Hz"
     IDS_FRAMEPACKED_DISPLAY_MODE_FAILED "帧封装 3D: 无法设置 1920x1080 显示模式"
-    IDS_FRAMEPACKED_STEP_ASIDE "Frame packed 3D needs 24 fps: this %s fps file is shown as it is (use your TV's 3D mode)"
+    IDS_FRAMEPACKED_STEP_ASIDE "帧封装 3D 需要 24 fps：此 %s fps 文件按原样显示（请使用电视的 3D 模式）"
     IDS_MENU3D_EMPTY "(空)"
-    IDS_STEREO3D_SOURCE_SBS "3D source: side by side"
-    IDS_STEREO3D_SOURCE_TB "3D source: top-bottom"
-    IDS_STEREO3D_SOURCE_2D "3D source: 2D"
-    IDS_STEREO3D_SOURCE_AUTO_SBS "Auto (side by side)"
-    IDS_STEREO3D_SOURCE_AUTO_TB "Auto (top-bottom)"
-    IDS_STEREO3D_SOURCE_AUTO "Source: Auto"
-    IDS_STEREO3D_SUBS_AUTO_WHOLE "Auto (whole in both eyes)"
-    IDS_STEREO3D_SUBS_AUTO_PICTURE "Auto (decided for each subtitle picture)"
-    IDS_STEREO3D_SUBS_OSD_AUTO "3D subtitles: Auto"
-    IDS_STEREO3D_SUBS_OSD_WHOLE "3D subtitles: whole in both eyes"
-    IDS_STEREO3D_SUBS_OSD_SPLIT "3D subtitles: split per eye"
-    IDS_STEREO3D_SUBS_OSD_LEFT "3D subtitles: left copy in both eyes"
-    IDS_STEREO3D_SUBS_DEPTH_OSD "3D subtitle depth: %d"
-    IDS_STEREO3D_SUBS_DEPTH_OSD_ZERO "3D subtitle depth: 0 (at screen level)"
-    IDS_STEREO3D_AUTO_UNCONVERTED "unconverted"
-    IDS_AG_STEREO3D_SUBS_DEPTH_INC "3D subtitle depth +"
-    IDS_AG_STEREO3D_SUBS_DEPTH_DEC "3D subtitle depth -"
-    IDS_WINSTEREO_NOT_AVAILABLE "Windows 3D display modes are not available on this display: move the player to a display connected to AMD graphics, or to Intel graphics older than 12th Gen Core (Intel removed 3D display modes from 12th Gen on)"
+    IDS_STEREO3D_SOURCE_SBS "3D 片源：左右"
+    IDS_STEREO3D_SOURCE_TB "3D 片源：上下"
+    IDS_STEREO3D_SOURCE_2D "3D 片源：2D"
+    IDS_STEREO3D_SOURCE_AUTO_SBS "自动（左右）"
+    IDS_STEREO3D_SOURCE_AUTO_TB "自动（上下）"
+    IDS_STEREO3D_SOURCE_AUTO "片源：自动"
+    IDS_STEREO3D_SUBS_AUTO_WHOLE "自动（双眼显示完整字幕）"
+    IDS_STEREO3D_SUBS_AUTO_PICTURE "自动（逐个字幕图像判断）"
+    IDS_STEREO3D_SUBS_OSD_AUTO "3D 字幕：自动"
+    IDS_STEREO3D_SUBS_OSD_WHOLE "3D 字幕：双眼显示完整字幕"
+    IDS_STEREO3D_SUBS_OSD_SPLIT "3D 字幕：按左右眼分割"
+    IDS_STEREO3D_SUBS_OSD_LEFT "3D 字幕：双眼显示左侧副本"
+    IDS_STEREO3D_SUBS_DEPTH_OSD "3D 字幕深度：%d"
+    IDS_STEREO3D_SUBS_DEPTH_OSD_ZERO "3D 字幕深度：0（与屏幕齐平）"
+    IDS_STEREO3D_AUTO_UNCONVERTED "未转换"
+    IDS_AG_STEREO3D_SUBS_DEPTH_INC "3D 字幕深度 +"
+    IDS_AG_STEREO3D_SUBS_DEPTH_DEC "3D 字幕深度 -"
+    IDS_WINSTEREO_NOT_AVAILABLE "此显示器不支持 Windows 3D 显示模式：请将播放器移到连接 AMD 显卡或第 12 代酷睿之前的 Intel 显卡的显示器上（Intel 从第 12 代起移除了 3D 显示模式）"
     IDS_NV3D_NOT_AVAILABLE  "此显示器上无法使用 NVIDIA 帧封装 3D: 请将播放器移到连接至 NVIDIA 显卡的显示器"
     IDS_NV3D_FAILED         "NVIDIA 3D 未启动。请退出全屏幕，然后再次进入全屏幕。"
-    IDS_BORDERLESS_MOVE_TITLE "These programs may be moved to your other display"
-    IDS_BORDERLESS_MOVE_TEXT "%s\n\nThey run as administrator, so MPC-3D cannot move them back. To prevent this, place your other display to the left of this one: Settings > System > Display."
-    IDS_HIDDENMSG_BORDERLESS_MOVE "Administrator programs that Borderless 3D may move"
+    IDS_BORDERLESS_MOVE_TITLE "这些程序可能会被移到另一台显示器"
+    IDS_BORDERLESS_MOVE_TEXT "%s\n\n它们以管理员身份运行，因此 MPC-3D 无法将它们移回。要避免此问题，请将另一台显示器排列在本显示器左侧：设置 > 系统 > 屏幕。"
+    IDS_HIDDENMSG_BORDERLESS_MOVE "无边框 3D 可能移动的管理员程序"
+    IDS_VDF_MVC_GROUP "3D 蓝光 (MVC 3D)"
+    IDS_VDF_MVC_HW "使用 Intel 硬件解码（仅限 Intel 显卡）"
+    IDS_VDF_MVC_HW_NOTE "关闭：使用软件解码器（推荐）。更改在打开下一个文件时生效。"
+    IDS_VDF_MVC_HW_WARNING "播放 3D 蓝光光盘和 MVC 文件时，Intel 硬件解码器可能导致播放器卡死，例如退出 3D 全屏幕时。\n\n如果发生这种情况，请取消勾选此复选框：之后将使用软件解码器。\n\n仍要使用 Intel 硬件解码吗？"
+    IDS_NVSETUP_TITLE "NVIDIA 3D 尚未设置完整"
+    IDS_NVSETUP_VISION_OK "NVIDIA 3D Vision：已安装"
+    IDS_NVSETUP_VISION_MISSING "NVIDIA 3D Vision：缺失"
+    IDS_NVSETUP_SETTINGS_OK "MPC-3D 的驱动程序设置：已安装"
+    IDS_NVSETUP_SETTINGS_MISSING "MPC-3D 的驱动程序设置：缺失"
+    IDS_NVSETUP_VISION_TEXT "没有 3D Vision，电视不会切换到 3D。新版 NVIDIA 驱动程序已不再包含它，但您可以自行添加。帮助中说明了方法。"
+    IDS_NVSETUP_SETTINGS_TEXT "没有这些驱动程序设置，3D 只能在独占全屏幕下使用，无法使用无边框模式。MPC-3D 可以现在添加：Windows 会请求管理员权限，然后 MPC-3D 重新启动。"
+    IDS_NVSETUP_ADD "添加驱动程序设置"
+    IDS_NVSETUP_FAILED "无法添加驱动程序设置（错误 %d）。"
+    IDS_NVSETUP_LINK "如何设置 NVIDIA 3D"
+    IDS_HIDDENMSG_NVSETUP "NVIDIA 3D 尚未设置完整"
+    IDS_UPDATE_BOX_TITLE "MPC-3D 有新版本可用"
+    IDS_UPDATE_BOX_TEXT "MPC-3D %s 现已可用。您的版本是 %s。"
+    IDS_UPDATE_DOWNLOAD "前往下载页面"
+    IDS_UPDATE_SKIP "跳过此版本"
+    IDS_UPDATE_LATER "稍后提醒我"
+    IDS_UPDATE_TURNOFF "不自动检查更新"
+    IDS_UPDATE_OSD "MPC-3D %s 现已可用。获取方式：帮助 > 检查更新"
     IDS_WINSTEREO_MODE_FORMAT "Windows Stereo (%s): %dx%d @ %s Hz"
-    IDS_WINSTEREO_SELECTED "3D: Frame packed (Windows stereo)"
-    IDS_WINSTEREO_ELEVATED  "These programs on this display are maximized and run as administrator: %s\n\nWhen frame-packed 3D switches the display mode to Exclusive Full Screen, Windows moves their maximized windows to another display, and it does not let MPC-3D put windows of administrator programs back. To avoid this, start them normally (not as administrator), or move them to another display."
-    IDS_WINSTEREO_ELEVATED_CONTINUE "Continue anyway"
-    IDS_WINSTEREO_ELEVATED_CANCEL "Cancel"
-    IDS_AMDSOUND_TITLE      "AMD's HDMI sound could crash this PC"
-    IDS_AMDSOUND_TEXT       "If the TV or AV receiver is switched off while AMD's HDMI sound is on, Windows can crash with a blue screen. You are not using that sound output now, so you can turn it off."
-    IDS_AMDSOUND_LINK       "How to turn it off"
-    IDS_AMDSOUND_DONTSHOW   "Don't show this again"
-    IDS_AMDSOUND_CONTINUE   "Continue"
-    IDS_AMDSCREEN_TITLE     "3D may stutter with your screens"
-    IDS_AMDSCREEN_TEXT      "Windows keeps time with another screen, not with this one, so the 3D picture can jump."
-    IDS_AMDSCREEN_LINK      "More info"
-    IDS_AMDSCREEN_REMEMBER  "Remember my choice"
-    IDS_AMDSCREEN_BORDERLESS "Borderless\nYou can use your other screens during the 3D. Smooth after a one-time change to Windows (see More info)."
-    IDS_AMDSCREEN_EXCLUSIVE "Exclusive\nNo change to Windows. The 3D ends when you switch to another program. MPC-3D restarts once."
-    IDS_AMDSCREEN_BORDERLESS_MAIN "Set up Borderless (recommended)\nOpens the help, which shows both steps."
-    IDS_AMDSCREEN_MAIN_TITLE "Borderless 3D is better, but it only works on your main display"
-    IDS_AMDSCREEN_MAIN_TEXT "With Borderless, the 3D keeps playing while you use your other displays.\n\nTo use it:\n1. Make this 3D display your main display: Settings > System > Display > Multiple displays > Make this my main display.\n2. Add one registry entry and restart Windows, so that the 3D is smooth. More info shows the exact command."
-    IDS_AMDSCREEN_MAIN_DONE " (Already done on this PC.)"
-    IDS_AMDSCREEN_EXCLUSIVE_NOW "Use Exclusive\nThe 3D ends when you switch to another program. MPC-3D restarts once."
-    IDS_WINSTEREO_FAILED    "Windows did not start 3D full screen. Leave full screen and go to full screen again."
-    IDS_HIDDENMSG_BORDERLESS "Borderless or Exclusive 3D (your remembered choice: Borderless)"
-    IDS_HIDDENMSG_EXCLUSIVE "Borderless or Exclusive 3D (your remembered choice: Exclusive)"
-    IDS_HIDDENMSG_ELEVATED  "Administrator programs that Exclusive 3D would move"
+    IDS_WINSTEREO_SELECTED "3D：帧封装 (Windows stereo)"
+    IDS_WINSTEREO_ELEVATED  "此显示器上的这些程序已最大化并以管理员身份运行：%s\n\n当帧封装 3D 将显示模式切换到独占全屏幕时，Windows 会把它们的最大化窗口移到另一台显示器，并且不允许 MPC-3D 将管理员程序的窗口移回。要避免此问题，请以普通方式（不以管理员身份）启动它们，或将它们移到另一台显示器。"
+    IDS_WINSTEREO_ELEVATED_CONTINUE "仍然继续"
+    IDS_WINSTEREO_ELEVATED_CANCEL "取消"
+    IDS_AMDSOUND_TITLE      "AMD 的 HDMI 声音可能导致此电脑崩溃"
+    IDS_AMDSOUND_TEXT       "如果在 AMD 的 HDMI 声音启用时关闭电视或 AV 功放，Windows 可能蓝屏崩溃。您目前没有使用该声音输出，因此可以将其关闭。"
+    IDS_AMDSOUND_LINK       "如何关闭"
+    IDS_AMDSOUND_DONTSHOW   "不再显示"
+    IDS_AMDSOUND_CONTINUE   "继续"
+    IDS_AMDSCREEN_TITLE     "您的屏幕组合可能导致 3D 卡顿"
+    IDS_AMDSCREEN_TEXT      "Windows 以另一块屏幕计时，而不是这一块，因此 3D 画面可能跳动。"
+    IDS_AMDSCREEN_LINK      "详细信息"
+    IDS_AMDSCREEN_REMEMBER  "记住我的选择"
+    IDS_AMDSCREEN_BORDERLESS "无边框\n3D 播放时可以使用其他屏幕。对 Windows 做一次性更改后即可流畅播放（见“详细信息”）。"
+    IDS_AMDSCREEN_EXCLUSIVE "独占\n无需更改 Windows。切换到其他程序时 3D 结束。MPC-3D 重新启动一次。"
+    IDS_AMDSCREEN_BORDERLESS_MAIN "设置无边框（推荐）\n打开帮助，其中显示两个步骤。"
+    IDS_AMDSCREEN_MAIN_TITLE "无边框 3D 更好，但只能在主显示器上使用"
+    IDS_AMDSCREEN_MAIN_TEXT "使用无边框模式时，您使用其他显示器时 3D 会继续播放。\n\n使用方法：\n1. 将此 3D 显示器设为主显示器：设置 > 系统 > 屏幕 > 多显示器 > 设为主显示器。\n2. 添加一个注册表项并重新启动 Windows，使 3D 播放流畅。“详细信息”中显示确切的命令。"
+    IDS_AMDSCREEN_MAIN_DONE " （此电脑上已完成。）"
+    IDS_AMDSCREEN_EXCLUSIVE_NOW "使用独占\n切换到其他程序时 3D 结束。MPC-3D 重新启动一次。"
+    IDS_WINSTEREO_FAILED    "Windows 未能启动 3D 全屏幕。请退出全屏幕后再次进入。"
+    IDS_HIDDENMSG_BORDERLESS "无边框或独占 3D（记住的选择：无边框）"
+    IDS_HIDDENMSG_EXCLUSIVE "无边框或独占 3D（记住的选择：独占）"
+    IDS_HIDDENMSG_ELEVATED  "独占 3D 会移动的管理员程序"
 END
 
 STRINGTABLE

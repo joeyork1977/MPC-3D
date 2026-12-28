@@ -324,9 +324,9 @@ BEGIN
                     "Button",BS_AUTOCHECKBOX | WS_TABSTOP,10,152,278,9
     CONTROL         "Oynatıma Ana Başlık'tan başla",IDC_CHECK3,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,10,164,220,9
     CONTROL         "Blu-ray: disk menüsünü göster (aksi halde ana filmi oynat)",IDC_CHECK_BD_MENU,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,10,176,278,9
-    CONTROL         "Blu-ray: let MPC-3D choose the subtitles (else follow the disc)",IDC_CHECK_BD_PLAYER_SUBS,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,10,188,278,9
-    CONTROL         "3D: use a file layout picked by hand also for the next files in which none is detected; keep the 3D subtitle choice",IDC_CHECK_STEREO3D_KEEP_SOURCE,"Button",BS_AUTOCHECKBOX | BS_TOP | BS_MULTILINE | WS_TABSTOP,10,200,278,18
-    GROUPBOX        "Frame packed 3D: video offset in ms (higher: the picture comes earlier)",IDC_STATIC,5,229,286,31
+    CONTROL         "Blu-ray: altyazıyı MPC-3D seçsin (yoksa diske uyulur)",IDC_CHECK_BD_PLAYER_SUBS,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,10,188,278,9
+    CONTROL         "3D: elle seçilen dosya düzenini, düzen algılanmayan sonraki dosyalarda da kullan; 3D altyazı seçimini koru",IDC_CHECK_STEREO3D_KEEP_SOURCE,"Button",BS_AUTOCHECKBOX | BS_TOP | BS_MULTILINE | WS_TABSTOP,10,200,278,18
+    GROUPBOX        "Çerçeve paketli 3D: video kaydırma, ms (yüksek: görüntü erken gelir)",IDC_STATIC,5,229,286,31
     LTEXT           "NVIDIA:",IDC_STATIC,10,243,34,8
     EDITTEXT        IDC_EDIT_3DOFFSET_NVIDIA,46,241,34,13,ES_RIGHT | ES_AUTOHSCROLL
     LTEXT           "AMD, Intel:",IDC_STATIC,94,243,44,8
@@ -1137,7 +1137,7 @@ BEGIN
     GROUPBOX        "Ayar yönetimi",IDC_STATIC,5,209,286,28
     PUSHBUTTON      "Sıfırla",IDC_RESET_SETTINGS,10,220,55,14
     PUSHBUTTON      "Ver",IDC_EXPORT_SETTINGS,73,220,55,14
-    PUSHBUTTON      "Hidden messages...",IDC_SHOW_MESSAGES,136,220,150,14
+    PUSHBUTTON      "Gizlenen iletiler...",IDC_SHOW_MESSAGES,136,220,150,14
 END
 
 IDD_TUNER_SCAN DIALOGEX 0, 0, 407, 246
@@ -1353,10 +1353,10 @@ END
 
 IDD_HIDDENMESSAGES DIALOGEX 0, 0, 260, 104
 STYLE DS_SETFONT | DS_MODALFRAME | WS_POPUP | WS_CAPTION | WS_SYSMENU
-CAPTION "Hidden messages"
+CAPTION "Gizlenen iletiler"
 FONT 8, "MS Shell Dlg", 400, 0, 0x1
 BEGIN
-    LTEXT           "Check the messages you want to see again:",IDC_STATIC,7,7,246,10
+    LTEXT           "Yeniden görmek istediğiniz iletileri işaretleyin:",IDC_STATIC,7,7,246,10
     CONTROL         "",IDC_LIST1,"SysListView32",LVS_REPORT | LVS_SINGLESEL | LVS_ALIGNLEFT | LVS_NOCOLUMNHEADER | WS_BORDER | WS_TABSTOP,7,20,246,56
     DEFPUSHBUTTON   "OK",IDOK,149,83,50,14
     PUSHBUTTON      "Cancel",IDCANCEL,203,83,50,14
@@ -1752,38 +1752,38 @@ BEGIN
             MENUITEM "Yarım Üst Alt",              ID_STEREO3D_HALFOVERUNDER
             MENUITEM "Üst Alt",                   ID_STEREO3D_OVERUNDER
             MENUITEM "Çerçeve paketli (NVIDIA 3D Vision)", ID_STEREO3D_FRAMEPACKED_NV
-            MENUITEM "Frame packed (custom 1920x2205 resolution)", ID_STEREO3D_FRAMEPACKED_CUSTOM
-            MENUITEM "Frame packed (AMD, Intel before 12th Gen)", ID_STEREO3D_FRAMEPACKED_WIN
-            MENUITEM "Side by side, full (3840x1080)", ID_STEREO3D_SBS_FULL
-            MENUITEM "Side by side, half (1920x1080)", ID_STEREO3D_SBS_HALF
+            MENUITEM "Çerçeve paketli (özel 1920x2205)", ID_STEREO3D_FRAMEPACKED_CUSTOM
+            MENUITEM "Çerçeve paketli (AMD, 12. Nesil öncesi Intel)", ID_STEREO3D_FRAMEPACKED_WIN
+            MENUITEM "Yan yana, tam (3840x1080)", ID_STEREO3D_SBS_FULL
+            MENUITEM "Yan yana, yarım (1920x1080)", ID_STEREO3D_SBS_HALF
             MENUITEM SEPARATOR
             MENUITEM "Sol/Sağ Değiştir",             ID_STEREO3D_SWAP_LEFTRIGHT
             MENUITEM SEPARATOR
-            POPUP "File layout (if not detected)"
+            POPUP "Dosya düzeni (algılanmazsa)"
             BEGIN
                 MENUITEM "Auto",                        ID_STEREO3D_SOURCE_AUTO
                 MENUITEM "2D",                          ID_STEREO3D_SOURCE_2D
-                MENUITEM "Side by side",                ID_STEREO3D_SOURCE_SBS
-                MENUITEM "Top-bottom",                  ID_STEREO3D_SOURCE_TB
+                MENUITEM "Yan yana",                ID_STEREO3D_SOURCE_SBS
+                MENUITEM "Üst-alt",                  ID_STEREO3D_SOURCE_TB
             END
             MENUITEM SEPARATOR
-            POPUP "3D subtitles"
+            POPUP "3D altyazı"
             BEGIN
                 MENUITEM "Auto",                        ID_STEREO3D_SUBS_AUTO
-                MENUITEM "Split per eye",               ID_STEREO3D_SUBS_SPLIT
-                MENUITEM "Left copy in both eyes",      ID_STEREO3D_SUBS_LEFT
-                MENUITEM "Whole in both eyes",          ID_STEREO3D_SUBS_WHOLE
+                MENUITEM "Göz başına böl",               ID_STEREO3D_SUBS_SPLIT
+                MENUITEM "İki gözde de sol kopya",      ID_STEREO3D_SUBS_LEFT
+                MENUITEM "İki gözde de tam",          ID_STEREO3D_SUBS_WHOLE
                 MENUITEM SEPARATOR
-                MENUITEM "Depth +",                     ID_STEREO3D_SUBS_DEPTH_INC
-                MENUITEM "Depth -",                     ID_STEREO3D_SUBS_DEPTH_DEC
+                MENUITEM "Derinlik +",                     ID_STEREO3D_SUBS_DEPTH_INC
+                MENUITEM "Derinlik -",                     ID_STEREO3D_SUBS_DEPTH_DEC
             END
             MENUITEM SEPARATOR
-            POPUP "Per-eye controls (full screen)"
+            POPUP "Göz başına denetimler (tam ekran)"
             BEGIN
                 MENUITEM "Auto",                         ID_STEREO3D_PEREYE_AUTO
-                MENUITEM "Side by side",                 ID_STEREO3D_PEREYE_SBS
-                MENUITEM "Over/under",                   ID_STEREO3D_PEREYE_TB
-                MENUITEM "Off",                          ID_STEREO3D_PEREYE_OFF
+                MENUITEM "Yan yana",                 ID_STEREO3D_PEREYE_SBS
+                MENUITEM "Üst/alt",                   ID_STEREO3D_PEREYE_TB
+                MENUITEM "Kapalı",                          ID_STEREO3D_PEREYE_OFF
             END
         END
         MENUITEM SEPARATOR
@@ -1965,38 +1965,38 @@ BEGIN
             MENUITEM "Yarım Üst Alt",              ID_STEREO3D_HALFOVERUNDER
             MENUITEM "Üst Alt",                   ID_STEREO3D_OVERUNDER
             MENUITEM "Çerçeve paketli (NVIDIA 3D Vision)", ID_STEREO3D_FRAMEPACKED_NV
-            MENUITEM "Frame packed (custom 1920x2205 resolution)", ID_STEREO3D_FRAMEPACKED_CUSTOM
-            MENUITEM "Frame packed (AMD, Intel before 12th Gen)", ID_STEREO3D_FRAMEPACKED_WIN
-            MENUITEM "Side by side, full (3840x1080)", ID_STEREO3D_SBS_FULL
-            MENUITEM "Side by side, half (1920x1080)", ID_STEREO3D_SBS_HALF
+            MENUITEM "Çerçeve paketli (özel 1920x2205)", ID_STEREO3D_FRAMEPACKED_CUSTOM
+            MENUITEM "Çerçeve paketli (AMD, 12. Nesil öncesi Intel)", ID_STEREO3D_FRAMEPACKED_WIN
+            MENUITEM "Yan yana, tam (3840x1080)", ID_STEREO3D_SBS_FULL
+            MENUITEM "Yan yana, yarım (1920x1080)", ID_STEREO3D_SBS_HALF
             MENUITEM SEPARATOR
             MENUITEM "Sol/Sağ Değiştir",             ID_STEREO3D_SWAP_LEFTRIGHT
             MENUITEM SEPARATOR
-            POPUP "File layout (if not detected)"
+            POPUP "Dosya düzeni (algılanmazsa)"
             BEGIN
                 MENUITEM "Auto",                        ID_STEREO3D_SOURCE_AUTO
                 MENUITEM "2D",                          ID_STEREO3D_SOURCE_2D
-                MENUITEM "Side by side",                ID_STEREO3D_SOURCE_SBS
-                MENUITEM "Top-bottom",                  ID_STEREO3D_SOURCE_TB
+                MENUITEM "Yan yana",                ID_STEREO3D_SOURCE_SBS
+                MENUITEM "Üst-alt",                  ID_STEREO3D_SOURCE_TB
             END
             MENUITEM SEPARATOR
-            POPUP "3D subtitles"
+            POPUP "3D altyazı"
             BEGIN
                 MENUITEM "Auto",                        ID_STEREO3D_SUBS_AUTO
-                MENUITEM "Split per eye",               ID_STEREO3D_SUBS_SPLIT
-                MENUITEM "Left copy in both eyes",      ID_STEREO3D_SUBS_LEFT
-                MENUITEM "Whole in both eyes",          ID_STEREO3D_SUBS_WHOLE
+                MENUITEM "Göz başına böl",               ID_STEREO3D_SUBS_SPLIT
+                MENUITEM "İki gözde de sol kopya",      ID_STEREO3D_SUBS_LEFT
+                MENUITEM "İki gözde de tam",          ID_STEREO3D_SUBS_WHOLE
                 MENUITEM SEPARATOR
-                MENUITEM "Depth +",                     ID_STEREO3D_SUBS_DEPTH_INC
-                MENUITEM "Depth -",                     ID_STEREO3D_SUBS_DEPTH_DEC
+                MENUITEM "Derinlik +",                     ID_STEREO3D_SUBS_DEPTH_INC
+                MENUITEM "Derinlik -",                     ID_STEREO3D_SUBS_DEPTH_DEC
             END
             MENUITEM SEPARATOR
-            POPUP "Per-eye controls (full screen)"
+            POPUP "Göz başına denetimler (tam ekran)"
             BEGIN
                 MENUITEM "Auto",                         ID_STEREO3D_PEREYE_AUTO
-                MENUITEM "Side by side",                 ID_STEREO3D_PEREYE_SBS
-                MENUITEM "Over/under",                   ID_STEREO3D_PEREYE_TB
-                MENUITEM "Off",                          ID_STEREO3D_PEREYE_OFF
+                MENUITEM "Yan yana",                 ID_STEREO3D_PEREYE_SBS
+                MENUITEM "Üst/alt",                   ID_STEREO3D_PEREYE_TB
+                MENUITEM "Kapalı",                          ID_STEREO3D_PEREYE_OFF
             END
         END
         MENUITEM SEPARATOR
@@ -2086,38 +2086,38 @@ BEGIN
                 MENUITEM "Yarım Üst Alt",              ID_STEREO3D_HALFOVERUNDER
                 MENUITEM "Üst Alt",                   ID_STEREO3D_OVERUNDER
                 MENUITEM "Çerçeve paketli (NVIDIA 3D Vision)", ID_STEREO3D_FRAMEPACKED_NV
-                MENUITEM "Frame packed (custom 1920x2205 resolution)", ID_STEREO3D_FRAMEPACKED_CUSTOM
-                MENUITEM "Frame packed (AMD, Intel before 12th Gen)", ID_STEREO3D_FRAMEPACKED_WIN
-                MENUITEM "Side by side, full (3840x1080)", ID_STEREO3D_SBS_FULL
-                MENUITEM "Side by side, half (1920x1080)", ID_STEREO3D_SBS_HALF
+                MENUITEM "Çerçeve paketli (özel 1920x2205)", ID_STEREO3D_FRAMEPACKED_CUSTOM
+                MENUITEM "Çerçeve paketli (AMD, 12. Nesil öncesi Intel)", ID_STEREO3D_FRAMEPACKED_WIN
+                MENUITEM "Yan yana, tam (3840x1080)", ID_STEREO3D_SBS_FULL
+                MENUITEM "Yan yana, yarım (1920x1080)", ID_STEREO3D_SBS_HALF
                 MENUITEM SEPARATOR
                 MENUITEM "Sol/Sağ Değiştir",             ID_STEREO3D_SWAP_LEFTRIGHT
                 MENUITEM SEPARATOR
-                POPUP "File layout (if not detected)"
+                POPUP "Dosya düzeni (algılanmazsa)"
                 BEGIN
                     MENUITEM "Auto",                        ID_STEREO3D_SOURCE_AUTO
                     MENUITEM "2D",                          ID_STEREO3D_SOURCE_2D
-                    MENUITEM "Side by side",                ID_STEREO3D_SOURCE_SBS
-                    MENUITEM "Top-bottom",                  ID_STEREO3D_SOURCE_TB
+                    MENUITEM "Yan yana",                ID_STEREO3D_SOURCE_SBS
+                    MENUITEM "Üst-alt",                  ID_STEREO3D_SOURCE_TB
                 END
                 MENUITEM SEPARATOR
-                POPUP "3D subtitles"
+                POPUP "3D altyazı"
                 BEGIN
                     MENUITEM "Auto",                        ID_STEREO3D_SUBS_AUTO
-                    MENUITEM "Split per eye",               ID_STEREO3D_SUBS_SPLIT
-                    MENUITEM "Left copy in both eyes",      ID_STEREO3D_SUBS_LEFT
-                    MENUITEM "Whole in both eyes",          ID_STEREO3D_SUBS_WHOLE
+                    MENUITEM "Göz başına böl",               ID_STEREO3D_SUBS_SPLIT
+                    MENUITEM "İki gözde de sol kopya",      ID_STEREO3D_SUBS_LEFT
+                    MENUITEM "İki gözde de tam",          ID_STEREO3D_SUBS_WHOLE
                     MENUITEM SEPARATOR
-                    MENUITEM "Depth +",                     ID_STEREO3D_SUBS_DEPTH_INC
-                    MENUITEM "Depth -",                     ID_STEREO3D_SUBS_DEPTH_DEC
+                    MENUITEM "Derinlik +",                     ID_STEREO3D_SUBS_DEPTH_INC
+                    MENUITEM "Derinlik -",                     ID_STEREO3D_SUBS_DEPTH_DEC
                 END
                 MENUITEM SEPARATOR
-                POPUP "Per-eye controls (full screen)"
+                POPUP "Göz başına denetimler (tam ekran)"
                 BEGIN
                     MENUITEM "Auto",                         ID_STEREO3D_PEREYE_AUTO
-                    MENUITEM "Side by side",                 ID_STEREO3D_PEREYE_SBS
-                    MENUITEM "Over/under",                   ID_STEREO3D_PEREYE_TB
-                    MENUITEM "Off",                          ID_STEREO3D_PEREYE_OFF
+                    MENUITEM "Yan yana",                 ID_STEREO3D_PEREYE_SBS
+                    MENUITEM "Üst/alt",                   ID_STEREO3D_PEREYE_TB
+                    MENUITEM "Kapalı",                          ID_STEREO3D_PEREYE_OFF
                 END
             END
             MENUITEM SEPARATOR
@@ -2196,38 +2196,38 @@ BEGIN
             MENUITEM "Yarım Üst Alt",              ID_STEREO3D_HALFOVERUNDER
             MENUITEM "Üst Alt",                   ID_STEREO3D_OVERUNDER
             MENUITEM "Çerçeve paketli (NVIDIA 3D Vision)", ID_STEREO3D_FRAMEPACKED_NV
-            MENUITEM "Frame packed (custom 1920x2205 resolution)", ID_STEREO3D_FRAMEPACKED_CUSTOM
-            MENUITEM "Frame packed (AMD, Intel before 12th Gen)", ID_STEREO3D_FRAMEPACKED_WIN
-            MENUITEM "Side by side, full (3840x1080)", ID_STEREO3D_SBS_FULL
-            MENUITEM "Side by side, half (1920x1080)", ID_STEREO3D_SBS_HALF
+            MENUITEM "Çerçeve paketli (özel 1920x2205)", ID_STEREO3D_FRAMEPACKED_CUSTOM
+            MENUITEM "Çerçeve paketli (AMD, 12. Nesil öncesi Intel)", ID_STEREO3D_FRAMEPACKED_WIN
+            MENUITEM "Yan yana, tam (3840x1080)", ID_STEREO3D_SBS_FULL
+            MENUITEM "Yan yana, yarım (1920x1080)", ID_STEREO3D_SBS_HALF
             MENUITEM SEPARATOR
             MENUITEM "Sol/Sağ Değiştir",             ID_STEREO3D_SWAP_LEFTRIGHT
             MENUITEM SEPARATOR
-            POPUP "File layout (if not detected)"
+            POPUP "Dosya düzeni (algılanmazsa)"
             BEGIN
                 MENUITEM "Auto",                        ID_STEREO3D_SOURCE_AUTO
                 MENUITEM "2D",                          ID_STEREO3D_SOURCE_2D
-                MENUITEM "Side by side",                ID_STEREO3D_SOURCE_SBS
-                MENUITEM "Top-bottom",                  ID_STEREO3D_SOURCE_TB
+                MENUITEM "Yan yana",                ID_STEREO3D_SOURCE_SBS
+                MENUITEM "Üst-alt",                  ID_STEREO3D_SOURCE_TB
             END
             MENUITEM SEPARATOR
-            POPUP "3D subtitles"
+            POPUP "3D altyazı"
             BEGIN
                 MENUITEM "Auto",                        ID_STEREO3D_SUBS_AUTO
-                MENUITEM "Split per eye",               ID_STEREO3D_SUBS_SPLIT
-                MENUITEM "Left copy in both eyes",      ID_STEREO3D_SUBS_LEFT
-                MENUITEM "Whole in both eyes",          ID_STEREO3D_SUBS_WHOLE
+                MENUITEM "Göz başına böl",               ID_STEREO3D_SUBS_SPLIT
+                MENUITEM "İki gözde de sol kopya",      ID_STEREO3D_SUBS_LEFT
+                MENUITEM "İki gözde de tam",          ID_STEREO3D_SUBS_WHOLE
                 MENUITEM SEPARATOR
-                MENUITEM "Depth +",                     ID_STEREO3D_SUBS_DEPTH_INC
-                MENUITEM "Depth -",                     ID_STEREO3D_SUBS_DEPTH_DEC
+                MENUITEM "Derinlik +",                     ID_STEREO3D_SUBS_DEPTH_INC
+                MENUITEM "Derinlik -",                     ID_STEREO3D_SUBS_DEPTH_DEC
             END
             MENUITEM SEPARATOR
-            POPUP "Per-eye controls (full screen)"
+            POPUP "Göz başına denetimler (tam ekran)"
             BEGIN
                 MENUITEM "Auto",                         ID_STEREO3D_PEREYE_AUTO
-                MENUITEM "Side by side",                 ID_STEREO3D_PEREYE_SBS
-                MENUITEM "Over/under",                   ID_STEREO3D_PEREYE_TB
-                MENUITEM "Off",                          ID_STEREO3D_PEREYE_OFF
+                MENUITEM "Yan yana",                 ID_STEREO3D_PEREYE_SBS
+                MENUITEM "Üst/alt",                   ID_STEREO3D_PEREYE_TB
+                MENUITEM "Kapalı",                          ID_STEREO3D_PEREYE_OFF
             END
         END
         MENUITEM SEPARATOR
@@ -3124,56 +3124,78 @@ BEGIN
     IDS_FRAMEPACKED_NO_DISPLAY_MODE "Çerçeve paketli 3D: 1920x1080 @ 23/24 Hz ekran modu kullanılamıyor"
     IDS_FRAMEPACKED_DISPLAY_MODE_FORMAT "Çerçeve paketli 3D (%s): 1920x1080 @ %s Hz"
     IDS_FRAMEPACKED_DISPLAY_MODE_FAILED "Çerçeve paketli 3D: 1920x1080 ekran modu ayarlanamadı"
-    IDS_FRAMEPACKED_STEP_ASIDE "Frame packed 3D needs 24 fps: this %s fps file is shown as it is (use your TV's 3D mode)"
+    IDS_FRAMEPACKED_STEP_ASIDE "Çerçeve paketli 3D için 24 fps gerekir: %s fps olan bu dosya olduğu gibi gösteriliyor (televizyonunuzun 3D modunu kullanın)"
     IDS_MENU3D_EMPTY "(boş)"
-    IDS_STEREO3D_SOURCE_SBS "3D source: side by side"
-    IDS_STEREO3D_SOURCE_TB "3D source: top-bottom"
-    IDS_STEREO3D_SOURCE_2D "3D source: 2D"
-    IDS_STEREO3D_SOURCE_AUTO_SBS "Auto (side by side)"
-    IDS_STEREO3D_SOURCE_AUTO_TB "Auto (top-bottom)"
-    IDS_STEREO3D_SOURCE_AUTO "Source: Auto"
-    IDS_STEREO3D_SUBS_AUTO_WHOLE "Auto (whole in both eyes)"
-    IDS_STEREO3D_SUBS_AUTO_PICTURE "Auto (decided for each subtitle picture)"
-    IDS_STEREO3D_SUBS_OSD_AUTO "3D subtitles: Auto"
-    IDS_STEREO3D_SUBS_OSD_WHOLE "3D subtitles: whole in both eyes"
-    IDS_STEREO3D_SUBS_OSD_SPLIT "3D subtitles: split per eye"
-    IDS_STEREO3D_SUBS_OSD_LEFT "3D subtitles: left copy in both eyes"
-    IDS_STEREO3D_SUBS_DEPTH_OSD "3D subtitle depth: %d"
-    IDS_STEREO3D_SUBS_DEPTH_OSD_ZERO "3D subtitle depth: 0 (at screen level)"
-    IDS_STEREO3D_AUTO_UNCONVERTED "unconverted"
-    IDS_AG_STEREO3D_SUBS_DEPTH_INC "3D subtitle depth +"
-    IDS_AG_STEREO3D_SUBS_DEPTH_DEC "3D subtitle depth -"
-    IDS_WINSTEREO_NOT_AVAILABLE "Windows 3D display modes are not available on this display: move the player to a display connected to AMD graphics, or to Intel graphics older than 12th Gen Core (Intel removed 3D display modes from 12th Gen on)"
+    IDS_STEREO3D_SOURCE_SBS "3D kaynak: yan yana"
+    IDS_STEREO3D_SOURCE_TB "3D kaynak: üst-alt"
+    IDS_STEREO3D_SOURCE_2D "3D kaynak: 2D"
+    IDS_STEREO3D_SOURCE_AUTO_SBS "Oto (yan yana)"
+    IDS_STEREO3D_SOURCE_AUTO_TB "Oto (üst-alt)"
+    IDS_STEREO3D_SOURCE_AUTO "Kaynak: Oto"
+    IDS_STEREO3D_SUBS_AUTO_WHOLE "Oto (iki gözde de tam)"
+    IDS_STEREO3D_SUBS_AUTO_PICTURE "Oto (her altyazı görüntüsü için karar verilir)"
+    IDS_STEREO3D_SUBS_OSD_AUTO "3D altyazı: Oto"
+    IDS_STEREO3D_SUBS_OSD_WHOLE "3D altyazı: iki gözde de tam"
+    IDS_STEREO3D_SUBS_OSD_SPLIT "3D altyazı: göz başına bölünmüş"
+    IDS_STEREO3D_SUBS_OSD_LEFT "3D altyazı: iki gözde de sol kopya"
+    IDS_STEREO3D_SUBS_DEPTH_OSD "3D altyazı derinliği: %d"
+    IDS_STEREO3D_SUBS_DEPTH_OSD_ZERO "3D altyazı derinliği: 0 (ekran düzeyinde)"
+    IDS_STEREO3D_AUTO_UNCONVERTED "dönüştürülmeden"
+    IDS_AG_STEREO3D_SUBS_DEPTH_INC "3D altyazı derinliği +"
+    IDS_AG_STEREO3D_SUBS_DEPTH_DEC "3D altyazı derinliği -"
+    IDS_WINSTEREO_NOT_AVAILABLE "Windows 3D görüntü modları bu ekranda kullanılamıyor: oynatıcıyı AMD grafiklerine veya 12. Nesil Core öncesi Intel grafiklerine bağlı bir ekrana taşıyın (Intel 12. Nesilden itibaren 3D görüntü modlarını kaldırdı)"
     IDS_NV3D_NOT_AVAILABLE  "NVIDIA çerçeve paketli 3D bu ekranda kullanılamıyor: oynatıcıyı NVIDIA kartına bağlı bir ekrana taşıyın"
     IDS_NV3D_FAILED         "NVIDIA 3D başlamadı. Tam ekrandan çıkın ve yeniden tam ekrana geçin."
-    IDS_BORDERLESS_MOVE_TITLE "These programs may be moved to your other display"
-    IDS_BORDERLESS_MOVE_TEXT "%s\n\nThey run as administrator, so MPC-3D cannot move them back. To prevent this, place your other display to the left of this one: Settings > System > Display."
-    IDS_HIDDENMSG_BORDERLESS_MOVE "Administrator programs that Borderless 3D may move"
+    IDS_BORDERLESS_MOVE_TITLE "Bu programlar diğer ekranınıza taşınabilir"
+    IDS_BORDERLESS_MOVE_TEXT "%s\n\nYönetici olarak çalıştıkları için MPC-3D onları geri taşıyamaz. Bunu önlemek için diğer ekranınızı bu ekranın soluna yerleştirin: Ayarlar > Sistem > Ekran."
+    IDS_HIDDENMSG_BORDERLESS_MOVE "Çerçevesiz 3D'nin taşıyabileceği yönetici programları"
+    IDS_VDF_MVC_GROUP "3D Blu-ray (MVC 3D)"
+    IDS_VDF_MVC_HW "Intel donanım kod çözmeyi kullan (yalnızca Intel grafikleri)"
+    IDS_VDF_MVC_HW_NOTE "Kapalı: yazılım kod çözücü kullanılır (önerilir). Değişiklik açacağınız sonraki dosyada uygulanır."
+    IDS_VDF_MVC_HW_WARNING "Intel'in donanım kod çözücüsü, 3D Blu-ray diskleri ve MVC dosyalarında oynatıcının donmasına neden olabilir, örneğin 3D tam ekrandan çıkarken.\n\nBu olursa bu onay kutusunu yeniden temizleyin: o zaman yazılım kod çözücü kullanılır.\n\nYine de Intel donanım kod çözme kullanılsın mı?"
+    IDS_NVSETUP_TITLE "NVIDIA 3D kurulumu tamamlanmamış"
+    IDS_NVSETUP_VISION_OK "NVIDIA 3D Vision: yüklü"
+    IDS_NVSETUP_VISION_MISSING "NVIDIA 3D Vision: eksik"
+    IDS_NVSETUP_SETTINGS_OK "MPC-3D için sürücü ayarları: yüklü"
+    IDS_NVSETUP_SETTINGS_MISSING "MPC-3D için sürücü ayarları: eksik"
+    IDS_NVSETUP_VISION_TEXT "3D Vision olmadan televizyon 3D'ye geçmez. Yeni NVIDIA sürücüleri artık içermiyor, ancak ekleyebilirsiniz. Yardım nasıl yapılacağını gösterir."
+    IDS_NVSETUP_SETTINGS_TEXT "Sürücü ayarları olmadan 3D yalnızca özel tam ekranda mümkündür, çerçevesiz modda değil. MPC-3D bunları şimdi ekleyebilir: Windows yönetici izni ister ve MPC-3D yeniden başlar."
+    IDS_NVSETUP_ADD "Sürücü ayarlarını ekle"
+    IDS_NVSETUP_FAILED "Sürücü ayarları eklenemedi (hata %d)."
+    IDS_NVSETUP_LINK "NVIDIA 3D nasıl kurulur"
+    IDS_HIDDENMSG_NVSETUP "NVIDIA 3D kurulumu tamamlanmamış"
+    IDS_UPDATE_BOX_TITLE "MPC-3D'nin yeni bir sürümü var"
+    IDS_UPDATE_BOX_TEXT "MPC-3D %s kullanıma sunuldu. Sizdeki sürüm: %s."
+    IDS_UPDATE_DOWNLOAD "İndirme Sayfasına Git"
+    IDS_UPDATE_SKIP "Bu Sürümü Atla"
+    IDS_UPDATE_LATER "Sonra Hatırlat"
+    IDS_UPDATE_TURNOFF "Otomatik güncelleme denetimini kapat"
+    IDS_UPDATE_OSD "MPC-3D %s kullanıma sunuldu. Almak için: Yardım > Güncellemeleri Kontrol Et"
     IDS_WINSTEREO_MODE_FORMAT "Windows Stereo (%s): %dx%d @ %s Hz"
-    IDS_WINSTEREO_SELECTED "3D: Frame packed (Windows stereo)"
-    IDS_WINSTEREO_ELEVATED  "These programs on this display are maximized and run as administrator: %s\n\nWhen frame-packed 3D switches the display mode to Exclusive Full Screen, Windows moves their maximized windows to another display, and it does not let MPC-3D put windows of administrator programs back. To avoid this, start them normally (not as administrator), or move them to another display."
-    IDS_WINSTEREO_ELEVATED_CONTINUE "Continue anyway"
-    IDS_WINSTEREO_ELEVATED_CANCEL "Cancel"
-    IDS_AMDSOUND_TITLE      "AMD's HDMI sound could crash this PC"
-    IDS_AMDSOUND_TEXT       "If the TV or AV receiver is switched off while AMD's HDMI sound is on, Windows can crash with a blue screen. You are not using that sound output now, so you can turn it off."
-    IDS_AMDSOUND_LINK       "How to turn it off"
-    IDS_AMDSOUND_DONTSHOW   "Don't show this again"
-    IDS_AMDSOUND_CONTINUE   "Continue"
-    IDS_AMDSCREEN_TITLE     "3D may stutter with your screens"
-    IDS_AMDSCREEN_TEXT      "Windows keeps time with another screen, not with this one, so the 3D picture can jump."
-    IDS_AMDSCREEN_LINK      "More info"
-    IDS_AMDSCREEN_REMEMBER  "Remember my choice"
-    IDS_AMDSCREEN_BORDERLESS "Borderless\nYou can use your other screens during the 3D. Smooth after a one-time change to Windows (see More info)."
-    IDS_AMDSCREEN_EXCLUSIVE "Exclusive\nNo change to Windows. The 3D ends when you switch to another program. MPC-3D restarts once."
-    IDS_AMDSCREEN_BORDERLESS_MAIN "Set up Borderless (recommended)\nOpens the help, which shows both steps."
-    IDS_AMDSCREEN_MAIN_TITLE "Borderless 3D is better, but it only works on your main display"
-    IDS_AMDSCREEN_MAIN_TEXT "With Borderless, the 3D keeps playing while you use your other displays.\n\nTo use it:\n1. Make this 3D display your main display: Settings > System > Display > Multiple displays > Make this my main display.\n2. Add one registry entry and restart Windows, so that the 3D is smooth. More info shows the exact command."
-    IDS_AMDSCREEN_MAIN_DONE " (Already done on this PC.)"
-    IDS_AMDSCREEN_EXCLUSIVE_NOW "Use Exclusive\nThe 3D ends when you switch to another program. MPC-3D restarts once."
-    IDS_WINSTEREO_FAILED    "Windows did not start 3D full screen. Leave full screen and go to full screen again."
-    IDS_HIDDENMSG_BORDERLESS "Borderless or Exclusive 3D (your remembered choice: Borderless)"
-    IDS_HIDDENMSG_EXCLUSIVE "Borderless or Exclusive 3D (your remembered choice: Exclusive)"
-    IDS_HIDDENMSG_ELEVATED  "Administrator programs that Exclusive 3D would move"
+    IDS_WINSTEREO_SELECTED "3D: Çerçeve paketli (Windows stereo)"
+    IDS_WINSTEREO_ELEVATED  "Bu ekrandaki şu programlar ekranı kaplamış durumda ve yönetici olarak çalışıyor: %s\n\nÇerçeve paketli 3D görüntü modunu Özel Tam Ekrana geçirdiğinde Windows bunların ekranı kaplayan pencerelerini başka bir ekrana taşır ve MPC-3D'nin yönetici programlarının pencerelerini geri koymasına izin vermez. Bunu önlemek için onları normal olarak (yönetici olarak değil) başlatın veya başka bir ekrana taşıyın."
+    IDS_WINSTEREO_ELEVATED_CONTINUE "Yine de devam et"
+    IDS_WINSTEREO_ELEVATED_CANCEL "İptal"
+    IDS_AMDSOUND_TITLE      "AMD'nin HDMI sesi bu bilgisayarı çökertebilir"
+    IDS_AMDSOUND_TEXT       "AMD'nin HDMI sesi açıkken televizyon veya AV alıcısı kapatılırsa Windows mavi ekranla çökebilir. Şu anda bu ses çıkışını kullanmıyorsunuz, bu yüzden kapatabilirsiniz."
+    IDS_AMDSOUND_LINK       "Nasıl kapatılır"
+    IDS_AMDSOUND_DONTSHOW   "Bunu bir daha gösterme"
+    IDS_AMDSOUND_CONTINUE   "Devam"
+    IDS_AMDSCREEN_TITLE     "Ekranlarınızla 3D takılabilir"
+    IDS_AMDSCREEN_TEXT      "Windows zamanlamayı bu ekrana göre değil başka bir ekrana göre yapıyor, bu yüzden 3D görüntü sıçrayabilir."
+    IDS_AMDSCREEN_LINK      "Daha fazla bilgi"
+    IDS_AMDSCREEN_REMEMBER  "Seçimimi hatırla"
+    IDS_AMDSCREEN_BORDERLESS "Çerçevesiz\n3D sırasında diğer ekranlarınızı kullanabilirsiniz. Windows'ta bir kerelik değişiklikten sonra akıcıdır (bkz. Daha fazla bilgi)."
+    IDS_AMDSCREEN_EXCLUSIVE "Özel\nWindows'ta değişiklik gerekmez. Başka bir programa geçtiğinizde 3D sona erer. MPC-3D bir kez yeniden başlar."
+    IDS_AMDSCREEN_BORDERLESS_MAIN "Çerçevesiz'i kur (önerilir)\nHer iki adımı gösteren yardımı açar."
+    IDS_AMDSCREEN_MAIN_TITLE "Çerçevesiz 3D daha iyidir, ancak yalnızca ana ekranda çalışır"
+    IDS_AMDSCREEN_MAIN_TEXT "Çerçevesiz modda, diğer ekranlarınızı kullanırken 3D oynamaya devam eder.\n\nKullanmak için:\n1. Bu 3D ekranı ana ekranınız yapın: Ayarlar > Sistem > Ekran > Birden çok ekran > Bunu ana ekranım yap.\n2. 3D'nin akıcı olması için kayıt defterine bir girdi ekleyin ve Windows'u yeniden başlatın. Tam komutu Daha fazla bilgi gösterir."
+    IDS_AMDSCREEN_MAIN_DONE " (Bu bilgisayarda zaten yapılmış.)"
+    IDS_AMDSCREEN_EXCLUSIVE_NOW "Özel'i kullan\nBaşka bir programa geçtiğinizde 3D sona erer. MPC-3D bir kez yeniden başlar."
+    IDS_WINSTEREO_FAILED    "Windows 3D tam ekranı başlatmadı. Tam ekrandan çıkıp yeniden tam ekrana geçin."
+    IDS_HIDDENMSG_BORDERLESS "Çerçevesiz veya Özel 3D (hatırlanan seçiminiz: Çerçevesiz)"
+    IDS_HIDDENMSG_EXCLUSIVE "Çerçevesiz veya Özel 3D (hatırlanan seçiminiz: Özel)"
+    IDS_HIDDENMSG_ELEVATED  "Özel 3D'nin taşıyacağı yönetici programları"
 END
 
 STRINGTABLE

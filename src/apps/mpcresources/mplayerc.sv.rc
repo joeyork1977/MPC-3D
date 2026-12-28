@@ -324,9 +324,9 @@ BEGIN
                     "Button",BS_AUTOCHECKBOX | WS_TABSTOP,10,152,278,9
     CONTROL         "Start playback from Main Title",IDC_CHECK3,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,10,164,220,9
     CONTROL         "Blu-ray: visa skivmenyn (annars spela huvudfilmen)",IDC_CHECK_BD_MENU,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,10,176,278,9
-    CONTROL         "Blu-ray: let MPC-3D choose the subtitles (else follow the disc)",IDC_CHECK_BD_PLAYER_SUBS,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,10,188,278,9
-    CONTROL         "3D: use a file layout picked by hand also for the next files in which none is detected; keep the 3D subtitle choice",IDC_CHECK_STEREO3D_KEEP_SOURCE,"Button",BS_AUTOCHECKBOX | BS_TOP | BS_MULTILINE | WS_TABSTOP,10,200,278,18
-    GROUPBOX        "Frame packed 3D: video offset in ms (higher: the picture comes earlier)",IDC_STATIC,5,229,286,31
+    CONTROL         "Blu-ray: låt MPC-3D välja undertexter (annars följs skivan)",IDC_CHECK_BD_PLAYER_SUBS,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,10,188,278,9
+    CONTROL         "3D: använd en manuellt vald fillayout även för nästa filer där ingen identifieras; behåll valet för 3D-undertexter",IDC_CHECK_STEREO3D_KEEP_SOURCE,"Button",BS_AUTOCHECKBOX | BS_TOP | BS_MULTILINE | WS_TABSTOP,10,200,278,18
+    GROUPBOX        "Bildrutepackad 3D: videoförskjutning i ms (högre: bilden kommer tidigare)",IDC_STATIC,5,229,286,31
     LTEXT           "NVIDIA:",IDC_STATIC,10,243,34,8
     EDITTEXT        IDC_EDIT_3DOFFSET_NVIDIA,46,241,34,13,ES_RIGHT | ES_AUTOHSCROLL
     LTEXT           "AMD, Intel:",IDC_STATIC,94,243,44,8
@@ -1128,16 +1128,16 @@ BEGIN
     CONTROL         "Enable MiniDump",IDC_CHECK2,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,7,137,184,9
     LTEXT           "FFmpeg executable file:",IDC_STATIC,7,152,104,8
     COMBOBOX        IDC_COMBO1,113,150,170,30,CBS_DROPDOWN | CBS_AUTOHSCROLL | WS_VSCROLL | WS_TABSTOP
-    GROUPBOX        "Update check",IDC_STATIC,5,167,286,40
-    CONTROL         "Enable automatic update check",IDC_CHECK3,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,10,179,250,9
-    LTEXT           "Delay between each check:",IDC_STATIC5,10,192,110,8
+    GROUPBOX        "Uppdateringskontroll",IDC_STATIC,5,167,286,40
+    CONTROL         "Sök efter uppdateringar automatiskt",IDC_CHECK3,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,10,179,250,9
+    LTEXT           "Tid mellan kontroller:",IDC_STATIC5,10,192,110,8
     EDITTEXT        IDC_EDIT4,120,190,30,13,ES_CENTER | ES_AUTOHSCROLL | ES_NUMBER
     CONTROL         "",IDC_SPIN1,"msctls_updown32",UDS_SETBUDDYINT | UDS_ALIGNRIGHT | UDS_AUTOBUDDY | UDS_ARROWKEYS | UDS_NOTHOUSANDS | UDS_HOTTRACK,140,190,13,14
-    LTEXT           "day(s)",IDC_STATIC6,155,192,50,8
+    LTEXT           "dagar",IDC_STATIC6,155,192,50,8
     GROUPBOX        "Settings management",IDC_STATIC,5,209,286,28
     PUSHBUTTON      "Reset",IDC_RESET_SETTINGS,10,220,55,14
     PUSHBUTTON      "Export",IDC_EXPORT_SETTINGS,73,220,55,14
-    PUSHBUTTON      "Hidden messages...",IDC_SHOW_MESSAGES,136,220,150,14
+    PUSHBUTTON      "Dolda meddelanden...",IDC_SHOW_MESSAGES,136,220,150,14
 END
 
 IDD_TUNER_SCAN DIALOGEX 0, 0, 407, 246
@@ -1353,10 +1353,10 @@ END
 
 IDD_HIDDENMESSAGES DIALOGEX 0, 0, 260, 104
 STYLE DS_SETFONT | DS_MODALFRAME | WS_POPUP | WS_CAPTION | WS_SYSMENU
-CAPTION "Hidden messages"
+CAPTION "Dolda meddelanden"
 FONT 8, "MS Shell Dlg", 400, 0, 0x1
 BEGIN
-    LTEXT           "Check the messages you want to see again:",IDC_STATIC,7,7,246,10
+    LTEXT           "Markera de meddelanden du vill se igen:",IDC_STATIC,7,7,246,10
     CONTROL         "",IDC_LIST1,"SysListView32",LVS_REPORT | LVS_SINGLESEL | LVS_ALIGNLEFT | LVS_NOCOLUMNHEADER | WS_BORDER | WS_TABSTOP,7,20,246,56
     DEFPUSHBUTTON   "OK",IDOK,149,83,50,14
     PUSHBUTTON      "Cancel",IDCANCEL,203,83,50,14
@@ -1752,38 +1752,38 @@ BEGIN
             MENUITEM "Half OverUnder",              ID_STEREO3D_HALFOVERUNDER
             MENUITEM "OverUnder",                   ID_STEREO3D_OVERUNDER
             MENUITEM "Bildrutepackad (NVIDIA 3D Vision)", ID_STEREO3D_FRAMEPACKED_NV
-            MENUITEM "Frame packed (custom 1920x2205 resolution)", ID_STEREO3D_FRAMEPACKED_CUSTOM
-            MENUITEM "Frame packed (AMD, Intel before 12th Gen)", ID_STEREO3D_FRAMEPACKED_WIN
-            MENUITEM "Side by side, full (3840x1080)", ID_STEREO3D_SBS_FULL
-            MENUITEM "Side by side, half (1920x1080)", ID_STEREO3D_SBS_HALF
+            MENUITEM "Bildrutepackad (egen upplösning 1920x2205)", ID_STEREO3D_FRAMEPACKED_CUSTOM
+            MENUITEM "Bildrutepackad (AMD, Intel före 12:e gen.)", ID_STEREO3D_FRAMEPACKED_WIN
+            MENUITEM "Sida vid sida, full (3840x1080)", ID_STEREO3D_SBS_FULL
+            MENUITEM "Sida vid sida, halv (1920x1080)", ID_STEREO3D_SBS_HALF
             MENUITEM SEPARATOR
             MENUITEM "Swap Left/Right",             ID_STEREO3D_SWAP_LEFTRIGHT
             MENUITEM SEPARATOR
-            POPUP "File layout (if not detected)"
+            POPUP "Fillayout (om den ej identifieras)"
             BEGIN
                 MENUITEM "Auto",                        ID_STEREO3D_SOURCE_AUTO
                 MENUITEM "2D",                          ID_STEREO3D_SOURCE_2D
-                MENUITEM "Side by side",                ID_STEREO3D_SOURCE_SBS
-                MENUITEM "Top-bottom",                  ID_STEREO3D_SOURCE_TB
+                MENUITEM "Sida vid sida",                ID_STEREO3D_SOURCE_SBS
+                MENUITEM "Över-under",                  ID_STEREO3D_SOURCE_TB
             END
             MENUITEM SEPARATOR
-            POPUP "3D subtitles"
+            POPUP "3D-undertexter"
             BEGIN
                 MENUITEM "Auto",                        ID_STEREO3D_SUBS_AUTO
-                MENUITEM "Split per eye",               ID_STEREO3D_SUBS_SPLIT
-                MENUITEM "Left copy in both eyes",      ID_STEREO3D_SUBS_LEFT
-                MENUITEM "Whole in both eyes",          ID_STEREO3D_SUBS_WHOLE
+                MENUITEM "Dela per öga",               ID_STEREO3D_SUBS_SPLIT
+                MENUITEM "Vänstra kopian i båda ögonen",      ID_STEREO3D_SUBS_LEFT
+                MENUITEM "Hela i båda ögonen",          ID_STEREO3D_SUBS_WHOLE
                 MENUITEM SEPARATOR
-                MENUITEM "Depth +",                     ID_STEREO3D_SUBS_DEPTH_INC
-                MENUITEM "Depth -",                     ID_STEREO3D_SUBS_DEPTH_DEC
+                MENUITEM "Djup +",                     ID_STEREO3D_SUBS_DEPTH_INC
+                MENUITEM "Djup -",                     ID_STEREO3D_SUBS_DEPTH_DEC
             END
             MENUITEM SEPARATOR
-            POPUP "Per-eye controls (full screen)"
+            POPUP "Kontroller per öga (helskärm)"
             BEGIN
                 MENUITEM "Auto",                         ID_STEREO3D_PEREYE_AUTO
-                MENUITEM "Side by side",                 ID_STEREO3D_PEREYE_SBS
-                MENUITEM "Over/under",                   ID_STEREO3D_PEREYE_TB
-                MENUITEM "Off",                          ID_STEREO3D_PEREYE_OFF
+                MENUITEM "Sida vid sida",                 ID_STEREO3D_PEREYE_SBS
+                MENUITEM "Över/under",                   ID_STEREO3D_PEREYE_TB
+                MENUITEM "Av",                          ID_STEREO3D_PEREYE_OFF
             END
         END
         MENUITEM SEPARATOR
@@ -1835,7 +1835,7 @@ BEGIN
     POPUP "&Hjälp"
     BEGIN
         MENUITEM "Hemsida",                     ID_HELP_HOMEPAGE
-        MENUITEM "Check for &updates",          ID_HELP_CHECKFORUPDATE
+        MENUITEM "Sök efter &uppdateringar",          ID_HELP_CHECKFORUPDATE
         MENUITEM "Kommandolinje parametrar",    ID_HELP_SHOWCOMMANDLINESWITCHES
         MENUITEM "Download &Toolbar Images",    ID_HELP_TOOLBARIMAGES
         MENUITEM SEPARATOR
@@ -1965,38 +1965,38 @@ BEGIN
             MENUITEM "Half OverUnder",              ID_STEREO3D_HALFOVERUNDER
             MENUITEM "OverUnder",                   ID_STEREO3D_OVERUNDER
             MENUITEM "Bildrutepackad (NVIDIA 3D Vision)", ID_STEREO3D_FRAMEPACKED_NV
-            MENUITEM "Frame packed (custom 1920x2205 resolution)", ID_STEREO3D_FRAMEPACKED_CUSTOM
-            MENUITEM "Frame packed (AMD, Intel before 12th Gen)", ID_STEREO3D_FRAMEPACKED_WIN
-            MENUITEM "Side by side, full (3840x1080)", ID_STEREO3D_SBS_FULL
-            MENUITEM "Side by side, half (1920x1080)", ID_STEREO3D_SBS_HALF
+            MENUITEM "Bildrutepackad (egen upplösning 1920x2205)", ID_STEREO3D_FRAMEPACKED_CUSTOM
+            MENUITEM "Bildrutepackad (AMD, Intel före 12:e gen.)", ID_STEREO3D_FRAMEPACKED_WIN
+            MENUITEM "Sida vid sida, full (3840x1080)", ID_STEREO3D_SBS_FULL
+            MENUITEM "Sida vid sida, halv (1920x1080)", ID_STEREO3D_SBS_HALF
             MENUITEM SEPARATOR
             MENUITEM "Swap Left/Right",             ID_STEREO3D_SWAP_LEFTRIGHT
             MENUITEM SEPARATOR
-            POPUP "File layout (if not detected)"
+            POPUP "Fillayout (om den ej identifieras)"
             BEGIN
                 MENUITEM "Auto",                        ID_STEREO3D_SOURCE_AUTO
                 MENUITEM "2D",                          ID_STEREO3D_SOURCE_2D
-                MENUITEM "Side by side",                ID_STEREO3D_SOURCE_SBS
-                MENUITEM "Top-bottom",                  ID_STEREO3D_SOURCE_TB
+                MENUITEM "Sida vid sida",                ID_STEREO3D_SOURCE_SBS
+                MENUITEM "Över-under",                  ID_STEREO3D_SOURCE_TB
             END
             MENUITEM SEPARATOR
-            POPUP "3D subtitles"
+            POPUP "3D-undertexter"
             BEGIN
                 MENUITEM "Auto",                        ID_STEREO3D_SUBS_AUTO
-                MENUITEM "Split per eye",               ID_STEREO3D_SUBS_SPLIT
-                MENUITEM "Left copy in both eyes",      ID_STEREO3D_SUBS_LEFT
-                MENUITEM "Whole in both eyes",          ID_STEREO3D_SUBS_WHOLE
+                MENUITEM "Dela per öga",               ID_STEREO3D_SUBS_SPLIT
+                MENUITEM "Vänstra kopian i båda ögonen",      ID_STEREO3D_SUBS_LEFT
+                MENUITEM "Hela i båda ögonen",          ID_STEREO3D_SUBS_WHOLE
                 MENUITEM SEPARATOR
-                MENUITEM "Depth +",                     ID_STEREO3D_SUBS_DEPTH_INC
-                MENUITEM "Depth -",                     ID_STEREO3D_SUBS_DEPTH_DEC
+                MENUITEM "Djup +",                     ID_STEREO3D_SUBS_DEPTH_INC
+                MENUITEM "Djup -",                     ID_STEREO3D_SUBS_DEPTH_DEC
             END
             MENUITEM SEPARATOR
-            POPUP "Per-eye controls (full screen)"
+            POPUP "Kontroller per öga (helskärm)"
             BEGIN
                 MENUITEM "Auto",                         ID_STEREO3D_PEREYE_AUTO
-                MENUITEM "Side by side",                 ID_STEREO3D_PEREYE_SBS
-                MENUITEM "Over/under",                   ID_STEREO3D_PEREYE_TB
-                MENUITEM "Off",                          ID_STEREO3D_PEREYE_OFF
+                MENUITEM "Sida vid sida",                 ID_STEREO3D_PEREYE_SBS
+                MENUITEM "Över/under",                   ID_STEREO3D_PEREYE_TB
+                MENUITEM "Av",                          ID_STEREO3D_PEREYE_OFF
             END
         END
         MENUITEM SEPARATOR
@@ -2086,38 +2086,38 @@ BEGIN
                 MENUITEM "Half OverUnder",              ID_STEREO3D_HALFOVERUNDER
                 MENUITEM "OverUnder",                   ID_STEREO3D_OVERUNDER
                 MENUITEM "Bildrutepackad (NVIDIA 3D Vision)", ID_STEREO3D_FRAMEPACKED_NV
-                MENUITEM "Frame packed (custom 1920x2205 resolution)", ID_STEREO3D_FRAMEPACKED_CUSTOM
-                MENUITEM "Frame packed (AMD, Intel before 12th Gen)", ID_STEREO3D_FRAMEPACKED_WIN
-                MENUITEM "Side by side, full (3840x1080)", ID_STEREO3D_SBS_FULL
-                MENUITEM "Side by side, half (1920x1080)", ID_STEREO3D_SBS_HALF
+                MENUITEM "Bildrutepackad (egen upplösning 1920x2205)", ID_STEREO3D_FRAMEPACKED_CUSTOM
+                MENUITEM "Bildrutepackad (AMD, Intel före 12:e gen.)", ID_STEREO3D_FRAMEPACKED_WIN
+                MENUITEM "Sida vid sida, full (3840x1080)", ID_STEREO3D_SBS_FULL
+                MENUITEM "Sida vid sida, halv (1920x1080)", ID_STEREO3D_SBS_HALF
                 MENUITEM SEPARATOR
                 MENUITEM "Swap Left/Right",             ID_STEREO3D_SWAP_LEFTRIGHT
                 MENUITEM SEPARATOR
-                POPUP "File layout (if not detected)"
+                POPUP "Fillayout (om den ej identifieras)"
                 BEGIN
                     MENUITEM "Auto",                        ID_STEREO3D_SOURCE_AUTO
                     MENUITEM "2D",                          ID_STEREO3D_SOURCE_2D
-                    MENUITEM "Side by side",                ID_STEREO3D_SOURCE_SBS
-                    MENUITEM "Top-bottom",                  ID_STEREO3D_SOURCE_TB
+                    MENUITEM "Sida vid sida",                ID_STEREO3D_SOURCE_SBS
+                    MENUITEM "Över-under",                  ID_STEREO3D_SOURCE_TB
                 END
                 MENUITEM SEPARATOR
-                POPUP "3D subtitles"
+                POPUP "3D-undertexter"
                 BEGIN
                     MENUITEM "Auto",                        ID_STEREO3D_SUBS_AUTO
-                    MENUITEM "Split per eye",               ID_STEREO3D_SUBS_SPLIT
-                    MENUITEM "Left copy in both eyes",      ID_STEREO3D_SUBS_LEFT
-                    MENUITEM "Whole in both eyes",          ID_STEREO3D_SUBS_WHOLE
+                    MENUITEM "Dela per öga",               ID_STEREO3D_SUBS_SPLIT
+                    MENUITEM "Vänstra kopian i båda ögonen",      ID_STEREO3D_SUBS_LEFT
+                    MENUITEM "Hela i båda ögonen",          ID_STEREO3D_SUBS_WHOLE
                     MENUITEM SEPARATOR
-                    MENUITEM "Depth +",                     ID_STEREO3D_SUBS_DEPTH_INC
-                    MENUITEM "Depth -",                     ID_STEREO3D_SUBS_DEPTH_DEC
+                    MENUITEM "Djup +",                     ID_STEREO3D_SUBS_DEPTH_INC
+                    MENUITEM "Djup -",                     ID_STEREO3D_SUBS_DEPTH_DEC
                 END
                 MENUITEM SEPARATOR
-                POPUP "Per-eye controls (full screen)"
+                POPUP "Kontroller per öga (helskärm)"
                 BEGIN
                     MENUITEM "Auto",                         ID_STEREO3D_PEREYE_AUTO
-                    MENUITEM "Side by side",                 ID_STEREO3D_PEREYE_SBS
-                    MENUITEM "Over/under",                   ID_STEREO3D_PEREYE_TB
-                    MENUITEM "Off",                          ID_STEREO3D_PEREYE_OFF
+                    MENUITEM "Sida vid sida",                 ID_STEREO3D_PEREYE_SBS
+                    MENUITEM "Över/under",                   ID_STEREO3D_PEREYE_TB
+                    MENUITEM "Av",                          ID_STEREO3D_PEREYE_OFF
                 END
             END
             MENUITEM SEPARATOR
@@ -2154,7 +2154,7 @@ BEGIN
         POPUP "&Hjälp"
         BEGIN
             MENUITEM "Hemsida",                     ID_HELP_HOMEPAGE
-            MENUITEM "Check for &updates",          ID_HELP_CHECKFORUPDATE
+            MENUITEM "Sök efter &uppdateringar",          ID_HELP_CHECKFORUPDATE
             MENUITEM "Kommandolinje parametrar",    ID_HELP_SHOWCOMMANDLINESWITCHES
             MENUITEM SEPARATOR
             MENUITEM "&Om...",                      ID_HELP_ABOUT
@@ -2196,38 +2196,38 @@ BEGIN
             MENUITEM "Half OverUnder",              ID_STEREO3D_HALFOVERUNDER
             MENUITEM "OverUnder",                   ID_STEREO3D_OVERUNDER
             MENUITEM "Bildrutepackad (NVIDIA 3D Vision)", ID_STEREO3D_FRAMEPACKED_NV
-            MENUITEM "Frame packed (custom 1920x2205 resolution)", ID_STEREO3D_FRAMEPACKED_CUSTOM
-            MENUITEM "Frame packed (AMD, Intel before 12th Gen)", ID_STEREO3D_FRAMEPACKED_WIN
-            MENUITEM "Side by side, full (3840x1080)", ID_STEREO3D_SBS_FULL
-            MENUITEM "Side by side, half (1920x1080)", ID_STEREO3D_SBS_HALF
+            MENUITEM "Bildrutepackad (egen upplösning 1920x2205)", ID_STEREO3D_FRAMEPACKED_CUSTOM
+            MENUITEM "Bildrutepackad (AMD, Intel före 12:e gen.)", ID_STEREO3D_FRAMEPACKED_WIN
+            MENUITEM "Sida vid sida, full (3840x1080)", ID_STEREO3D_SBS_FULL
+            MENUITEM "Sida vid sida, halv (1920x1080)", ID_STEREO3D_SBS_HALF
             MENUITEM SEPARATOR
             MENUITEM "Swap Left/Right",             ID_STEREO3D_SWAP_LEFTRIGHT
             MENUITEM SEPARATOR
-            POPUP "File layout (if not detected)"
+            POPUP "Fillayout (om den ej identifieras)"
             BEGIN
                 MENUITEM "Auto",                        ID_STEREO3D_SOURCE_AUTO
                 MENUITEM "2D",                          ID_STEREO3D_SOURCE_2D
-                MENUITEM "Side by side",                ID_STEREO3D_SOURCE_SBS
-                MENUITEM "Top-bottom",                  ID_STEREO3D_SOURCE_TB
+                MENUITEM "Sida vid sida",                ID_STEREO3D_SOURCE_SBS
+                MENUITEM "Över-under",                  ID_STEREO3D_SOURCE_TB
             END
             MENUITEM SEPARATOR
-            POPUP "3D subtitles"
+            POPUP "3D-undertexter"
             BEGIN
                 MENUITEM "Auto",                        ID_STEREO3D_SUBS_AUTO
-                MENUITEM "Split per eye",               ID_STEREO3D_SUBS_SPLIT
-                MENUITEM "Left copy in both eyes",      ID_STEREO3D_SUBS_LEFT
-                MENUITEM "Whole in both eyes",          ID_STEREO3D_SUBS_WHOLE
+                MENUITEM "Dela per öga",               ID_STEREO3D_SUBS_SPLIT
+                MENUITEM "Vänstra kopian i båda ögonen",      ID_STEREO3D_SUBS_LEFT
+                MENUITEM "Hela i båda ögonen",          ID_STEREO3D_SUBS_WHOLE
                 MENUITEM SEPARATOR
-                MENUITEM "Depth +",                     ID_STEREO3D_SUBS_DEPTH_INC
-                MENUITEM "Depth -",                     ID_STEREO3D_SUBS_DEPTH_DEC
+                MENUITEM "Djup +",                     ID_STEREO3D_SUBS_DEPTH_INC
+                MENUITEM "Djup -",                     ID_STEREO3D_SUBS_DEPTH_DEC
             END
             MENUITEM SEPARATOR
-            POPUP "Per-eye controls (full screen)"
+            POPUP "Kontroller per öga (helskärm)"
             BEGIN
                 MENUITEM "Auto",                         ID_STEREO3D_PEREYE_AUTO
-                MENUITEM "Side by side",                 ID_STEREO3D_PEREYE_SBS
-                MENUITEM "Over/under",                   ID_STEREO3D_PEREYE_TB
-                MENUITEM "Off",                          ID_STEREO3D_PEREYE_OFF
+                MENUITEM "Sida vid sida",                 ID_STEREO3D_PEREYE_SBS
+                MENUITEM "Över/under",                   ID_STEREO3D_PEREYE_TB
+                MENUITEM "Av",                          ID_STEREO3D_PEREYE_OFF
             END
         END
         MENUITEM SEPARATOR
@@ -3124,56 +3124,78 @@ BEGIN
     IDS_FRAMEPACKED_NO_DISPLAY_MODE "Bildrutepackad 3D: inget visningsläge 1920x1080 @ 23/24 Hz tillgängligt"
     IDS_FRAMEPACKED_DISPLAY_MODE_FORMAT "Bildrutepackad 3D (%s): 1920x1080 @ %s Hz"
     IDS_FRAMEPACKED_DISPLAY_MODE_FAILED "Bildrutepackad 3D: kunde inte ställa in visningsläget 1920x1080"
-    IDS_FRAMEPACKED_STEP_ASIDE "Frame packed 3D needs 24 fps: this %s fps file is shown as it is (use your TV's 3D mode)"
+    IDS_FRAMEPACKED_STEP_ASIDE "Bildrutepackad 3D kräver 24 fps: den här filen med %s fps visas som den är (använd TV:ns 3D-läge)"
     IDS_MENU3D_EMPTY "(tom)"
-    IDS_STEREO3D_SOURCE_SBS "3D source: side by side"
-    IDS_STEREO3D_SOURCE_TB "3D source: top-bottom"
-    IDS_STEREO3D_SOURCE_2D "3D source: 2D"
-    IDS_STEREO3D_SOURCE_AUTO_SBS "Auto (side by side)"
-    IDS_STEREO3D_SOURCE_AUTO_TB "Auto (top-bottom)"
-    IDS_STEREO3D_SOURCE_AUTO "Source: Auto"
-    IDS_STEREO3D_SUBS_AUTO_WHOLE "Auto (whole in both eyes)"
-    IDS_STEREO3D_SUBS_AUTO_PICTURE "Auto (decided for each subtitle picture)"
-    IDS_STEREO3D_SUBS_OSD_AUTO "3D subtitles: Auto"
-    IDS_STEREO3D_SUBS_OSD_WHOLE "3D subtitles: whole in both eyes"
-    IDS_STEREO3D_SUBS_OSD_SPLIT "3D subtitles: split per eye"
-    IDS_STEREO3D_SUBS_OSD_LEFT "3D subtitles: left copy in both eyes"
-    IDS_STEREO3D_SUBS_DEPTH_OSD "3D subtitle depth: %d"
-    IDS_STEREO3D_SUBS_DEPTH_OSD_ZERO "3D subtitle depth: 0 (at screen level)"
-    IDS_STEREO3D_AUTO_UNCONVERTED "unconverted"
-    IDS_AG_STEREO3D_SUBS_DEPTH_INC "3D subtitle depth +"
-    IDS_AG_STEREO3D_SUBS_DEPTH_DEC "3D subtitle depth -"
-    IDS_WINSTEREO_NOT_AVAILABLE "Windows 3D display modes are not available on this display: move the player to a display connected to AMD graphics, or to Intel graphics older than 12th Gen Core (Intel removed 3D display modes from 12th Gen on)"
+    IDS_STEREO3D_SOURCE_SBS "3D-källa: sida vid sida"
+    IDS_STEREO3D_SOURCE_TB "3D-källa: över-under"
+    IDS_STEREO3D_SOURCE_2D "3D-källa: 2D"
+    IDS_STEREO3D_SOURCE_AUTO_SBS "Auto (sida vid sida)"
+    IDS_STEREO3D_SOURCE_AUTO_TB "Auto (över-under)"
+    IDS_STEREO3D_SOURCE_AUTO "Källa: Auto"
+    IDS_STEREO3D_SUBS_AUTO_WHOLE "Auto (hela i båda ögonen)"
+    IDS_STEREO3D_SUBS_AUTO_PICTURE "Auto (avgörs för varje undertextbild)"
+    IDS_STEREO3D_SUBS_OSD_AUTO "3D-undertexter: Auto"
+    IDS_STEREO3D_SUBS_OSD_WHOLE "3D-undertexter: hela i båda ögonen"
+    IDS_STEREO3D_SUBS_OSD_SPLIT "3D-undertexter: delade per öga"
+    IDS_STEREO3D_SUBS_OSD_LEFT "3D-undertexter: vänstra kopian i båda ögonen"
+    IDS_STEREO3D_SUBS_DEPTH_OSD "3D-undertextens djup: %d"
+    IDS_STEREO3D_SUBS_DEPTH_OSD_ZERO "3D-undertextens djup: 0 (i skärmplanet)"
+    IDS_STEREO3D_AUTO_UNCONVERTED "okonverterad"
+    IDS_AG_STEREO3D_SUBS_DEPTH_INC "3D-undertextdjup +"
+    IDS_AG_STEREO3D_SUBS_DEPTH_DEC "3D-undertextdjup -"
+    IDS_WINSTEREO_NOT_AVAILABLE "Windows 3D-visningslägen är inte tillgängliga på den här skärmen: flytta spelaren till en skärm ansluten till AMD-grafik, eller till Intel-grafik äldre än 12:e generationens Core (Intel tog bort 3D-visningslägen från och med 12:e generationen)"
     IDS_NV3D_NOT_AVAILABLE  "NVIDIA bildrutepackad 3D är inte tillgänglig på den här skärmen: flytta spelaren till en skärm som är ansluten till NVIDIA-kortet"
     IDS_NV3D_FAILED         "NVIDIA 3D startade inte. Lämna helskärm och gå till helskärm igen."
-    IDS_BORDERLESS_MOVE_TITLE "These programs may be moved to your other display"
-    IDS_BORDERLESS_MOVE_TEXT "%s\n\nThey run as administrator, so MPC-3D cannot move them back. To prevent this, place your other display to the left of this one: Settings > System > Display."
-    IDS_HIDDENMSG_BORDERLESS_MOVE "Administrator programs that Borderless 3D may move"
+    IDS_BORDERLESS_MOVE_TITLE "Dessa program kan flyttas till din andra skärm"
+    IDS_BORDERLESS_MOVE_TEXT "%s\n\nDe körs som administratör, så MPC-3D kan inte flytta tillbaka dem. Förhindra detta genom att placera din andra skärm till vänster om den här: Inställningar > System > Bildskärm."
+    IDS_HIDDENMSG_BORDERLESS_MOVE "Administratörsprogram som Kantlös 3D kan flytta"
+    IDS_VDF_MVC_GROUP "3D Blu-ray (MVC 3D)"
+    IDS_VDF_MVC_HW "Använd Intels hårdvaruavkodning (endast Intel-grafik)"
+    IDS_VDF_MVC_HW_NOTE "Av: programvaruavkodaren används (rekommenderas). En ändring gäller nästa fil du öppnar."
+    IDS_VDF_MVC_HW_WARNING "Intels hårdvaruavkodare kan få spelaren att hänga sig med 3D Blu-ray-skivor och MVC-filer, till exempel när man lämnar 3D i helskärm.\n\nOm det händer, avmarkera kryssrutan igen: då används programvaruavkodaren.\n\nVill du använda Intels hårdvaruavkodning ändå?"
+    IDS_NVSETUP_TITLE "NVIDIA 3D är inte helt konfigurerat"
+    IDS_NVSETUP_VISION_OK "NVIDIA 3D Vision: installerat"
+    IDS_NVSETUP_VISION_MISSING "NVIDIA 3D Vision: saknas"
+    IDS_NVSETUP_SETTINGS_OK "Drivrutinsinställningar för MPC-3D: installerade"
+    IDS_NVSETUP_SETTINGS_MISSING "Drivrutinsinställningar för MPC-3D: saknas"
+    IDS_NVSETUP_VISION_TEXT "Utan 3D Vision växlar TV:n inte till 3D. Nya NVIDIA-drivrutiner innehåller det inte längre, men du kan lägga till det. Hjälpen visar hur."
+    IDS_NVSETUP_SETTINGS_TEXT "Utan drivrutinsinställningarna är 3D bara möjligt i exklusiv helskärm, inte kantlöst. MPC-3D kan lägga till dem nu: Windows ber om administratörsbehörighet och MPC-3D startas om."
+    IDS_NVSETUP_ADD "Lägg till drivrutinsinställningar"
+    IDS_NVSETUP_FAILED "Drivrutinsinställningarna kunde inte läggas till (fel %d)."
+    IDS_NVSETUP_LINK "Så konfigurerar du NVIDIA 3D"
+    IDS_HIDDENMSG_NVSETUP "NVIDIA 3D är inte helt konfigurerat"
+    IDS_UPDATE_BOX_TITLE "En ny version av MPC-3D finns tillgänglig"
+    IDS_UPDATE_BOX_TEXT "MPC-3D %s finns tillgänglig. Du har version %s."
+    IDS_UPDATE_DOWNLOAD "Till nedladdningssidan"
+    IDS_UPDATE_SKIP "Hoppa över versionen"
+    IDS_UPDATE_LATER "Påminn mig senare"
+    IDS_UPDATE_TURNOFF "Sök inte efter uppdateringar automatiskt"
+    IDS_UPDATE_OSD "MPC-3D %s finns tillgänglig. Hämta den: Hjälp > Sök efter uppdateringar"
     IDS_WINSTEREO_MODE_FORMAT "Windows Stereo (%s): %dx%d @ %s Hz"
-    IDS_WINSTEREO_SELECTED "3D: Frame packed (Windows stereo)"
-    IDS_WINSTEREO_ELEVATED  "These programs on this display are maximized and run as administrator: %s\n\nWhen frame-packed 3D switches the display mode to Exclusive Full Screen, Windows moves their maximized windows to another display, and it does not let MPC-3D put windows of administrator programs back. To avoid this, start them normally (not as administrator), or move them to another display."
-    IDS_WINSTEREO_ELEVATED_CONTINUE "Continue anyway"
-    IDS_WINSTEREO_ELEVATED_CANCEL "Cancel"
-    IDS_AMDSOUND_TITLE      "AMD's HDMI sound could crash this PC"
-    IDS_AMDSOUND_TEXT       "If the TV or AV receiver is switched off while AMD's HDMI sound is on, Windows can crash with a blue screen. You are not using that sound output now, so you can turn it off."
-    IDS_AMDSOUND_LINK       "How to turn it off"
-    IDS_AMDSOUND_DONTSHOW   "Don't show this again"
-    IDS_AMDSOUND_CONTINUE   "Continue"
-    IDS_AMDSCREEN_TITLE     "3D may stutter with your screens"
-    IDS_AMDSCREEN_TEXT      "Windows keeps time with another screen, not with this one, so the 3D picture can jump."
-    IDS_AMDSCREEN_LINK      "More info"
-    IDS_AMDSCREEN_REMEMBER  "Remember my choice"
-    IDS_AMDSCREEN_BORDERLESS "Borderless\nYou can use your other screens during the 3D. Smooth after a one-time change to Windows (see More info)."
-    IDS_AMDSCREEN_EXCLUSIVE "Exclusive\nNo change to Windows. The 3D ends when you switch to another program. MPC-3D restarts once."
-    IDS_AMDSCREEN_BORDERLESS_MAIN "Set up Borderless (recommended)\nOpens the help, which shows both steps."
-    IDS_AMDSCREEN_MAIN_TITLE "Borderless 3D is better, but it only works on your main display"
-    IDS_AMDSCREEN_MAIN_TEXT "With Borderless, the 3D keeps playing while you use your other displays.\n\nTo use it:\n1. Make this 3D display your main display: Settings > System > Display > Multiple displays > Make this my main display.\n2. Add one registry entry and restart Windows, so that the 3D is smooth. More info shows the exact command."
-    IDS_AMDSCREEN_MAIN_DONE " (Already done on this PC.)"
-    IDS_AMDSCREEN_EXCLUSIVE_NOW "Use Exclusive\nThe 3D ends when you switch to another program. MPC-3D restarts once."
-    IDS_WINSTEREO_FAILED    "Windows did not start 3D full screen. Leave full screen and go to full screen again."
-    IDS_HIDDENMSG_BORDERLESS "Borderless or Exclusive 3D (your remembered choice: Borderless)"
-    IDS_HIDDENMSG_EXCLUSIVE "Borderless or Exclusive 3D (your remembered choice: Exclusive)"
-    IDS_HIDDENMSG_ELEVATED  "Administrator programs that Exclusive 3D would move"
+    IDS_WINSTEREO_SELECTED "3D: Bildrutepackad (Windows stereo)"
+    IDS_WINSTEREO_ELEVATED  "Dessa program på den här skärmen är maximerade och körs som administratör: %s\n\nNär bildrutepackad 3D växlar visningsläget till exklusiv helskärm (Exklusiv) flyttar Windows deras maximerade fönster till en annan skärm och låter inte MPC-3D flytta tillbaka fönster från administratörsprogram. Undvik detta genom att starta dem normalt (inte som administratör) eller flytta dem till en annan skärm."
+    IDS_WINSTEREO_ELEVATED_CONTINUE "Fortsätt ändå"
+    IDS_WINSTEREO_ELEVATED_CANCEL "Avbryt"
+    IDS_AMDSOUND_TITLE      "AMD:s HDMI-ljud kan få datorn att krascha"
+    IDS_AMDSOUND_TEXT       "Om TV:n eller AV-receivern stängs av medan AMD:s HDMI-ljud är på kan Windows krascha med blåskärm. Du använder inte den ljudutgången nu, så du kan stänga av den."
+    IDS_AMDSOUND_LINK       "Så stänger du av det"
+    IDS_AMDSOUND_DONTSHOW   "Visa inte detta igen"
+    IDS_AMDSOUND_CONTINUE   "Fortsätt"
+    IDS_AMDSCREEN_TITLE     "3D kan hacka med dina skärmar"
+    IDS_AMDSCREEN_TEXT      "Windows håller takten efter en annan skärm, inte den här, så 3D-bilden kan hoppa."
+    IDS_AMDSCREEN_LINK      "Mer information"
+    IDS_AMDSCREEN_REMEMBER  "Kom ihåg mitt val"
+    IDS_AMDSCREEN_BORDERLESS "Kantlös\nDu kan använda dina andra skärmar under 3D. Jämnt efter en engångsändring i Windows (se Mer information)."
+    IDS_AMDSCREEN_EXCLUSIVE "Exklusiv\nIngen ändring i Windows. 3D avslutas när du byter till ett annat program. MPC-3D startas om en gång."
+    IDS_AMDSCREEN_BORDERLESS_MAIN "Konfigurera Kantlös (rekommenderas)\nÖppnar hjälpen, som visar båda stegen."
+    IDS_AMDSCREEN_MAIN_TITLE "Kantlös 3D är bättre, men fungerar bara på huvudskärmen"
+    IDS_AMDSCREEN_MAIN_TEXT "Med Kantlös fortsätter 3D att spelas medan du använder dina andra skärmar.\n\nSå här använder du det:\n1. Gör den här 3D-skärmen till huvudskärm: Inställningar > System > Bildskärm > Flera bildskärmar > Gör detta till min huvudbildskärm.\n2. Lägg till en registerpost och starta om Windows, så att 3D blir jämnt. Mer information visar det exakta kommandot."
+    IDS_AMDSCREEN_MAIN_DONE " (Redan gjort på den här datorn.)"
+    IDS_AMDSCREEN_EXCLUSIVE_NOW "Använd Exklusiv\n3D avslutas när du byter till ett annat program. MPC-3D startas om en gång."
+    IDS_WINSTEREO_FAILED    "Windows startade inte 3D i helskärm. Lämna helskärm och gå till helskärm igen."
+    IDS_HIDDENMSG_BORDERLESS "Kantlös eller Exklusiv 3D (ditt sparade val: Kantlös)"
+    IDS_HIDDENMSG_EXCLUSIVE "Kantlös eller Exklusiv 3D (ditt sparade val: Exklusiv)"
+    IDS_HIDDENMSG_ELEVATED  "Administratörsprogram som Exklusiv 3D skulle flytta"
 END
 
 STRINGTABLE
@@ -3962,10 +3984,10 @@ BEGIN
     IDS_SATURATION_INC      "Saturation increase"
     IDS_SATURATION_DEC      "Saturation decrease"
     IDS_RESET_COLOR         "Reset color settings"
-    IDS_UPDATE_ERROR_DATA   "The update server gives the wrong data.\n\nPlease try later."
-    IDS_USING_NEWER_VERSION "You are already using the latest version %s."
+    IDS_UPDATE_ERROR_DATA   "Uppdateringsservern skickar felaktiga data.\n\nFörsök igen senare."
+    IDS_USING_NEWER_VERSION "Du använder redan den senaste versionen %s."
     IDS_NEW_UPDATE_AVAILABLE  "A new %s is available.\n\nDo you want to visit MPC-BE's website to download it?"
-    IDS_UPDATE_ERROR_CONNECT  "Update server not found.\n\nPlease check your internet connection or try again later."
+    IDS_UPDATE_ERROR_CONNECT  "Det går inte att ansluta till uppdateringsservern.\n\nFörsök igen senare."
     IDS_UPDATE_CLOSE        "&Close"
     IDS_OSD_ZOOM            "Zoom: %.0lf%%"
 END

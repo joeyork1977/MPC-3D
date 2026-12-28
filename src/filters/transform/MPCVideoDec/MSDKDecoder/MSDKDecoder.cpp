@@ -136,8 +136,10 @@ static UINT GetIntelAdapterIdD3D9()
 
 HRESULT CMSDKDecoder::Init()
 {
+  // MPC-3D: software unless the user turned hardware decoding on: Intel's hardware decoder can fail with "device failed" (-17) and
+  // then never return from a decode call, which hangs the player
   const mfxIMPL impls[] = { MFX_IMPL_AUTO_ANY, MFX_IMPL_SOFTWARE };
-  for (int i = 0; i < _countof(impls); i++) {
+  for (int i = m_pFilter->m_bMvcHwDecoding ? 0 : 1; i < _countof(impls); i++) {
     mfxIMPL impl = impls[i];
     mfxVersion version = { 8, 1 };
 

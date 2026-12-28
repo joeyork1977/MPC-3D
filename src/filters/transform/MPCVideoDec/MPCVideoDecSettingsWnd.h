@@ -58,6 +58,7 @@ enum {
 	IDC_PP_SWRGBLEVELS_TXT,
 	IDC_PP_SWRGBLEVELS,
 	IDC_PP_RESET,
+	IDC_PP_MVC_HW,
 };
 
 class __declspec(uuid("D5AA0389-D274-48e1-BF50-ACB05A56DDE0"))
@@ -108,6 +109,10 @@ class __declspec(uuid("D5AA0389-D274-48e1-BF50-ACB05A56DDE0"))
 	CStatic     m_txtSwRGBLevels;
 	CComboBox   m_cbSwRGBLevels;
 
+	CButton		m_grpMvc;
+	CButton		m_chMvcHw;
+	CStatic		m_txtMvcHwNote;
+
 	CButton		m_btnReset;
 	CEdit		m_txtVersion;
 
@@ -143,6 +148,7 @@ public:
 	afx_msg void OnBnClickedRGB32();
 	afx_msg void OnBnClickedConvertToRGB();
 	afx_msg void OnBnClickedReset();
+	afx_msg void OnBnClickedMvcHw();
 	afx_msg BOOL OnToolTipNotify(UINT id, NMHDR * pNMHDR, LRESULT * pResult);
 	afx_msg void OnTimer(UINT_PTR nIDEvent);
 };

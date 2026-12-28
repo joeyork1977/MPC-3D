@@ -324,9 +324,9 @@ BEGIN
                     "Button",BS_AUTOCHECKBOX | WS_TABSTOP,10,152,278,9
     CONTROL         "Αναπαραγωγή από τον κύριο τίτλο",IDC_CHECK3,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,10,164,220,9
     CONTROL         "Blu-ray: εμφάνιση του μενού του δίσκου (αλλιώς αναπαραγωγή της κύριας ταινίας)",IDC_CHECK_BD_MENU,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,10,176,278,9
-    CONTROL         "Blu-ray: let MPC-3D choose the subtitles (else follow the disc)",IDC_CHECK_BD_PLAYER_SUBS,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,10,188,278,9
-    CONTROL         "3D: use a file layout picked by hand also for the next files in which none is detected; keep the 3D subtitle choice",IDC_CHECK_STEREO3D_KEEP_SOURCE,"Button",BS_AUTOCHECKBOX | BS_TOP | BS_MULTILINE | WS_TABSTOP,10,200,278,18
-    GROUPBOX        "Frame packed 3D: video offset in ms (higher: the picture comes earlier)",IDC_STATIC,5,229,286,31
+    CONTROL         "Blu-ray: το MPC-3D επιλέγει υπότιτλους (αλλιώς κατά τον δίσκο)",IDC_CHECK_BD_PLAYER_SUBS,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,10,188,278,9
+    CONTROL         "3D: η χειροκίνητη διάταξη ισχύει και για τα επόμενα αρχεία χωρίς ανίχνευση· διατήρηση της επιλογής υποτίτλων 3D",IDC_CHECK_STEREO3D_KEEP_SOURCE,"Button",BS_AUTOCHECKBOX | BS_TOP | BS_MULTILINE | WS_TABSTOP,10,200,278,18
+    GROUPBOX        "3D συσκευασμένων καρέ: μετατόπιση βίντεο σε ms (μεγαλύτερη: νωρίτερη εικόνα)",IDC_STATIC,5,229,286,31
     LTEXT           "NVIDIA:",IDC_STATIC,10,243,34,8
     EDITTEXT        IDC_EDIT_3DOFFSET_NVIDIA,46,241,34,13,ES_RIGHT | ES_AUTOHSCROLL
     LTEXT           "AMD, Intel:",IDC_STATIC,94,243,44,8
@@ -1137,7 +1137,7 @@ BEGIN
     GROUPBOX        "Διαχείριση ρυθμίσεων",IDC_STATIC,5,209,286,28
     PUSHBUTTON      "Επαναφορά",IDC_RESET_SETTINGS,10,220,55,14
     PUSHBUTTON      "Εξαγωγή",IDC_EXPORT_SETTINGS,73,220,55,14
-    PUSHBUTTON      "Hidden messages...",IDC_SHOW_MESSAGES,136,220,150,14
+    PUSHBUTTON      "Κρυφά μηνύματα...",IDC_SHOW_MESSAGES,136,220,150,14
 END
 
 IDD_TUNER_SCAN DIALOGEX 0, 0, 407, 246
@@ -1353,10 +1353,10 @@ END
 
 IDD_HIDDENMESSAGES DIALOGEX 0, 0, 260, 104
 STYLE DS_SETFONT | DS_MODALFRAME | WS_POPUP | WS_CAPTION | WS_SYSMENU
-CAPTION "Hidden messages"
+CAPTION "Κρυφά μηνύματα"
 FONT 8, "MS Shell Dlg", 400, 0, 0x1
 BEGIN
-    LTEXT           "Check the messages you want to see again:",IDC_STATIC,7,7,246,10
+    LTEXT           "Επιλέξτε τα μηνύματα που θέλετε να ξαναβλέπετε:",IDC_STATIC,7,7,246,10
     CONTROL         "",IDC_LIST1,"SysListView32",LVS_REPORT | LVS_SINGLESEL | LVS_ALIGNLEFT | LVS_NOCOLUMNHEADER | WS_BORDER | WS_TABSTOP,7,20,246,56
     DEFPUSHBUTTON   "OK",IDOK,149,83,50,14
     PUSHBUTTON      "Cancel",IDCANCEL,203,83,50,14
@@ -1752,38 +1752,38 @@ BEGIN
             MENUITEM "Ήμισυ Επάνω-Κάτω",              ID_STEREO3D_HALFOVERUNDER
             MENUITEM "Επάνω-Κάτω",                   ID_STEREO3D_OVERUNDER
             MENUITEM "Συσκευασμένα καρέ (NVIDIA 3D Vision)", ID_STEREO3D_FRAMEPACKED_NV
-            MENUITEM "Frame packed (custom 1920x2205 resolution)", ID_STEREO3D_FRAMEPACKED_CUSTOM
-            MENUITEM "Frame packed (AMD, Intel before 12th Gen)", ID_STEREO3D_FRAMEPACKED_WIN
-            MENUITEM "Side by side, full (3840x1080)", ID_STEREO3D_SBS_FULL
-            MENUITEM "Side by side, half (1920x1080)", ID_STEREO3D_SBS_HALF
+            MENUITEM "Συσκευασμένα καρέ (ανάλυση 1920x2205)", ID_STEREO3D_FRAMEPACKED_CUSTOM
+            MENUITEM "Συσκευασμένα καρέ (AMD, Intel πριν 12ης γεν.)", ID_STEREO3D_FRAMEPACKED_WIN
+            MENUITEM "Δίπλα-δίπλα, πλήρες (3840x1080)", ID_STEREO3D_SBS_FULL
+            MENUITEM "Δίπλα-δίπλα, μισό (1920x1080)", ID_STEREO3D_SBS_HALF
             MENUITEM SEPARATOR
             MENUITEM "Αντιστροφή",             ID_STEREO3D_SWAP_LEFTRIGHT
             MENUITEM SEPARATOR
-            POPUP "File layout (if not detected)"
+            POPUP "Διάταξη αρχείου (αν δεν ανιχνευτεί)"
             BEGIN
                 MENUITEM "Auto",                        ID_STEREO3D_SOURCE_AUTO
                 MENUITEM "2D",                          ID_STEREO3D_SOURCE_2D
-                MENUITEM "Side by side",                ID_STEREO3D_SOURCE_SBS
-                MENUITEM "Top-bottom",                  ID_STEREO3D_SOURCE_TB
+                MENUITEM "Δίπλα-δίπλα",                ID_STEREO3D_SOURCE_SBS
+                MENUITEM "Επάνω-κάτω",                  ID_STEREO3D_SOURCE_TB
             END
             MENUITEM SEPARATOR
-            POPUP "3D subtitles"
+            POPUP "Υπότιτλοι 3D"
             BEGIN
                 MENUITEM "Auto",                        ID_STEREO3D_SUBS_AUTO
-                MENUITEM "Split per eye",               ID_STEREO3D_SUBS_SPLIT
-                MENUITEM "Left copy in both eyes",      ID_STEREO3D_SUBS_LEFT
-                MENUITEM "Whole in both eyes",          ID_STEREO3D_SUBS_WHOLE
+                MENUITEM "Χωρισμένοι ανά μάτι",               ID_STEREO3D_SUBS_SPLIT
+                MENUITEM "Αριστερό αντίγραφο στα δύο μάτια",      ID_STEREO3D_SUBS_LEFT
+                MENUITEM "Ολόκληροι στα δύο μάτια",          ID_STEREO3D_SUBS_WHOLE
                 MENUITEM SEPARATOR
-                MENUITEM "Depth +",                     ID_STEREO3D_SUBS_DEPTH_INC
-                MENUITEM "Depth -",                     ID_STEREO3D_SUBS_DEPTH_DEC
+                MENUITEM "Βάθος +",                     ID_STEREO3D_SUBS_DEPTH_INC
+                MENUITEM "Βάθος -",                     ID_STEREO3D_SUBS_DEPTH_DEC
             END
             MENUITEM SEPARATOR
-            POPUP "Per-eye controls (full screen)"
+            POPUP "Χειριστήρια ανά μάτι (πλήρης οθόνη)"
             BEGIN
                 MENUITEM "Auto",                         ID_STEREO3D_PEREYE_AUTO
-                MENUITEM "Side by side",                 ID_STEREO3D_PEREYE_SBS
-                MENUITEM "Over/under",                   ID_STEREO3D_PEREYE_TB
-                MENUITEM "Off",                          ID_STEREO3D_PEREYE_OFF
+                MENUITEM "Δίπλα-δίπλα",                 ID_STEREO3D_PEREYE_SBS
+                MENUITEM "Επάνω-κάτω",                   ID_STEREO3D_PEREYE_TB
+                MENUITEM "Ανενεργό",                          ID_STEREO3D_PEREYE_OFF
             END
         END
         MENUITEM SEPARATOR
@@ -1965,38 +1965,38 @@ BEGIN
             MENUITEM "Ήμισυ Επάνω-Κάτω",              ID_STEREO3D_HALFOVERUNDER
             MENUITEM "Επάνω-Κάτω",                   ID_STEREO3D_OVERUNDER
             MENUITEM "Συσκευασμένα καρέ (NVIDIA 3D Vision)", ID_STEREO3D_FRAMEPACKED_NV
-            MENUITEM "Frame packed (custom 1920x2205 resolution)", ID_STEREO3D_FRAMEPACKED_CUSTOM
-            MENUITEM "Frame packed (AMD, Intel before 12th Gen)", ID_STEREO3D_FRAMEPACKED_WIN
-            MENUITEM "Side by side, full (3840x1080)", ID_STEREO3D_SBS_FULL
-            MENUITEM "Side by side, half (1920x1080)", ID_STEREO3D_SBS_HALF
+            MENUITEM "Συσκευασμένα καρέ (ανάλυση 1920x2205)", ID_STEREO3D_FRAMEPACKED_CUSTOM
+            MENUITEM "Συσκευασμένα καρέ (AMD, Intel πριν 12ης γεν.)", ID_STEREO3D_FRAMEPACKED_WIN
+            MENUITEM "Δίπλα-δίπλα, πλήρες (3840x1080)", ID_STEREO3D_SBS_FULL
+            MENUITEM "Δίπλα-δίπλα, μισό (1920x1080)", ID_STEREO3D_SBS_HALF
             MENUITEM SEPARATOR
             MENUITEM "Αντιστροφή",             ID_STEREO3D_SWAP_LEFTRIGHT
             MENUITEM SEPARATOR
-            POPUP "File layout (if not detected)"
+            POPUP "Διάταξη αρχείου (αν δεν ανιχνευτεί)"
             BEGIN
                 MENUITEM "Auto",                        ID_STEREO3D_SOURCE_AUTO
                 MENUITEM "2D",                          ID_STEREO3D_SOURCE_2D
-                MENUITEM "Side by side",                ID_STEREO3D_SOURCE_SBS
-                MENUITEM "Top-bottom",                  ID_STEREO3D_SOURCE_TB
+                MENUITEM "Δίπλα-δίπλα",                ID_STEREO3D_SOURCE_SBS
+                MENUITEM "Επάνω-κάτω",                  ID_STEREO3D_SOURCE_TB
             END
             MENUITEM SEPARATOR
-            POPUP "3D subtitles"
+            POPUP "Υπότιτλοι 3D"
             BEGIN
                 MENUITEM "Auto",                        ID_STEREO3D_SUBS_AUTO
-                MENUITEM "Split per eye",               ID_STEREO3D_SUBS_SPLIT
-                MENUITEM "Left copy in both eyes",      ID_STEREO3D_SUBS_LEFT
-                MENUITEM "Whole in both eyes",          ID_STEREO3D_SUBS_WHOLE
+                MENUITEM "Χωρισμένοι ανά μάτι",               ID_STEREO3D_SUBS_SPLIT
+                MENUITEM "Αριστερό αντίγραφο στα δύο μάτια",      ID_STEREO3D_SUBS_LEFT
+                MENUITEM "Ολόκληροι στα δύο μάτια",          ID_STEREO3D_SUBS_WHOLE
                 MENUITEM SEPARATOR
-                MENUITEM "Depth +",                     ID_STEREO3D_SUBS_DEPTH_INC
-                MENUITEM "Depth -",                     ID_STEREO3D_SUBS_DEPTH_DEC
+                MENUITEM "Βάθος +",                     ID_STEREO3D_SUBS_DEPTH_INC
+                MENUITEM "Βάθος -",                     ID_STEREO3D_SUBS_DEPTH_DEC
             END
             MENUITEM SEPARATOR
-            POPUP "Per-eye controls (full screen)"
+            POPUP "Χειριστήρια ανά μάτι (πλήρης οθόνη)"
             BEGIN
                 MENUITEM "Auto",                         ID_STEREO3D_PEREYE_AUTO
-                MENUITEM "Side by side",                 ID_STEREO3D_PEREYE_SBS
-                MENUITEM "Over/under",                   ID_STEREO3D_PEREYE_TB
-                MENUITEM "Off",                          ID_STEREO3D_PEREYE_OFF
+                MENUITEM "Δίπλα-δίπλα",                 ID_STEREO3D_PEREYE_SBS
+                MENUITEM "Επάνω-κάτω",                   ID_STEREO3D_PEREYE_TB
+                MENUITEM "Ανενεργό",                          ID_STEREO3D_PEREYE_OFF
             END
         END
         MENUITEM SEPARATOR
@@ -2086,38 +2086,38 @@ BEGIN
                 MENUITEM "Ήμισυ Επάνω-Κάτω",              ID_STEREO3D_HALFOVERUNDER
                 MENUITEM "Επάνω-Κάτω",                   ID_STEREO3D_OVERUNDER
                 MENUITEM "Συσκευασμένα καρέ (NVIDIA 3D Vision)", ID_STEREO3D_FRAMEPACKED_NV
-                MENUITEM "Frame packed (custom 1920x2205 resolution)", ID_STEREO3D_FRAMEPACKED_CUSTOM
-                MENUITEM "Frame packed (AMD, Intel before 12th Gen)", ID_STEREO3D_FRAMEPACKED_WIN
-                MENUITEM "Side by side, full (3840x1080)", ID_STEREO3D_SBS_FULL
-                MENUITEM "Side by side, half (1920x1080)", ID_STEREO3D_SBS_HALF
+                MENUITEM "Συσκευασμένα καρέ (ανάλυση 1920x2205)", ID_STEREO3D_FRAMEPACKED_CUSTOM
+                MENUITEM "Συσκευασμένα καρέ (AMD, Intel πριν 12ης γεν.)", ID_STEREO3D_FRAMEPACKED_WIN
+                MENUITEM "Δίπλα-δίπλα, πλήρες (3840x1080)", ID_STEREO3D_SBS_FULL
+                MENUITEM "Δίπλα-δίπλα, μισό (1920x1080)", ID_STEREO3D_SBS_HALF
                 MENUITEM SEPARATOR
                 MENUITEM "Αντιστροφή",             ID_STEREO3D_SWAP_LEFTRIGHT
                 MENUITEM SEPARATOR
-                POPUP "File layout (if not detected)"
+                POPUP "Διάταξη αρχείου (αν δεν ανιχνευτεί)"
                 BEGIN
                     MENUITEM "Auto",                        ID_STEREO3D_SOURCE_AUTO
                     MENUITEM "2D",                          ID_STEREO3D_SOURCE_2D
-                    MENUITEM "Side by side",                ID_STEREO3D_SOURCE_SBS
-                    MENUITEM "Top-bottom",                  ID_STEREO3D_SOURCE_TB
+                    MENUITEM "Δίπλα-δίπλα",                ID_STEREO3D_SOURCE_SBS
+                    MENUITEM "Επάνω-κάτω",                  ID_STEREO3D_SOURCE_TB
                 END
                 MENUITEM SEPARATOR
-                POPUP "3D subtitles"
+                POPUP "Υπότιτλοι 3D"
                 BEGIN
                     MENUITEM "Auto",                        ID_STEREO3D_SUBS_AUTO
-                    MENUITEM "Split per eye",               ID_STEREO3D_SUBS_SPLIT
-                    MENUITEM "Left copy in both eyes",      ID_STEREO3D_SUBS_LEFT
-                    MENUITEM "Whole in both eyes",          ID_STEREO3D_SUBS_WHOLE
+                    MENUITEM "Χωρισμένοι ανά μάτι",               ID_STEREO3D_SUBS_SPLIT
+                    MENUITEM "Αριστερό αντίγραφο στα δύο μάτια",      ID_STEREO3D_SUBS_LEFT
+                    MENUITEM "Ολόκληροι στα δύο μάτια",          ID_STEREO3D_SUBS_WHOLE
                     MENUITEM SEPARATOR
-                    MENUITEM "Depth +",                     ID_STEREO3D_SUBS_DEPTH_INC
-                    MENUITEM "Depth -",                     ID_STEREO3D_SUBS_DEPTH_DEC
+                    MENUITEM "Βάθος +",                     ID_STEREO3D_SUBS_DEPTH_INC
+                    MENUITEM "Βάθος -",                     ID_STEREO3D_SUBS_DEPTH_DEC
                 END
                 MENUITEM SEPARATOR
-                POPUP "Per-eye controls (full screen)"
+                POPUP "Χειριστήρια ανά μάτι (πλήρης οθόνη)"
                 BEGIN
                     MENUITEM "Auto",                         ID_STEREO3D_PEREYE_AUTO
-                    MENUITEM "Side by side",                 ID_STEREO3D_PEREYE_SBS
-                    MENUITEM "Over/under",                   ID_STEREO3D_PEREYE_TB
-                    MENUITEM "Off",                          ID_STEREO3D_PEREYE_OFF
+                    MENUITEM "Δίπλα-δίπλα",                 ID_STEREO3D_PEREYE_SBS
+                    MENUITEM "Επάνω-κάτω",                   ID_STEREO3D_PEREYE_TB
+                    MENUITEM "Ανενεργό",                          ID_STEREO3D_PEREYE_OFF
                 END
             END
             MENUITEM SEPARATOR
@@ -2196,38 +2196,38 @@ BEGIN
             MENUITEM "Ήμισυ Επάνω-Κάτω",              ID_STEREO3D_HALFOVERUNDER
             MENUITEM "Επάνω-Κάτω",                   ID_STEREO3D_OVERUNDER
             MENUITEM "Συσκευασμένα καρέ (NVIDIA 3D Vision)", ID_STEREO3D_FRAMEPACKED_NV
-            MENUITEM "Frame packed (custom 1920x2205 resolution)", ID_STEREO3D_FRAMEPACKED_CUSTOM
-            MENUITEM "Frame packed (AMD, Intel before 12th Gen)", ID_STEREO3D_FRAMEPACKED_WIN
-            MENUITEM "Side by side, full (3840x1080)", ID_STEREO3D_SBS_FULL
-            MENUITEM "Side by side, half (1920x1080)", ID_STEREO3D_SBS_HALF
+            MENUITEM "Συσκευασμένα καρέ (ανάλυση 1920x2205)", ID_STEREO3D_FRAMEPACKED_CUSTOM
+            MENUITEM "Συσκευασμένα καρέ (AMD, Intel πριν 12ης γεν.)", ID_STEREO3D_FRAMEPACKED_WIN
+            MENUITEM "Δίπλα-δίπλα, πλήρες (3840x1080)", ID_STEREO3D_SBS_FULL
+            MENUITEM "Δίπλα-δίπλα, μισό (1920x1080)", ID_STEREO3D_SBS_HALF
             MENUITEM SEPARATOR
             MENUITEM "Αντιστροφή",             ID_STEREO3D_SWAP_LEFTRIGHT
             MENUITEM SEPARATOR
-            POPUP "File layout (if not detected)"
+            POPUP "Διάταξη αρχείου (αν δεν ανιχνευτεί)"
             BEGIN
                 MENUITEM "Auto",                        ID_STEREO3D_SOURCE_AUTO
                 MENUITEM "2D",                          ID_STEREO3D_SOURCE_2D
-                MENUITEM "Side by side",                ID_STEREO3D_SOURCE_SBS
-                MENUITEM "Top-bottom",                  ID_STEREO3D_SOURCE_TB
+                MENUITEM "Δίπλα-δίπλα",                ID_STEREO3D_SOURCE_SBS
+                MENUITEM "Επάνω-κάτω",                  ID_STEREO3D_SOURCE_TB
             END
             MENUITEM SEPARATOR
-            POPUP "3D subtitles"
+            POPUP "Υπότιτλοι 3D"
             BEGIN
                 MENUITEM "Auto",                        ID_STEREO3D_SUBS_AUTO
-                MENUITEM "Split per eye",               ID_STEREO3D_SUBS_SPLIT
-                MENUITEM "Left copy in both eyes",      ID_STEREO3D_SUBS_LEFT
-                MENUITEM "Whole in both eyes",          ID_STEREO3D_SUBS_WHOLE
+                MENUITEM "Χωρισμένοι ανά μάτι",               ID_STEREO3D_SUBS_SPLIT
+                MENUITEM "Αριστερό αντίγραφο στα δύο μάτια",      ID_STEREO3D_SUBS_LEFT
+                MENUITEM "Ολόκληροι στα δύο μάτια",          ID_STEREO3D_SUBS_WHOLE
                 MENUITEM SEPARATOR
-                MENUITEM "Depth +",                     ID_STEREO3D_SUBS_DEPTH_INC
-                MENUITEM "Depth -",                     ID_STEREO3D_SUBS_DEPTH_DEC
+                MENUITEM "Βάθος +",                     ID_STEREO3D_SUBS_DEPTH_INC
+                MENUITEM "Βάθος -",                     ID_STEREO3D_SUBS_DEPTH_DEC
             END
             MENUITEM SEPARATOR
-            POPUP "Per-eye controls (full screen)"
+            POPUP "Χειριστήρια ανά μάτι (πλήρης οθόνη)"
             BEGIN
                 MENUITEM "Auto",                         ID_STEREO3D_PEREYE_AUTO
-                MENUITEM "Side by side",                 ID_STEREO3D_PEREYE_SBS
-                MENUITEM "Over/under",                   ID_STEREO3D_PEREYE_TB
-                MENUITEM "Off",                          ID_STEREO3D_PEREYE_OFF
+                MENUITEM "Δίπλα-δίπλα",                 ID_STEREO3D_PEREYE_SBS
+                MENUITEM "Επάνω-κάτω",                   ID_STEREO3D_PEREYE_TB
+                MENUITEM "Ανενεργό",                          ID_STEREO3D_PEREYE_OFF
             END
         END
         MENUITEM SEPARATOR
@@ -3124,56 +3124,78 @@ BEGIN
     IDS_FRAMEPACKED_NO_DISPLAY_MODE "3D με συσκευασμένα καρέ: δεν υπάρχει διαθέσιμη λειτουργία οθόνης 1920x1080 @ 23/24 Hz"
     IDS_FRAMEPACKED_DISPLAY_MODE_FORMAT "3D με συσκευασμένα καρέ (%s): 1920x1080 @ %s Hz"
     IDS_FRAMEPACKED_DISPLAY_MODE_FAILED "3D με συσκευασμένα καρέ: αποτυχία ορισμού της λειτουργίας οθόνης 1920x1080"
-    IDS_FRAMEPACKED_STEP_ASIDE "Frame packed 3D needs 24 fps: this %s fps file is shown as it is (use your TV's 3D mode)"
+    IDS_FRAMEPACKED_STEP_ASIDE "Το 3D με συσκευασμένα καρέ θέλει 24 fps: αυτό το αρχείο %s fps εμφανίζεται ως έχει (χρησιμοποιήστε τη λειτουργία 3D της τηλεόρασης)"
     IDS_MENU3D_EMPTY "(κενό)"
-    IDS_STEREO3D_SOURCE_SBS "3D source: side by side"
-    IDS_STEREO3D_SOURCE_TB "3D source: top-bottom"
-    IDS_STEREO3D_SOURCE_2D "3D source: 2D"
-    IDS_STEREO3D_SOURCE_AUTO_SBS "Auto (side by side)"
-    IDS_STEREO3D_SOURCE_AUTO_TB "Auto (top-bottom)"
-    IDS_STEREO3D_SOURCE_AUTO "Source: Auto"
-    IDS_STEREO3D_SUBS_AUTO_WHOLE "Auto (whole in both eyes)"
-    IDS_STEREO3D_SUBS_AUTO_PICTURE "Auto (decided for each subtitle picture)"
-    IDS_STEREO3D_SUBS_OSD_AUTO "3D subtitles: Auto"
-    IDS_STEREO3D_SUBS_OSD_WHOLE "3D subtitles: whole in both eyes"
-    IDS_STEREO3D_SUBS_OSD_SPLIT "3D subtitles: split per eye"
-    IDS_STEREO3D_SUBS_OSD_LEFT "3D subtitles: left copy in both eyes"
-    IDS_STEREO3D_SUBS_DEPTH_OSD "3D subtitle depth: %d"
-    IDS_STEREO3D_SUBS_DEPTH_OSD_ZERO "3D subtitle depth: 0 (at screen level)"
-    IDS_STEREO3D_AUTO_UNCONVERTED "unconverted"
-    IDS_AG_STEREO3D_SUBS_DEPTH_INC "3D subtitle depth +"
-    IDS_AG_STEREO3D_SUBS_DEPTH_DEC "3D subtitle depth -"
-    IDS_WINSTEREO_NOT_AVAILABLE "Windows 3D display modes are not available on this display: move the player to a display connected to AMD graphics, or to Intel graphics older than 12th Gen Core (Intel removed 3D display modes from 12th Gen on)"
+    IDS_STEREO3D_SOURCE_SBS "Πηγή 3D: δίπλα-δίπλα"
+    IDS_STEREO3D_SOURCE_TB "Πηγή 3D: επάνω-κάτω"
+    IDS_STEREO3D_SOURCE_2D "Πηγή 3D: 2D"
+    IDS_STEREO3D_SOURCE_AUTO_SBS "Αυτόματο (δίπλα-δίπλα)"
+    IDS_STEREO3D_SOURCE_AUTO_TB "Αυτόματο (επάνω-κάτω)"
+    IDS_STEREO3D_SOURCE_AUTO "Πηγή: Αυτόματο"
+    IDS_STEREO3D_SUBS_AUTO_WHOLE "Αυτόματο (ολόκληροι και στα δύο μάτια)"
+    IDS_STEREO3D_SUBS_AUTO_PICTURE "Αυτόματο (αποφασίζεται για κάθε εικόνα υποτίτλου)"
+    IDS_STEREO3D_SUBS_OSD_AUTO "Υπότιτλοι 3D: Αυτόματο"
+    IDS_STEREO3D_SUBS_OSD_WHOLE "Υπότιτλοι 3D: ολόκληροι και στα δύο μάτια"
+    IDS_STEREO3D_SUBS_OSD_SPLIT "Υπότιτλοι 3D: χωρισμένοι ανά μάτι"
+    IDS_STEREO3D_SUBS_OSD_LEFT "Υπότιτλοι 3D: το αριστερό αντίγραφο και στα δύο μάτια"
+    IDS_STEREO3D_SUBS_DEPTH_OSD "Βάθος υποτίτλων 3D: %d"
+    IDS_STEREO3D_SUBS_DEPTH_OSD_ZERO "Βάθος υποτίτλων 3D: 0 (στο επίπεδο της οθόνης)"
+    IDS_STEREO3D_AUTO_UNCONVERTED "χωρίς μετατροπή"
+    IDS_AG_STEREO3D_SUBS_DEPTH_INC "Βάθος υποτίτλων 3D +"
+    IDS_AG_STEREO3D_SUBS_DEPTH_DEC "Βάθος υποτίτλων 3D -"
+    IDS_WINSTEREO_NOT_AVAILABLE "Οι λειτουργίες προβολής 3D των Windows δεν είναι διαθέσιμες σε αυτή την οθόνη: μεταφέρετε το πρόγραμμα αναπαραγωγής σε οθόνη συνδεδεμένη με γραφικά AMD ή με γραφικά Intel παλαιότερα της 12ης γενιάς Core (η Intel αφαίρεσε τις λειτουργίες 3D από τη 12η γενιά)"
     IDS_NV3D_NOT_AVAILABLE  "Το 3D με συσκευασμένα καρέ της NVIDIA δεν είναι διαθέσιμο σε αυτήν την οθόνη: μετακινήστε το πρόγραμμα αναπαραγωγής σε οθόνη συνδεδεμένη στην κάρτα NVIDIA"
     IDS_NV3D_FAILED         "Το NVIDIA 3D δεν ξεκίνησε. Βγείτε από την πλήρη οθόνη και μεταβείτε ξανά σε πλήρη οθόνη."
-    IDS_BORDERLESS_MOVE_TITLE "These programs may be moved to your other display"
-    IDS_BORDERLESS_MOVE_TEXT "%s\n\nThey run as administrator, so MPC-3D cannot move them back. To prevent this, place your other display to the left of this one: Settings > System > Display."
-    IDS_HIDDENMSG_BORDERLESS_MOVE "Administrator programs that Borderless 3D may move"
+    IDS_BORDERLESS_MOVE_TITLE "Αυτά τα προγράμματα ίσως μετακινηθούν στην άλλη οθόνη σας"
+    IDS_BORDERLESS_MOVE_TEXT "%s\n\nΕκτελούνται ως διαχειριστής, γι' αυτό το MPC-3D δεν μπορεί να τα επαναφέρει. Για να το αποφύγετε, τοποθετήστε την άλλη οθόνη αριστερά από αυτήν: Ρυθμίσεις > Σύστημα > Οθόνη."
+    IDS_HIDDENMSG_BORDERLESS_MOVE "Προγράμματα διαχειριστή που ίσως μετακινήσει το 3D Χωρίς περίγραμμα"
+    IDS_VDF_MVC_GROUP "3D Blu-ray (MVC 3D)"
+    IDS_VDF_MVC_HW "Αποκωδικοποίηση υλικού Intel (μόνο γραφικά Intel)"
+    IDS_VDF_MVC_HW_NOTE "Ανενεργό: χρησιμοποιείται ο αποκωδικοποιητής λογισμικού (συνιστάται). Η αλλαγή ισχύει από το επόμενο αρχείο."
+    IDS_VDF_MVC_HW_WARNING "Ο αποκωδικοποιητής υλικού της Intel μπορεί να κρεμάσει το πρόγραμμα με δίσκους 3D Blu-ray και αρχεία MVC, π.χ. κατά την έξοδο από την πλήρη οθόνη 3D.\n\nΑν συμβεί αυτό, αποεπιλέξτε το πλαίσιο: τότε χρησιμοποιείται ο αποκωδικοποιητής λογισμικού.\n\nΝα χρησιμοποιηθεί παρ' όλα αυτά η αποκωδικοποίηση υλικού Intel;"
+    IDS_NVSETUP_TITLE "Το NVIDIA 3D δεν έχει ρυθμιστεί πλήρως"
+    IDS_NVSETUP_VISION_OK "NVIDIA 3D Vision: εγκατεστημένο"
+    IDS_NVSETUP_VISION_MISSING "NVIDIA 3D Vision: λείπει"
+    IDS_NVSETUP_SETTINGS_OK "Ρυθμίσεις οδηγού για MPC-3D: εγκατεστημένες"
+    IDS_NVSETUP_SETTINGS_MISSING "Ρυθμίσεις οδηγού για MPC-3D: λείπουν"
+    IDS_NVSETUP_VISION_TEXT "Χωρίς το 3D Vision η τηλεόραση δεν περνά σε 3D. Οι νέοι οδηγοί NVIDIA δεν το περιλαμβάνουν πια, αλλά μπορείτε να το προσθέσετε. Η βοήθεια δείχνει πώς."
+    IDS_NVSETUP_SETTINGS_TEXT "Χωρίς τις ρυθμίσεις οδηγού, το 3D είναι δυνατό μόνο σε πλήρη οθόνη Αποκλειστική, όχι Χωρίς περίγραμμα. Το MPC-3D μπορεί να τις προσθέσει τώρα: τα Windows ζητούν άδεια διαχειριστή και το MPC-3D επανεκκινείται."
+    IDS_NVSETUP_ADD "Προσθήκη ρυθμίσεων"
+    IDS_NVSETUP_FAILED "Δεν ήταν δυνατή η προσθήκη των ρυθμίσεων οδηγού (σφάλμα %d)."
+    IDS_NVSETUP_LINK "Πώς να ρυθμίσετε το NVIDIA 3D"
+    IDS_HIDDENMSG_NVSETUP "Το NVIDIA 3D δεν έχει ρυθμιστεί πλήρως"
+    IDS_UPDATE_BOX_TITLE "Διατίθεται νέα έκδοση του MPC-3D"
+    IDS_UPDATE_BOX_TEXT "Διατίθεται το MPC-3D %s. Έχετε την έκδοση %s."
+    IDS_UPDATE_DOWNLOAD "Στη σελίδα λήψης"
+    IDS_UPDATE_SKIP "Παράλειψη έκδοσης"
+    IDS_UPDATE_LATER "Υπενθύμιση αργότερα"
+    IDS_UPDATE_TURNOFF "Χωρίς αυτόματο έλεγχο για ενημερώσεις"
+    IDS_UPDATE_OSD "Διατίθεται το MPC-3D %s. Για να το λάβετε: Βοήθεια > Έλεγχος για ενημερώσεις"
     IDS_WINSTEREO_MODE_FORMAT "Windows Stereo (%s): %dx%d @ %s Hz"
-    IDS_WINSTEREO_SELECTED "3D: Frame packed (Windows stereo)"
-    IDS_WINSTEREO_ELEVATED  "These programs on this display are maximized and run as administrator: %s\n\nWhen frame-packed 3D switches the display mode to Exclusive Full Screen, Windows moves their maximized windows to another display, and it does not let MPC-3D put windows of administrator programs back. To avoid this, start them normally (not as administrator), or move them to another display."
-    IDS_WINSTEREO_ELEVATED_CONTINUE "Continue anyway"
-    IDS_WINSTEREO_ELEVATED_CANCEL "Cancel"
-    IDS_AMDSOUND_TITLE      "AMD's HDMI sound could crash this PC"
-    IDS_AMDSOUND_TEXT       "If the TV or AV receiver is switched off while AMD's HDMI sound is on, Windows can crash with a blue screen. You are not using that sound output now, so you can turn it off."
-    IDS_AMDSOUND_LINK       "How to turn it off"
-    IDS_AMDSOUND_DONTSHOW   "Don't show this again"
-    IDS_AMDSOUND_CONTINUE   "Continue"
-    IDS_AMDSCREEN_TITLE     "3D may stutter with your screens"
-    IDS_AMDSCREEN_TEXT      "Windows keeps time with another screen, not with this one, so the 3D picture can jump."
-    IDS_AMDSCREEN_LINK      "More info"
-    IDS_AMDSCREEN_REMEMBER  "Remember my choice"
-    IDS_AMDSCREEN_BORDERLESS "Borderless\nYou can use your other screens during the 3D. Smooth after a one-time change to Windows (see More info)."
-    IDS_AMDSCREEN_EXCLUSIVE "Exclusive\nNo change to Windows. The 3D ends when you switch to another program. MPC-3D restarts once."
-    IDS_AMDSCREEN_BORDERLESS_MAIN "Set up Borderless (recommended)\nOpens the help, which shows both steps."
-    IDS_AMDSCREEN_MAIN_TITLE "Borderless 3D is better, but it only works on your main display"
-    IDS_AMDSCREEN_MAIN_TEXT "With Borderless, the 3D keeps playing while you use your other displays.\n\nTo use it:\n1. Make this 3D display your main display: Settings > System > Display > Multiple displays > Make this my main display.\n2. Add one registry entry and restart Windows, so that the 3D is smooth. More info shows the exact command."
-    IDS_AMDSCREEN_MAIN_DONE " (Already done on this PC.)"
-    IDS_AMDSCREEN_EXCLUSIVE_NOW "Use Exclusive\nThe 3D ends when you switch to another program. MPC-3D restarts once."
-    IDS_WINSTEREO_FAILED    "Windows did not start 3D full screen. Leave full screen and go to full screen again."
-    IDS_HIDDENMSG_BORDERLESS "Borderless or Exclusive 3D (your remembered choice: Borderless)"
-    IDS_HIDDENMSG_EXCLUSIVE "Borderless or Exclusive 3D (your remembered choice: Exclusive)"
-    IDS_HIDDENMSG_ELEVATED  "Administrator programs that Exclusive 3D would move"
+    IDS_WINSTEREO_SELECTED "3D: συσκευασμένα καρέ (Windows stereo)"
+    IDS_WINSTEREO_ELEVATED  "Αυτά τα προγράμματα σε αυτή την οθόνη είναι μεγιστοποιημένα και εκτελούνται ως διαχειριστής: %s\n\nΌταν το 3D με συσκευασμένα καρέ αλλάζει τη λειτουργία οθόνης σε πλήρη οθόνη Αποκλειστική, τα Windows μετακινούν τα μεγιστοποιημένα παράθυρά τους σε άλλη οθόνη και δεν αφήνουν το MPC-3D να επαναφέρει παράθυρα προγραμμάτων διαχειριστή. Για να το αποφύγετε, ανοίξτε τα κανονικά (όχι ως διαχειριστής) ή μεταφέρετέ τα σε άλλη οθόνη."
+    IDS_WINSTEREO_ELEVATED_CONTINUE "Συνέχεια παρ' όλα αυτά"
+    IDS_WINSTEREO_ELEVATED_CANCEL "Άκυρο"
+    IDS_AMDSOUND_TITLE      "Ο ήχος HDMI της AMD μπορεί να κρασάρει αυτό το PC"
+    IDS_AMDSOUND_TEXT       "Αν η τηλεόραση ή ο δέκτης AV σβήσει ενώ ο ήχος HDMI της AMD είναι ενεργός, τα Windows μπορεί να καταρρεύσουν με μπλε οθόνη. Τώρα δεν χρησιμοποιείτε αυτή την έξοδο ήχου, οπότε μπορείτε να την απενεργοποιήσετε."
+    IDS_AMDSOUND_LINK       "Πώς να τον απενεργοποιήσετε"
+    IDS_AMDSOUND_DONTSHOW   "Να μην εμφανιστεί ξανά"
+    IDS_AMDSOUND_CONTINUE   "Συνέχεια"
+    IDS_AMDSCREEN_TITLE     "Το 3D ίσως κομπιάζει με τις οθόνες σας"
+    IDS_AMDSCREEN_TEXT      "Τα Windows συγχρονίζονται με άλλη οθόνη και όχι με αυτήν, οπότε η εικόνα 3D μπορεί να πηδά."
+    IDS_AMDSCREEN_LINK      "Περισσότερα"
+    IDS_AMDSCREEN_REMEMBER  "Να θυμάσαι την επιλογή μου"
+    IDS_AMDSCREEN_BORDERLESS "Χωρίς περίγραμμα\nΧρησιμοποιείτε τις άλλες οθόνες κατά το 3D. Ομαλό μετά από μία εφάπαξ αλλαγή στα Windows (βλ. Περισσότερα)."
+    IDS_AMDSCREEN_EXCLUSIVE "Αποκλειστική\nΚαμία αλλαγή στα Windows. Το 3D τελειώνει όταν αλλάξετε πρόγραμμα. Το MPC-3D επανεκκινείται μία φορά."
+    IDS_AMDSCREEN_BORDERLESS_MAIN "Ρύθμιση Χωρίς περίγραμμα (συνιστάται)\nΑνοίγει τη βοήθεια με τα δύο βήματα."
+    IDS_AMDSCREEN_MAIN_TITLE "Το 3D Χωρίς περίγραμμα είναι καλύτερο, αλλά μόνο στην κύρια οθόνη"
+    IDS_AMDSCREEN_MAIN_TEXT "Με το Χωρίς περίγραμμα, το 3D συνεχίζει ενώ χρησιμοποιείτε τις άλλες οθόνες.\n\nΓια να το χρησιμοποιήσετε:\n1. Κάντε αυτή την οθόνη 3D κύρια: Ρυθμίσεις > Σύστημα > Οθόνη > Πολλές οθόνες > Να γίνει η κύρια οθόνη μου.\n2. Προσθέστε μία καταχώριση στο μητρώο και επανεκκινήστε τα Windows, ώστε το 3D να είναι ομαλό. Τα Περισσότερα δείχνουν την ακριβή εντολή."
+    IDS_AMDSCREEN_MAIN_DONE " (Έχει ήδη γίνει σε αυτό το PC.)"
+    IDS_AMDSCREEN_EXCLUSIVE_NOW "Χρήση Αποκλειστικής\nΤο 3D τελειώνει όταν αλλάξετε πρόγραμμα. Το MPC-3D επανεκκινείται μία φορά."
+    IDS_WINSTEREO_FAILED    "Τα Windows δεν ξεκίνησαν την πλήρη οθόνη 3D. Βγείτε από την πλήρη οθόνη και μπείτε ξανά."
+    IDS_HIDDENMSG_BORDERLESS "3D Χωρίς περίγραμμα ή Αποκλειστική (αποθηκευμένη επιλογή: Χωρίς περίγραμμα)"
+    IDS_HIDDENMSG_EXCLUSIVE "3D Χωρίς περίγραμμα ή Αποκλειστική (αποθηκευμένη επιλογή: Αποκλειστική)"
+    IDS_HIDDENMSG_ELEVATED  "Προγράμματα διαχειριστή που θα μετακινούσε το 3D Αποκλειστική"
 END
 
 STRINGTABLE

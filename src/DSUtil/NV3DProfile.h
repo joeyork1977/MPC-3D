@@ -174,22 +174,48 @@ namespace NV3DProfile
 	// but the user can choose exclusive while the player runs.
 	inline std::atomic<bool> g_bForceExclusive = false; // the user chose exclusive, see CWinStereoPresenter::SetExclusive()
 
-	inline bool UseBorderless()
+	// Are the two settings there? Asked once (it takes about 0.1 s); bAgain: they were just added.
+	inline bool SettingsOn(bool bAgain = false)
 	{
-		if (g_bForceExclusive) {
-			return false;
-		}
-		static const bool bBorderless = [] {
-			if (GetEnvironmentVariableW(L"MPC3D_NV_EXCLUSIVE", nullptr, 0)) {
-				return false;
-			}
+		static std::atomic<int> s_nOn = -1;
+		if (bAgain || s_nOn < 0) {
 			// MPC3D_NV_CHECK_INPROC: test only, asks the driver in this process, before the 3D device exists
 			const bool bInProcess = GetEnvironmentVariableW(L"MPC3D_NV_CHECK_INPROC", nullptr, 0) != 0;
 			const ULONGLONG start = GetTickCount64();
 			const int rc = bInProcess ? Run(Action::Check) : CheckInOwnProcess();
-			DLog(L"NV3DProfile::UseBorderless() : the driver settings for 3D in a window are %s (%d), asked in %s, %llu ms", rc ? L"missing, exclusive fullscreen" : L"on, borderless", rc, bInProcess ? L"this process" : L"a process of its own", GetTickCount64() - start);
-			return rc == 0;
-		}();
-		return bBorderless;
+			DLog(L"NV3DProfile::SettingsOn() : the driver settings for 3D in a window are %s (%d), asked in %s, %llu ms", rc ? L"missing" : L"on", rc, bInProcess ? L"this process" : L"a process of its own", GetTickCount64() - start);
+			s_nOn = rc == 0;
+		}
+		return s_nOn == 1;
+	}
+
+	inline bool UseBorderless()
+	{
+		static const bool bTestExclusive = GetEnvironmentVariableW(L"MPC3D_NV_EXCLUSIVE", nullptr, 0) != 0;
+		return !g_bForceExclusive && !bTestExclusive && SettingsOn();
+	}
+
+	// "/nv3dprofile add" as administrator, Windows asks the user. 0: done, ERROR_CANCELLED: the user said no, otherwise an error.
+	inline int AddAsAdministrator(HWND hWnd)
+	{
+		WCHAR path[MAX_PATH] = {};
+		GetModuleFileNameW(nullptr, path, MAX_PATH);
+		SHELLEXECUTEINFOW sei = { sizeof(sei) };
+		sei.fMask = SEE_MASK_NOCLOSEPROCESS | SEE_MASK_NOASYNC | SEE_MASK_FLAG_NO_UI;
+		sei.hwnd = hWnd;
+		sei.lpVerb = L"runas";
+		sei.lpFile = path;
+		sei.lpParameters = L"/nv3dprofile add";
+		sei.nShow = SW_HIDE;
+		if (!ShellExecuteExW(&sei) || !sei.hProcess) {
+			const DWORD err = GetLastError();
+			return err ? (int)err : 1;
+		}
+		DWORD rc = 1;
+		if (WaitForSingleObject(sei.hProcess, 10000) != WAIT_OBJECT_0 || !GetExitCodeProcess(sei.hProcess, &rc)) {
+			rc = 1;
+		}
+		CloseHandle(sei.hProcess);
+		return (int)rc;
 	}
 }

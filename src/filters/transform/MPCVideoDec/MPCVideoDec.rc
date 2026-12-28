@@ -143,6 +143,10 @@ BEGIN
     IDS_VDF_COLOR_STANDARD       "Standard:"
     IDS_VDF_COLOR_CONVERT_TO_RGB "Convert to RGB"
     IDS_VDF_COLOR_RGB_LEVELS     "RGB output levels:"
+    IDS_VDF_MVC_GROUP            "3D Blu-ray (MVC 3D)"
+    IDS_VDF_MVC_HW               "Use Intel hardware decoding (Intel graphics only)"
+    IDS_VDF_MVC_HW_NOTE          "Off: the software decoder is used (recommended). A change applies to the next file you open."
+    IDS_VDF_MVC_HW_WARNING       "Intel's hardware decoder may cause the player to hang with 3D Blu-ray discs and MVC files, for example when leaving 3D full screen.\n\nIf that happens, clear this checkbox again: the software decoder is then used.\n\nUse Intel hardware decoding anyway?"
 END
 
 STRINGTABLE

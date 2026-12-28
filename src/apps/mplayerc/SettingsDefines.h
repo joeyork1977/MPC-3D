@@ -201,7 +201,8 @@
 
 // Updater
 #define IDS_R_UPDATER						L"Settings\\Updater"
-#define IDS_RS_UPDATER_AUTO_CHECK			L"UpdaterAutoCheck"
+#define IDS_RS_UPDATER_AUTO_CHECK			L"CheckForUpdates" // the installer writes it too
+#define IDS_RS_UPDATER_SKIP					L"SkipVersion"
 #define IDS_RS_UPDATER_DELAY				L"UpdaterDelay"
 #define IDS_RS_UPDATER_LAST_CHECK			L"UpdaterLastCheck"
 
@@ -275,6 +276,7 @@
 #define IDS_RS_STEREO3D_AMDSCREEN			L"Stereo3DAMDScreen"
 #define IDS_RS_STEREO3D_WARNELEVATED		L"Stereo3DWarnElevated"
 #define IDS_RS_STEREO3D_WARNBORDERLESSMOVE	L"Stereo3DWarnBorderlessMove"
+#define IDS_RS_STEREO3D_WARNNVSETUP			L"Stereo3DWarnNVSetup"
 #define IDS_RS_SHADERLIST					L"ShaderList"
 #define IDS_RS_SHADERLISTSCREENSPACE		L"ShaderListScreenSpace"
 #define IDS_RS_SHADERS11POSTSCALE			L"Shaders11PostScale"

@@ -653,6 +653,7 @@ public:
 	bool			bStereo3DWarnAMDSound; // before frame packed fullscreen: AMD's HDMI sound is on, but not used
 	bool			bStereo3DWarnElevated; // exclusive 3D fullscreen: warn about maximized administrator programs
 	bool			bStereo3DWarnBorderlessMove; // the same for borderless, where it depends on the place of the other display
+	bool			bStereo3DWarnNVSetup; // before NVIDIA 3D: 3D Vision or the driver settings for borderless are missing
 	// full screen of the AMD mode when Windows keeps time with another screen: 0 ask, 1 borderless, 2 exclusive
 	int				iStereo3DAMDScreen;
 	enum { STEREO3D_AMDSCREEN_ASK = 0, STEREO3D_AMDSCREEN_BORDERLESS, STEREO3D_AMDSCREEN_EXCLUSIVE };
@@ -814,6 +815,8 @@ public:
 	bool			bUpdaterAutoCheck;
 	int				nUpdaterDelay;
 	time_t			tUpdaterLastCheck;
+	CStringW		strUpdaterSkip; // "Skip This Version"
+	CStringW		strReopen; // command line only: the file that was open before an update, see CMainFrame::GetReopenParams()
 	CStringW		strFFmpegExePath;
 	bool			bFFmpegMerge;
 

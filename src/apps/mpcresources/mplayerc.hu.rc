@@ -324,9 +324,9 @@ BEGIN
                     "Button",BS_AUTOCHECKBOX | WS_TABSTOP,10,152,278,9
     CONTROL         "Indítsa visszajátszást a Főcímből",IDC_CHECK3,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,10,164,220,9
     CONTROL         "Blu-ray: lemezmenü megjelenítése (különben a főfilm lejátszása)",IDC_CHECK_BD_MENU,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,10,176,278,9
-    CONTROL         "Blu-ray: let MPC-3D choose the subtitles (else follow the disc)",IDC_CHECK_BD_PLAYER_SUBS,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,10,188,278,9
-    CONTROL         "3D: use a file layout picked by hand also for the next files in which none is detected; keep the 3D subtitle choice",IDC_CHECK_STEREO3D_KEEP_SOURCE,"Button",BS_AUTOCHECKBOX | BS_TOP | BS_MULTILINE | WS_TABSTOP,10,200,278,18
-    GROUPBOX        "Frame packed 3D: video offset in ms (higher: the picture comes earlier)",IDC_STATIC,5,229,286,31
+    CONTROL         "Blu-ray: az MPC-3D válasszon feliratot (különben a lemez szerint)",IDC_CHECK_BD_PLAYER_SUBS,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,10,188,278,9
+    CONTROL         "3D: a kézzel választott elrendezés a következő, fel nem ismert fájlokra is érvényes; a 3D felirat választása megmarad",IDC_CHECK_STEREO3D_KEEP_SOURCE,"Button",BS_AUTOCHECKBOX | BS_TOP | BS_MULTILINE | WS_TABSTOP,10,200,278,18
+    GROUPBOX        "Csomagolt 3D: videoeltolás ms-ban (nagyobb: a kép korábban jön)",IDC_STATIC,5,229,286,31
     LTEXT           "NVIDIA:",IDC_STATIC,10,243,34,8
     EDITTEXT        IDC_EDIT_3DOFFSET_NVIDIA,46,241,34,13,ES_RIGHT | ES_AUTOHSCROLL
     LTEXT           "AMD, Intel:",IDC_STATIC,94,243,44,8
@@ -1137,7 +1137,7 @@ BEGIN
     GROUPBOX        "Beállítások kezelése",IDC_STATIC,5,209,286,28
     PUSHBUTTON      "Visszaállítás",IDC_RESET_SETTINGS,10,220,55,14
     PUSHBUTTON      "Export",IDC_EXPORT_SETTINGS,73,220,55,14
-    PUSHBUTTON      "Hidden messages...",IDC_SHOW_MESSAGES,136,220,150,14
+    PUSHBUTTON      "Rejtett üzenetek...",IDC_SHOW_MESSAGES,136,220,150,14
 END
 
 IDD_TUNER_SCAN DIALOGEX 0, 0, 407, 246
@@ -1353,10 +1353,10 @@ END
 
 IDD_HIDDENMESSAGES DIALOGEX 0, 0, 260, 104
 STYLE DS_SETFONT | DS_MODALFRAME | WS_POPUP | WS_CAPTION | WS_SYSMENU
-CAPTION "Hidden messages"
+CAPTION "Rejtett üzenetek"
 FONT 8, "MS Shell Dlg", 400, 0, 0x1
 BEGIN
-    LTEXT           "Check the messages you want to see again:",IDC_STATIC,7,7,246,10
+    LTEXT           "Jelölje be az újra látni kívánt üzeneteket:",IDC_STATIC,7,7,246,10
     CONTROL         "",IDC_LIST1,"SysListView32",LVS_REPORT | LVS_SINGLESEL | LVS_ALIGNLEFT | LVS_NOCOLUMNHEADER | WS_BORDER | WS_TABSTOP,7,20,246,56
     DEFPUSHBUTTON   "OK",IDOK,149,83,50,14
     PUSHBUTTON      "Cancel",IDCANCEL,203,83,50,14
@@ -1752,38 +1752,38 @@ BEGIN
             MENUITEM "Félig Felett/Alatt",              ID_STEREO3D_HALFOVERUNDER
             MENUITEM "Felett/Alatt",                   ID_STEREO3D_OVERUNDER
             MENUITEM "Csomagolt képkockák (NVIDIA 3D Vision)", ID_STEREO3D_FRAMEPACKED_NV
-            MENUITEM "Frame packed (custom 1920x2205 resolution)", ID_STEREO3D_FRAMEPACKED_CUSTOM
-            MENUITEM "Frame packed (AMD, Intel before 12th Gen)", ID_STEREO3D_FRAMEPACKED_WIN
-            MENUITEM "Side by side, full (3840x1080)", ID_STEREO3D_SBS_FULL
-            MENUITEM "Side by side, half (1920x1080)", ID_STEREO3D_SBS_HALF
+            MENUITEM "Csomagolt képkockák (egyéni 1920x2205 felbontás)", ID_STEREO3D_FRAMEPACKED_CUSTOM
+            MENUITEM "Csomagolt képkockák (AMD, Intel 12th Gen előtt)", ID_STEREO3D_FRAMEPACKED_WIN
+            MENUITEM "Egymás mellett, teljes (3840x1080)", ID_STEREO3D_SBS_FULL
+            MENUITEM "Egymás mellett, fél (1920x1080)", ID_STEREO3D_SBS_HALF
             MENUITEM SEPARATOR
             MENUITEM "Felcserélés Bal/Jobb",             ID_STEREO3D_SWAP_LEFTRIGHT
             MENUITEM SEPARATOR
-            POPUP "File layout (if not detected)"
+            POPUP "Elrendezés (ha nem ismeri fel)"
             BEGIN
                 MENUITEM "Auto",                        ID_STEREO3D_SOURCE_AUTO
                 MENUITEM "2D",                          ID_STEREO3D_SOURCE_2D
-                MENUITEM "Side by side",                ID_STEREO3D_SOURCE_SBS
-                MENUITEM "Top-bottom",                  ID_STEREO3D_SOURCE_TB
+                MENUITEM "Egymás mellett",                ID_STEREO3D_SOURCE_SBS
+                MENUITEM "Fent-lent",                  ID_STEREO3D_SOURCE_TB
             END
             MENUITEM SEPARATOR
-            POPUP "3D subtitles"
+            POPUP "3D feliratok"
             BEGIN
                 MENUITEM "Auto",                        ID_STEREO3D_SUBS_AUTO
-                MENUITEM "Split per eye",               ID_STEREO3D_SUBS_SPLIT
-                MENUITEM "Left copy in both eyes",      ID_STEREO3D_SUBS_LEFT
-                MENUITEM "Whole in both eyes",          ID_STEREO3D_SUBS_WHOLE
+                MENUITEM "Szemenként szétosztva",               ID_STEREO3D_SUBS_SPLIT
+                MENUITEM "Bal példány mindkét szemnek",      ID_STEREO3D_SUBS_LEFT
+                MENUITEM "Egészben mindkét szemnek",          ID_STEREO3D_SUBS_WHOLE
                 MENUITEM SEPARATOR
-                MENUITEM "Depth +",                     ID_STEREO3D_SUBS_DEPTH_INC
-                MENUITEM "Depth -",                     ID_STEREO3D_SUBS_DEPTH_DEC
+                MENUITEM "Mélység +",                     ID_STEREO3D_SUBS_DEPTH_INC
+                MENUITEM "Mélység -",                     ID_STEREO3D_SUBS_DEPTH_DEC
             END
             MENUITEM SEPARATOR
-            POPUP "Per-eye controls (full screen)"
+            POPUP "Szemenkénti vezérlők (teljes képernyő)"
             BEGIN
                 MENUITEM "Auto",                         ID_STEREO3D_PEREYE_AUTO
-                MENUITEM "Side by side",                 ID_STEREO3D_PEREYE_SBS
-                MENUITEM "Over/under",                   ID_STEREO3D_PEREYE_TB
-                MENUITEM "Off",                          ID_STEREO3D_PEREYE_OFF
+                MENUITEM "Egymás mellett",                 ID_STEREO3D_PEREYE_SBS
+                MENUITEM "Felett/alatt",                   ID_STEREO3D_PEREYE_TB
+                MENUITEM "Ki",                          ID_STEREO3D_PEREYE_OFF
             END
         END
         MENUITEM SEPARATOR
@@ -1965,38 +1965,38 @@ BEGIN
             MENUITEM "Félig Felett/Alatt",              ID_STEREO3D_HALFOVERUNDER
             MENUITEM "Felett/Alatt",                   ID_STEREO3D_OVERUNDER
             MENUITEM "Csomagolt képkockák (NVIDIA 3D Vision)", ID_STEREO3D_FRAMEPACKED_NV
-            MENUITEM "Frame packed (custom 1920x2205 resolution)", ID_STEREO3D_FRAMEPACKED_CUSTOM
-            MENUITEM "Frame packed (AMD, Intel before 12th Gen)", ID_STEREO3D_FRAMEPACKED_WIN
-            MENUITEM "Side by side, full (3840x1080)", ID_STEREO3D_SBS_FULL
-            MENUITEM "Side by side, half (1920x1080)", ID_STEREO3D_SBS_HALF
+            MENUITEM "Csomagolt képkockák (egyéni 1920x2205 felbontás)", ID_STEREO3D_FRAMEPACKED_CUSTOM
+            MENUITEM "Csomagolt képkockák (AMD, Intel 12th Gen előtt)", ID_STEREO3D_FRAMEPACKED_WIN
+            MENUITEM "Egymás mellett, teljes (3840x1080)", ID_STEREO3D_SBS_FULL
+            MENUITEM "Egymás mellett, fél (1920x1080)", ID_STEREO3D_SBS_HALF
             MENUITEM SEPARATOR
             MENUITEM "Felcserélés Bal/Jobb",             ID_STEREO3D_SWAP_LEFTRIGHT
             MENUITEM SEPARATOR
-            POPUP "File layout (if not detected)"
+            POPUP "Elrendezés (ha nem ismeri fel)"
             BEGIN
                 MENUITEM "Auto",                        ID_STEREO3D_SOURCE_AUTO
                 MENUITEM "2D",                          ID_STEREO3D_SOURCE_2D
-                MENUITEM "Side by side",                ID_STEREO3D_SOURCE_SBS
-                MENUITEM "Top-bottom",                  ID_STEREO3D_SOURCE_TB
+                MENUITEM "Egymás mellett",                ID_STEREO3D_SOURCE_SBS
+                MENUITEM "Fent-lent",                  ID_STEREO3D_SOURCE_TB
             END
             MENUITEM SEPARATOR
-            POPUP "3D subtitles"
+            POPUP "3D feliratok"
             BEGIN
                 MENUITEM "Auto",                        ID_STEREO3D_SUBS_AUTO
-                MENUITEM "Split per eye",               ID_STEREO3D_SUBS_SPLIT
-                MENUITEM "Left copy in both eyes",      ID_STEREO3D_SUBS_LEFT
-                MENUITEM "Whole in both eyes",          ID_STEREO3D_SUBS_WHOLE
+                MENUITEM "Szemenként szétosztva",               ID_STEREO3D_SUBS_SPLIT
+                MENUITEM "Bal példány mindkét szemnek",      ID_STEREO3D_SUBS_LEFT
+                MENUITEM "Egészben mindkét szemnek",          ID_STEREO3D_SUBS_WHOLE
                 MENUITEM SEPARATOR
-                MENUITEM "Depth +",                     ID_STEREO3D_SUBS_DEPTH_INC
-                MENUITEM "Depth -",                     ID_STEREO3D_SUBS_DEPTH_DEC
+                MENUITEM "Mélység +",                     ID_STEREO3D_SUBS_DEPTH_INC
+                MENUITEM "Mélység -",                     ID_STEREO3D_SUBS_DEPTH_DEC
             END
             MENUITEM SEPARATOR
-            POPUP "Per-eye controls (full screen)"
+            POPUP "Szemenkénti vezérlők (teljes képernyő)"
             BEGIN
                 MENUITEM "Auto",                         ID_STEREO3D_PEREYE_AUTO
-                MENUITEM "Side by side",                 ID_STEREO3D_PEREYE_SBS
-                MENUITEM "Over/under",                   ID_STEREO3D_PEREYE_TB
-                MENUITEM "Off",                          ID_STEREO3D_PEREYE_OFF
+                MENUITEM "Egymás mellett",                 ID_STEREO3D_PEREYE_SBS
+                MENUITEM "Felett/alatt",                   ID_STEREO3D_PEREYE_TB
+                MENUITEM "Ki",                          ID_STEREO3D_PEREYE_OFF
             END
         END
         MENUITEM SEPARATOR
@@ -2086,38 +2086,38 @@ BEGIN
                 MENUITEM "Félig Felett/Alatt",              ID_STEREO3D_HALFOVERUNDER
                 MENUITEM "Felett/Alatt",                   ID_STEREO3D_OVERUNDER
                 MENUITEM "Csomagolt képkockák (NVIDIA 3D Vision)", ID_STEREO3D_FRAMEPACKED_NV
-                MENUITEM "Frame packed (custom 1920x2205 resolution)", ID_STEREO3D_FRAMEPACKED_CUSTOM
-                MENUITEM "Frame packed (AMD, Intel before 12th Gen)", ID_STEREO3D_FRAMEPACKED_WIN
-                MENUITEM "Side by side, full (3840x1080)", ID_STEREO3D_SBS_FULL
-                MENUITEM "Side by side, half (1920x1080)", ID_STEREO3D_SBS_HALF
+                MENUITEM "Csomagolt képkockák (egyéni 1920x2205 felbontás)", ID_STEREO3D_FRAMEPACKED_CUSTOM
+                MENUITEM "Csomagolt képkockák (AMD, Intel 12th Gen előtt)", ID_STEREO3D_FRAMEPACKED_WIN
+                MENUITEM "Egymás mellett, teljes (3840x1080)", ID_STEREO3D_SBS_FULL
+                MENUITEM "Egymás mellett, fél (1920x1080)", ID_STEREO3D_SBS_HALF
                 MENUITEM SEPARATOR
                 MENUITEM "Felcserélés Bal/Jobb",             ID_STEREO3D_SWAP_LEFTRIGHT
                 MENUITEM SEPARATOR
-                POPUP "File layout (if not detected)"
+                POPUP "Elrendezés (ha nem ismeri fel)"
                 BEGIN
                     MENUITEM "Auto",                        ID_STEREO3D_SOURCE_AUTO
                     MENUITEM "2D",                          ID_STEREO3D_SOURCE_2D
-                    MENUITEM "Side by side",                ID_STEREO3D_SOURCE_SBS
-                    MENUITEM "Top-bottom",                  ID_STEREO3D_SOURCE_TB
+                    MENUITEM "Egymás mellett",                ID_STEREO3D_SOURCE_SBS
+                    MENUITEM "Fent-lent",                  ID_STEREO3D_SOURCE_TB
                 END
                 MENUITEM SEPARATOR
-                POPUP "3D subtitles"
+                POPUP "3D feliratok"
                 BEGIN
                     MENUITEM "Auto",                        ID_STEREO3D_SUBS_AUTO
-                    MENUITEM "Split per eye",               ID_STEREO3D_SUBS_SPLIT
-                    MENUITEM "Left copy in both eyes",      ID_STEREO3D_SUBS_LEFT
-                    MENUITEM "Whole in both eyes",          ID_STEREO3D_SUBS_WHOLE
+                    MENUITEM "Szemenként szétosztva",               ID_STEREO3D_SUBS_SPLIT
+                    MENUITEM "Bal példány mindkét szemnek",      ID_STEREO3D_SUBS_LEFT
+                    MENUITEM "Egészben mindkét szemnek",          ID_STEREO3D_SUBS_WHOLE
                     MENUITEM SEPARATOR
-                    MENUITEM "Depth +",                     ID_STEREO3D_SUBS_DEPTH_INC
-                    MENUITEM "Depth -",                     ID_STEREO3D_SUBS_DEPTH_DEC
+                    MENUITEM "Mélység +",                     ID_STEREO3D_SUBS_DEPTH_INC
+                    MENUITEM "Mélység -",                     ID_STEREO3D_SUBS_DEPTH_DEC
                 END
                 MENUITEM SEPARATOR
-                POPUP "Per-eye controls (full screen)"
+                POPUP "Szemenkénti vezérlők (teljes képernyő)"
                 BEGIN
                     MENUITEM "Auto",                         ID_STEREO3D_PEREYE_AUTO
-                    MENUITEM "Side by side",                 ID_STEREO3D_PEREYE_SBS
-                    MENUITEM "Over/under",                   ID_STEREO3D_PEREYE_TB
-                    MENUITEM "Off",                          ID_STEREO3D_PEREYE_OFF
+                    MENUITEM "Egymás mellett",                 ID_STEREO3D_PEREYE_SBS
+                    MENUITEM "Felett/alatt",                   ID_STEREO3D_PEREYE_TB
+                    MENUITEM "Ki",                          ID_STEREO3D_PEREYE_OFF
                 END
             END
             MENUITEM SEPARATOR
@@ -2196,38 +2196,38 @@ BEGIN
             MENUITEM "Félig Felett/Alatt",              ID_STEREO3D_HALFOVERUNDER
             MENUITEM "Felett/Alatt",                   ID_STEREO3D_OVERUNDER
             MENUITEM "Csomagolt képkockák (NVIDIA 3D Vision)", ID_STEREO3D_FRAMEPACKED_NV
-            MENUITEM "Frame packed (custom 1920x2205 resolution)", ID_STEREO3D_FRAMEPACKED_CUSTOM
-            MENUITEM "Frame packed (AMD, Intel before 12th Gen)", ID_STEREO3D_FRAMEPACKED_WIN
-            MENUITEM "Side by side, full (3840x1080)", ID_STEREO3D_SBS_FULL
-            MENUITEM "Side by side, half (1920x1080)", ID_STEREO3D_SBS_HALF
+            MENUITEM "Csomagolt képkockák (egyéni 1920x2205 felbontás)", ID_STEREO3D_FRAMEPACKED_CUSTOM
+            MENUITEM "Csomagolt képkockák (AMD, Intel 12th Gen előtt)", ID_STEREO3D_FRAMEPACKED_WIN
+            MENUITEM "Egymás mellett, teljes (3840x1080)", ID_STEREO3D_SBS_FULL
+            MENUITEM "Egymás mellett, fél (1920x1080)", ID_STEREO3D_SBS_HALF
             MENUITEM SEPARATOR
             MENUITEM "Felcserélés Bal/Jobb",             ID_STEREO3D_SWAP_LEFTRIGHT
             MENUITEM SEPARATOR
-            POPUP "File layout (if not detected)"
+            POPUP "Elrendezés (ha nem ismeri fel)"
             BEGIN
                 MENUITEM "Auto",                        ID_STEREO3D_SOURCE_AUTO
                 MENUITEM "2D",                          ID_STEREO3D_SOURCE_2D
-                MENUITEM "Side by side",                ID_STEREO3D_SOURCE_SBS
-                MENUITEM "Top-bottom",                  ID_STEREO3D_SOURCE_TB
+                MENUITEM "Egymás mellett",                ID_STEREO3D_SOURCE_SBS
+                MENUITEM "Fent-lent",                  ID_STEREO3D_SOURCE_TB
             END
             MENUITEM SEPARATOR
-            POPUP "3D subtitles"
+            POPUP "3D feliratok"
             BEGIN
                 MENUITEM "Auto",                        ID_STEREO3D_SUBS_AUTO
-                MENUITEM "Split per eye",               ID_STEREO3D_SUBS_SPLIT
-                MENUITEM "Left copy in both eyes",      ID_STEREO3D_SUBS_LEFT
-                MENUITEM "Whole in both eyes",          ID_STEREO3D_SUBS_WHOLE
+                MENUITEM "Szemenként szétosztva",               ID_STEREO3D_SUBS_SPLIT
+                MENUITEM "Bal példány mindkét szemnek",      ID_STEREO3D_SUBS_LEFT
+                MENUITEM "Egészben mindkét szemnek",          ID_STEREO3D_SUBS_WHOLE
                 MENUITEM SEPARATOR
-                MENUITEM "Depth +",                     ID_STEREO3D_SUBS_DEPTH_INC
-                MENUITEM "Depth -",                     ID_STEREO3D_SUBS_DEPTH_DEC
+                MENUITEM "Mélység +",                     ID_STEREO3D_SUBS_DEPTH_INC
+                MENUITEM "Mélység -",                     ID_STEREO3D_SUBS_DEPTH_DEC
             END
             MENUITEM SEPARATOR
-            POPUP "Per-eye controls (full screen)"
+            POPUP "Szemenkénti vezérlők (teljes képernyő)"
             BEGIN
                 MENUITEM "Auto",                         ID_STEREO3D_PEREYE_AUTO
-                MENUITEM "Side by side",                 ID_STEREO3D_PEREYE_SBS
-                MENUITEM "Over/under",                   ID_STEREO3D_PEREYE_TB
-                MENUITEM "Off",                          ID_STEREO3D_PEREYE_OFF
+                MENUITEM "Egymás mellett",                 ID_STEREO3D_PEREYE_SBS
+                MENUITEM "Felett/alatt",                   ID_STEREO3D_PEREYE_TB
+                MENUITEM "Ki",                          ID_STEREO3D_PEREYE_OFF
             END
         END
         MENUITEM SEPARATOR
@@ -3124,56 +3124,78 @@ BEGIN
     IDS_FRAMEPACKED_NO_DISPLAY_MODE "Csomagolt képkockás 3D: nincs elérhető 1920x1080 @ 23/24 Hz megjelenítési mód"
     IDS_FRAMEPACKED_DISPLAY_MODE_FORMAT "Csomagolt képkockás 3D (%s): 1920x1080 @ %s Hz"
     IDS_FRAMEPACKED_DISPLAY_MODE_FAILED "Csomagolt képkockás 3D: az 1920x1080 megjelenítési mód beállítása sikertelen"
-    IDS_FRAMEPACKED_STEP_ASIDE "Frame packed 3D needs 24 fps: this %s fps file is shown as it is (use your TV's 3D mode)"
+    IDS_FRAMEPACKED_STEP_ASIDE "A csomagolt képkockás 3D 24 fps-t igényel: ez a %s fps-es fájl változatlanul jelenik meg (használja a tévé 3D módját)"
     IDS_MENU3D_EMPTY "(üres)"
-    IDS_STEREO3D_SOURCE_SBS "3D source: side by side"
-    IDS_STEREO3D_SOURCE_TB "3D source: top-bottom"
-    IDS_STEREO3D_SOURCE_2D "3D source: 2D"
-    IDS_STEREO3D_SOURCE_AUTO_SBS "Auto (side by side)"
-    IDS_STEREO3D_SOURCE_AUTO_TB "Auto (top-bottom)"
-    IDS_STEREO3D_SOURCE_AUTO "Source: Auto"
-    IDS_STEREO3D_SUBS_AUTO_WHOLE "Auto (whole in both eyes)"
-    IDS_STEREO3D_SUBS_AUTO_PICTURE "Auto (decided for each subtitle picture)"
-    IDS_STEREO3D_SUBS_OSD_AUTO "3D subtitles: Auto"
-    IDS_STEREO3D_SUBS_OSD_WHOLE "3D subtitles: whole in both eyes"
-    IDS_STEREO3D_SUBS_OSD_SPLIT "3D subtitles: split per eye"
-    IDS_STEREO3D_SUBS_OSD_LEFT "3D subtitles: left copy in both eyes"
-    IDS_STEREO3D_SUBS_DEPTH_OSD "3D subtitle depth: %d"
-    IDS_STEREO3D_SUBS_DEPTH_OSD_ZERO "3D subtitle depth: 0 (at screen level)"
-    IDS_STEREO3D_AUTO_UNCONVERTED "unconverted"
-    IDS_AG_STEREO3D_SUBS_DEPTH_INC "3D subtitle depth +"
-    IDS_AG_STEREO3D_SUBS_DEPTH_DEC "3D subtitle depth -"
-    IDS_WINSTEREO_NOT_AVAILABLE "Windows 3D display modes are not available on this display: move the player to a display connected to AMD graphics, or to Intel graphics older than 12th Gen Core (Intel removed 3D display modes from 12th Gen on)"
+    IDS_STEREO3D_SOURCE_SBS "3D forrás: egymás mellett"
+    IDS_STEREO3D_SOURCE_TB "3D forrás: fent-lent"
+    IDS_STEREO3D_SOURCE_2D "3D forrás: 2D"
+    IDS_STEREO3D_SOURCE_AUTO_SBS "Auto (egymás mellett)"
+    IDS_STEREO3D_SOURCE_AUTO_TB "Auto (fent-lent)"
+    IDS_STEREO3D_SOURCE_AUTO "Forrás: Auto"
+    IDS_STEREO3D_SUBS_AUTO_WHOLE "Auto (egészben mindkét szemnek)"
+    IDS_STEREO3D_SUBS_AUTO_PICTURE "Auto (feliratképenként dől el)"
+    IDS_STEREO3D_SUBS_OSD_AUTO "3D feliratok: Auto"
+    IDS_STEREO3D_SUBS_OSD_WHOLE "3D feliratok: egészben mindkét szemnek"
+    IDS_STEREO3D_SUBS_OSD_SPLIT "3D feliratok: szemenként szétosztva"
+    IDS_STEREO3D_SUBS_OSD_LEFT "3D feliratok: a bal példány mindkét szemnek"
+    IDS_STEREO3D_SUBS_DEPTH_OSD "3D felirat mélysége: %d"
+    IDS_STEREO3D_SUBS_DEPTH_OSD_ZERO "3D felirat mélysége: 0 (a képernyő síkjában)"
+    IDS_STEREO3D_AUTO_UNCONVERTED "átalakítás nélkül"
+    IDS_AG_STEREO3D_SUBS_DEPTH_INC "3D felirat mélysége +"
+    IDS_AG_STEREO3D_SUBS_DEPTH_DEC "3D felirat mélysége -"
+    IDS_WINSTEREO_NOT_AVAILABLE "A Windows 3D megjelenítési módjai ezen a kijelzőn nem érhetők el: helyezze át a lejátszót egy AMD grafikához vagy a 12th Gen Core-nál régebbi Intel grafikához csatlakoztatott kijelzőre (az Intel a 12th Gen-től eltávolította a 3D megjelenítési módokat)"
     IDS_NV3D_NOT_AVAILABLE  "Az NVIDIA csomagolt képkockás 3D nem érhető el ezen a kijelzőn: helyezze át a lejátszót az NVIDIA kártyához csatlakoztatott kijelzőre"
     IDS_NV3D_FAILED         "Az NVIDIA 3D nem indult el. Lépjen ki a teljes képernyőből, majd váltson újra teljes képernyőre."
-    IDS_BORDERLESS_MOVE_TITLE "These programs may be moved to your other display"
-    IDS_BORDERLESS_MOVE_TEXT "%s\n\nThey run as administrator, so MPC-3D cannot move them back. To prevent this, place your other display to the left of this one: Settings > System > Display."
-    IDS_HIDDENMSG_BORDERLESS_MOVE "Administrator programs that Borderless 3D may move"
+    IDS_BORDERLESS_MOVE_TITLE "Ezek a programok átkerülhetnek a másik kijelzőre"
+    IDS_BORDERLESS_MOVE_TEXT "%s\n\nRendszergazdaként futnak, ezért az MPC-3D nem tudja visszahelyezni őket. Ennek elkerüléséhez helyezze a másik kijelzőt ettől balra: Gépház > Rendszer > Képernyő."
+    IDS_HIDDENMSG_BORDERLESS_MOVE "Rendszergazdai programok, amelyeket a Keret nélküli 3D áthelyezhet"
+    IDS_VDF_MVC_GROUP "3D Blu-ray (MVC 3D)"
+    IDS_VDF_MVC_HW "Intel hardveres dekódolás használata (csak Intel grafika)"
+    IDS_VDF_MVC_HW_NOTE "Ki: a szoftveres dekóder működik (ajánlott). A módosítás a következő megnyitott fájltól érvényes."
+    IDS_VDF_MVC_HW_WARNING "Az Intel hardveres dekódere miatt a lejátszó lefagyhat 3D Blu-ray lemezeknél és MVC fájloknál, például a 3D teljes képernyő elhagyásakor.\n\nHa ez megtörténik, törölje újra a jelölést: ekkor a szoftveres dekóder működik.\n\nMégis használja az Intel hardveres dekódolást?"
+    IDS_NVSETUP_TITLE "Az NVIDIA 3D nincs teljesen beállítva"
+    IDS_NVSETUP_VISION_OK "NVIDIA 3D Vision: telepítve"
+    IDS_NVSETUP_VISION_MISSING "NVIDIA 3D Vision: hiányzik"
+    IDS_NVSETUP_SETTINGS_OK "Illesztőprogram-beállítások az MPC-3D-hez: telepítve"
+    IDS_NVSETUP_SETTINGS_MISSING "Illesztőprogram-beállítások az MPC-3D-hez: hiányoznak"
+    IDS_NVSETUP_VISION_TEXT "3D Vision nélkül a tévé nem vált 3D-re. Az új NVIDIA illesztőprogramok már nem tartalmazzák, de hozzáadható. A súgó megmutatja, hogyan."
+    IDS_NVSETUP_SETTINGS_TEXT "Az illesztőprogram-beállítások nélkül a 3D csak Kizárólagos teljes képernyőn lehetséges, Keret nélkül nem. Az MPC-3D most hozzáadhatja őket: a Windows rendszergazdai engedélyt kér, és az MPC-3D újraindul."
+    IDS_NVSETUP_ADD "Beállítások hozzáadása"
+    IDS_NVSETUP_FAILED "Az illesztőprogram-beállításokat nem sikerült hozzáadni (hiba: %d)."
+    IDS_NVSETUP_LINK "Az NVIDIA 3D beállítása"
+    IDS_HIDDENMSG_NVSETUP "Az NVIDIA 3D nincs teljesen beállítva"
+    IDS_UPDATE_BOX_TITLE "Elérhető az MPC-3D új verziója"
+    IDS_UPDATE_BOX_TEXT "Elérhető az MPC-3D %s. Az Ön verziója: %s."
+    IDS_UPDATE_DOWNLOAD "Ugrás a letöltési oldalra"
+    IDS_UPDATE_SKIP "Verzió kihagyása"
+    IDS_UPDATE_LATER "Emlékeztessen később"
+    IDS_UPDATE_TURNOFF "Ne keressen automatikusan frissítéseket"
+    IDS_UPDATE_OSD "Elérhető az MPC-3D %s. Letöltés: Súgó > Frissítések keresése"
     IDS_WINSTEREO_MODE_FORMAT "Windows Stereo (%s): %dx%d @ %s Hz"
-    IDS_WINSTEREO_SELECTED "3D: Frame packed (Windows stereo)"
-    IDS_WINSTEREO_ELEVATED  "These programs on this display are maximized and run as administrator: %s\n\nWhen frame-packed 3D switches the display mode to Exclusive Full Screen, Windows moves their maximized windows to another display, and it does not let MPC-3D put windows of administrator programs back. To avoid this, start them normally (not as administrator), or move them to another display."
-    IDS_WINSTEREO_ELEVATED_CONTINUE "Continue anyway"
-    IDS_WINSTEREO_ELEVATED_CANCEL "Cancel"
-    IDS_AMDSOUND_TITLE      "AMD's HDMI sound could crash this PC"
-    IDS_AMDSOUND_TEXT       "If the TV or AV receiver is switched off while AMD's HDMI sound is on, Windows can crash with a blue screen. You are not using that sound output now, so you can turn it off."
-    IDS_AMDSOUND_LINK       "How to turn it off"
-    IDS_AMDSOUND_DONTSHOW   "Don't show this again"
-    IDS_AMDSOUND_CONTINUE   "Continue"
-    IDS_AMDSCREEN_TITLE     "3D may stutter with your screens"
-    IDS_AMDSCREEN_TEXT      "Windows keeps time with another screen, not with this one, so the 3D picture can jump."
-    IDS_AMDSCREEN_LINK      "More info"
-    IDS_AMDSCREEN_REMEMBER  "Remember my choice"
-    IDS_AMDSCREEN_BORDERLESS "Borderless\nYou can use your other screens during the 3D. Smooth after a one-time change to Windows (see More info)."
-    IDS_AMDSCREEN_EXCLUSIVE "Exclusive\nNo change to Windows. The 3D ends when you switch to another program. MPC-3D restarts once."
-    IDS_AMDSCREEN_BORDERLESS_MAIN "Set up Borderless (recommended)\nOpens the help, which shows both steps."
-    IDS_AMDSCREEN_MAIN_TITLE "Borderless 3D is better, but it only works on your main display"
-    IDS_AMDSCREEN_MAIN_TEXT "With Borderless, the 3D keeps playing while you use your other displays.\n\nTo use it:\n1. Make this 3D display your main display: Settings > System > Display > Multiple displays > Make this my main display.\n2. Add one registry entry and restart Windows, so that the 3D is smooth. More info shows the exact command."
-    IDS_AMDSCREEN_MAIN_DONE " (Already done on this PC.)"
-    IDS_AMDSCREEN_EXCLUSIVE_NOW "Use Exclusive\nThe 3D ends when you switch to another program. MPC-3D restarts once."
-    IDS_WINSTEREO_FAILED    "Windows did not start 3D full screen. Leave full screen and go to full screen again."
-    IDS_HIDDENMSG_BORDERLESS "Borderless or Exclusive 3D (your remembered choice: Borderless)"
-    IDS_HIDDENMSG_EXCLUSIVE "Borderless or Exclusive 3D (your remembered choice: Exclusive)"
-    IDS_HIDDENMSG_ELEVATED  "Administrator programs that Exclusive 3D would move"
+    IDS_WINSTEREO_SELECTED "3D: csomagolt képkockák (Windows stereo)"
+    IDS_WINSTEREO_ELEVATED  "Ezek a programok ezen a kijelzőn teljes méretűek és rendszergazdaként futnak: %s\n\nAmikor a csomagolt képkockás 3D Kizárólagos teljes képernyőre váltja a kijelzőt, a Windows a teljes méretű ablakaikat másik kijelzőre helyezi, és nem engedi, hogy az MPC-3D visszategye a rendszergazdai programok ablakait. Ennek elkerüléséhez indítsa őket normál módon (ne rendszergazdaként), vagy helyezze át őket másik kijelzőre."
+    IDS_WINSTEREO_ELEVATED_CONTINUE "Folytatás mégis"
+    IDS_WINSTEREO_ELEVATED_CANCEL "Mégse"
+    IDS_AMDSOUND_TITLE      "Az AMD HDMI hangja összeomlaszthatja ezt a gépet"
+    IDS_AMDSOUND_TEXT       "Ha a tévét vagy az AV-erősítőt kikapcsolják, miközben az AMD HDMI hangja be van kapcsolva, a Windows kék képernyővel összeomolhat. Ezt a hangkimenetet most nem használja, így kikapcsolhatja."
+    IDS_AMDSOUND_LINK       "Hogyan kapcsolható ki"
+    IDS_AMDSOUND_DONTSHOW   "Ne jelenjen meg újra"
+    IDS_AMDSOUND_CONTINUE   "Folytatás"
+    IDS_AMDSCREEN_TITLE     "A 3D akadozhat az Ön képernyőivel"
+    IDS_AMDSCREEN_TEXT      "A Windows egy másik képernyőhöz igazítja az időzítést, nem ehhez, ezért a 3D kép ugrálhat."
+    IDS_AMDSCREEN_LINK      "További infó"
+    IDS_AMDSCREEN_REMEMBER  "Választásom megjegyzése"
+    IDS_AMDSCREEN_BORDERLESS "Keret nélküli\nA 3D közben a többi képernyő használható. Egy egyszeri Windows-módosítás után folyamatos (lásd További infó)."
+    IDS_AMDSCREEN_EXCLUSIVE "Kizárólagos\nNem módosítja a Windowst. A 3D véget ér, ha másik programra vált. Az MPC-3D egyszer újraindul."
+    IDS_AMDSCREEN_BORDERLESS_MAIN "Keret nélküli beállítása (ajánlott)\nMegnyitja a súgót, amely mindkét lépést mutatja."
+    IDS_AMDSCREEN_MAIN_TITLE "A Keret nélküli 3D jobb, de csak a fő kijelzőn működik"
+    IDS_AMDSCREEN_MAIN_TEXT "Keret nélküli módban a 3D tovább fut, miközben a többi kijelzőt használja.\n\nA használatához:\n1. Tegye ezt a 3D kijelzőt fő kijelzővé: Gépház > Rendszer > Képernyő > Több kijelző > Legyen ez a fő kijelzőm.\n2. Vegyen fel egy beállításjegyzék-bejegyzést, és indítsa újra a Windowst, hogy a 3D folyamatos legyen. A További infó mutatja a pontos parancsot."
+    IDS_AMDSCREEN_MAIN_DONE " (Ezen a gépen már megtörtént.)"
+    IDS_AMDSCREEN_EXCLUSIVE_NOW "Kizárólagos használata\nA 3D véget ér, ha másik programra vált. Az MPC-3D egyszer újraindul."
+    IDS_WINSTEREO_FAILED    "A Windows nem indította el a 3D teljes képernyőt. Lépjen ki a teljes képernyőből, majd váltson újra teljes képernyőre."
+    IDS_HIDDENMSG_BORDERLESS "Keret nélküli vagy Kizárólagos 3D (megjegyzett választás: Keret nélküli)"
+    IDS_HIDDENMSG_EXCLUSIVE "Keret nélküli vagy Kizárólagos 3D (megjegyzett választás: Kizárólagos)"
+    IDS_HIDDENMSG_ELEVATED  "Rendszergazdai programok, amelyeket a Kizárólagos 3D áthelyezne"
 END
 
 STRINGTABLE

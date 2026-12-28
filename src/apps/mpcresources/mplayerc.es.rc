@@ -324,9 +324,9 @@ BEGIN
                     "Button",BS_AUTOCHECKBOX | WS_TABSTOP,10,152,278,9
     CONTROL         "Iniciar reproducción desde el Título Principal",IDC_CHECK3,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,10,164,220,9
     CONTROL         "Blu-ray: mostrar el menú del disco (si no, reproducir la película principal)",IDC_CHECK_BD_MENU,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,10,176,278,9
-    CONTROL         "Blu-ray: let MPC-3D choose the subtitles (else follow the disc)",IDC_CHECK_BD_PLAYER_SUBS,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,10,188,278,9
-    CONTROL         "3D: use a file layout picked by hand also for the next files in which none is detected; keep the 3D subtitle choice",IDC_CHECK_STEREO3D_KEEP_SOURCE,"Button",BS_AUTOCHECKBOX | BS_TOP | BS_MULTILINE | WS_TABSTOP,10,200,278,18
-    GROUPBOX        "Frame packed 3D: video offset in ms (higher: the picture comes earlier)",IDC_STATIC,5,229,286,31
+    CONTROL         "Blu-ray: MPC-3D elige los subtítulos (si no, según el disco)",IDC_CHECK_BD_PLAYER_SUBS,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,10,188,278,9
+    CONTROL         "3D: usar la disposición elegida a mano también en los siguientes archivos sin una detectada; conservar la elección de subtítulos 3D",IDC_CHECK_STEREO3D_KEEP_SOURCE,"Button",BS_AUTOCHECKBOX | BS_TOP | BS_MULTILINE | WS_TABSTOP,10,200,278,18
+    GROUPBOX        "3D empaquetado: desfase del vídeo en ms (mayor: la imagen llega antes)",IDC_STATIC,5,229,286,31
     LTEXT           "NVIDIA:",IDC_STATIC,10,243,34,8
     EDITTEXT        IDC_EDIT_3DOFFSET_NVIDIA,46,241,34,13,ES_RIGHT | ES_AUTOHSCROLL
     LTEXT           "AMD, Intel:",IDC_STATIC,94,243,44,8
@@ -1137,7 +1137,7 @@ BEGIN
     GROUPBOX        "Gestión de Ajustes",IDC_STATIC,5,209,286,28
     PUSHBUTTON      "Reiniciar",IDC_RESET_SETTINGS,10,220,55,14
     PUSHBUTTON      "Exportar",IDC_EXPORT_SETTINGS,73,220,55,14
-    PUSHBUTTON      "Hidden messages...",IDC_SHOW_MESSAGES,136,220,150,14
+    PUSHBUTTON      "Mensajes ocultos...",IDC_SHOW_MESSAGES,136,220,150,14
 END
 
 IDD_TUNER_SCAN DIALOGEX 0, 0, 407, 246
@@ -1353,10 +1353,10 @@ END
 
 IDD_HIDDENMESSAGES DIALOGEX 0, 0, 260, 104
 STYLE DS_SETFONT | DS_MODALFRAME | WS_POPUP | WS_CAPTION | WS_SYSMENU
-CAPTION "Hidden messages"
+CAPTION "Mensajes ocultos"
 FONT 8, "MS Shell Dlg", 400, 0, 0x1
 BEGIN
-    LTEXT           "Check the messages you want to see again:",IDC_STATIC,7,7,246,10
+    LTEXT           "Marca los mensajes que quieres volver a ver:",IDC_STATIC,7,7,246,10
     CONTROL         "",IDC_LIST1,"SysListView32",LVS_REPORT | LVS_SINGLESEL | LVS_ALIGNLEFT | LVS_NOCOLUMNHEADER | WS_BORDER | WS_TABSTOP,7,20,246,56
     DEFPUSHBUTTON   "OK",IDOK,149,83,50,14
     PUSHBUTTON      "Cancel",IDCANCEL,203,83,50,14
@@ -1752,38 +1752,38 @@ BEGIN
             MENUITEM "Mitad Por Debajo",              ID_STEREO3D_HALFOVERUNDER
             MENUITEM "Por Debajo",                   ID_STEREO3D_OVERUNDER
             MENUITEM "Fotogramas empaquetados (NVIDIA 3D Vision)", ID_STEREO3D_FRAMEPACKED_NV
-            MENUITEM "Frame packed (custom 1920x2205 resolution)", ID_STEREO3D_FRAMEPACKED_CUSTOM
-            MENUITEM "Frame packed (AMD, Intel before 12th Gen)", ID_STEREO3D_FRAMEPACKED_WIN
-            MENUITEM "Side by side, full (3840x1080)", ID_STEREO3D_SBS_FULL
-            MENUITEM "Side by side, half (1920x1080)", ID_STEREO3D_SBS_HALF
+            MENUITEM "Fotogramas empaquetados (1920x2205 propia)", ID_STEREO3D_FRAMEPACKED_CUSTOM
+            MENUITEM "Fotogramas empaquetados (AMD, Intel < 12.ª)", ID_STEREO3D_FRAMEPACKED_WIN
+            MENUITEM "Lado a lado, completo (3840x1080)", ID_STEREO3D_SBS_FULL
+            MENUITEM "Lado a lado, medio (1920x1080)", ID_STEREO3D_SBS_HALF
             MENUITEM SEPARATOR
             MENUITEM "Intercambiar Izq/Der",             ID_STEREO3D_SWAP_LEFTRIGHT
             MENUITEM SEPARATOR
-            POPUP "File layout (if not detected)"
+            POPUP "Disposición (si no se detecta)"
             BEGIN
                 MENUITEM "Auto",                        ID_STEREO3D_SOURCE_AUTO
                 MENUITEM "2D",                          ID_STEREO3D_SOURCE_2D
-                MENUITEM "Side by side",                ID_STEREO3D_SOURCE_SBS
-                MENUITEM "Top-bottom",                  ID_STEREO3D_SOURCE_TB
+                MENUITEM "Lado a lado",                ID_STEREO3D_SOURCE_SBS
+                MENUITEM "Arriba y abajo",                  ID_STEREO3D_SOURCE_TB
             END
             MENUITEM SEPARATOR
-            POPUP "3D subtitles"
+            POPUP "Subtítulos 3D"
             BEGIN
                 MENUITEM "Auto",                        ID_STEREO3D_SUBS_AUTO
-                MENUITEM "Split per eye",               ID_STEREO3D_SUBS_SPLIT
-                MENUITEM "Left copy in both eyes",      ID_STEREO3D_SUBS_LEFT
-                MENUITEM "Whole in both eyes",          ID_STEREO3D_SUBS_WHOLE
+                MENUITEM "Divididos por ojo",               ID_STEREO3D_SUBS_SPLIT
+                MENUITEM "Copia izquierda en ambos ojos",      ID_STEREO3D_SUBS_LEFT
+                MENUITEM "Enteros en ambos ojos",          ID_STEREO3D_SUBS_WHOLE
                 MENUITEM SEPARATOR
-                MENUITEM "Depth +",                     ID_STEREO3D_SUBS_DEPTH_INC
-                MENUITEM "Depth -",                     ID_STEREO3D_SUBS_DEPTH_DEC
+                MENUITEM "Profundidad +",                     ID_STEREO3D_SUBS_DEPTH_INC
+                MENUITEM "Profundidad -",                     ID_STEREO3D_SUBS_DEPTH_DEC
             END
             MENUITEM SEPARATOR
-            POPUP "Per-eye controls (full screen)"
+            POPUP "Controles por ojo (pantalla completa)"
             BEGIN
                 MENUITEM "Auto",                         ID_STEREO3D_PEREYE_AUTO
-                MENUITEM "Side by side",                 ID_STEREO3D_PEREYE_SBS
-                MENUITEM "Over/under",                   ID_STEREO3D_PEREYE_TB
-                MENUITEM "Off",                          ID_STEREO3D_PEREYE_OFF
+                MENUITEM "Lado a lado",                 ID_STEREO3D_PEREYE_SBS
+                MENUITEM "Arriba y abajo",                   ID_STEREO3D_PEREYE_TB
+                MENUITEM "Desactivado",                          ID_STEREO3D_PEREYE_OFF
             END
         END
         MENUITEM SEPARATOR
@@ -1965,38 +1965,38 @@ BEGIN
             MENUITEM "Mitad Por Debajo",              ID_STEREO3D_HALFOVERUNDER
             MENUITEM "Por Debajo",                   ID_STEREO3D_OVERUNDER
             MENUITEM "Fotogramas empaquetados (NVIDIA 3D Vision)", ID_STEREO3D_FRAMEPACKED_NV
-            MENUITEM "Frame packed (custom 1920x2205 resolution)", ID_STEREO3D_FRAMEPACKED_CUSTOM
-            MENUITEM "Frame packed (AMD, Intel before 12th Gen)", ID_STEREO3D_FRAMEPACKED_WIN
-            MENUITEM "Side by side, full (3840x1080)", ID_STEREO3D_SBS_FULL
-            MENUITEM "Side by side, half (1920x1080)", ID_STEREO3D_SBS_HALF
+            MENUITEM "Fotogramas empaquetados (1920x2205 propia)", ID_STEREO3D_FRAMEPACKED_CUSTOM
+            MENUITEM "Fotogramas empaquetados (AMD, Intel < 12.ª)", ID_STEREO3D_FRAMEPACKED_WIN
+            MENUITEM "Lado a lado, completo (3840x1080)", ID_STEREO3D_SBS_FULL
+            MENUITEM "Lado a lado, medio (1920x1080)", ID_STEREO3D_SBS_HALF
             MENUITEM SEPARATOR
             MENUITEM "Intercambiar Izq/Der",             ID_STEREO3D_SWAP_LEFTRIGHT
             MENUITEM SEPARATOR
-            POPUP "File layout (if not detected)"
+            POPUP "Disposición (si no se detecta)"
             BEGIN
                 MENUITEM "Auto",                        ID_STEREO3D_SOURCE_AUTO
                 MENUITEM "2D",                          ID_STEREO3D_SOURCE_2D
-                MENUITEM "Side by side",                ID_STEREO3D_SOURCE_SBS
-                MENUITEM "Top-bottom",                  ID_STEREO3D_SOURCE_TB
+                MENUITEM "Lado a lado",                ID_STEREO3D_SOURCE_SBS
+                MENUITEM "Arriba y abajo",                  ID_STEREO3D_SOURCE_TB
             END
             MENUITEM SEPARATOR
-            POPUP "3D subtitles"
+            POPUP "Subtítulos 3D"
             BEGIN
                 MENUITEM "Auto",                        ID_STEREO3D_SUBS_AUTO
-                MENUITEM "Split per eye",               ID_STEREO3D_SUBS_SPLIT
-                MENUITEM "Left copy in both eyes",      ID_STEREO3D_SUBS_LEFT
-                MENUITEM "Whole in both eyes",          ID_STEREO3D_SUBS_WHOLE
+                MENUITEM "Divididos por ojo",               ID_STEREO3D_SUBS_SPLIT
+                MENUITEM "Copia izquierda en ambos ojos",      ID_STEREO3D_SUBS_LEFT
+                MENUITEM "Enteros en ambos ojos",          ID_STEREO3D_SUBS_WHOLE
                 MENUITEM SEPARATOR
-                MENUITEM "Depth +",                     ID_STEREO3D_SUBS_DEPTH_INC
-                MENUITEM "Depth -",                     ID_STEREO3D_SUBS_DEPTH_DEC
+                MENUITEM "Profundidad +",                     ID_STEREO3D_SUBS_DEPTH_INC
+                MENUITEM "Profundidad -",                     ID_STEREO3D_SUBS_DEPTH_DEC
             END
             MENUITEM SEPARATOR
-            POPUP "Per-eye controls (full screen)"
+            POPUP "Controles por ojo (pantalla completa)"
             BEGIN
                 MENUITEM "Auto",                         ID_STEREO3D_PEREYE_AUTO
-                MENUITEM "Side by side",                 ID_STEREO3D_PEREYE_SBS
-                MENUITEM "Over/under",                   ID_STEREO3D_PEREYE_TB
-                MENUITEM "Off",                          ID_STEREO3D_PEREYE_OFF
+                MENUITEM "Lado a lado",                 ID_STEREO3D_PEREYE_SBS
+                MENUITEM "Arriba y abajo",                   ID_STEREO3D_PEREYE_TB
+                MENUITEM "Desactivado",                          ID_STEREO3D_PEREYE_OFF
             END
         END
         MENUITEM SEPARATOR
@@ -2086,38 +2086,38 @@ BEGIN
                 MENUITEM "Mitad Por Debajo",              ID_STEREO3D_HALFOVERUNDER
                 MENUITEM "Por Debajo",                   ID_STEREO3D_OVERUNDER
                 MENUITEM "Fotogramas empaquetados (NVIDIA 3D Vision)", ID_STEREO3D_FRAMEPACKED_NV
-                MENUITEM "Frame packed (custom 1920x2205 resolution)", ID_STEREO3D_FRAMEPACKED_CUSTOM
-                MENUITEM "Frame packed (AMD, Intel before 12th Gen)", ID_STEREO3D_FRAMEPACKED_WIN
-                MENUITEM "Side by side, full (3840x1080)", ID_STEREO3D_SBS_FULL
-                MENUITEM "Side by side, half (1920x1080)", ID_STEREO3D_SBS_HALF
+                MENUITEM "Fotogramas empaquetados (1920x2205 propia)", ID_STEREO3D_FRAMEPACKED_CUSTOM
+                MENUITEM "Fotogramas empaquetados (AMD, Intel < 12.ª)", ID_STEREO3D_FRAMEPACKED_WIN
+                MENUITEM "Lado a lado, completo (3840x1080)", ID_STEREO3D_SBS_FULL
+                MENUITEM "Lado a lado, medio (1920x1080)", ID_STEREO3D_SBS_HALF
                 MENUITEM SEPARATOR
                 MENUITEM "Intercambiar Izq/Der",             ID_STEREO3D_SWAP_LEFTRIGHT
                 MENUITEM SEPARATOR
-                POPUP "File layout (if not detected)"
+                POPUP "Disposición (si no se detecta)"
                 BEGIN
                     MENUITEM "Auto",                        ID_STEREO3D_SOURCE_AUTO
                     MENUITEM "2D",                          ID_STEREO3D_SOURCE_2D
-                    MENUITEM "Side by side",                ID_STEREO3D_SOURCE_SBS
-                    MENUITEM "Top-bottom",                  ID_STEREO3D_SOURCE_TB
+                    MENUITEM "Lado a lado",                ID_STEREO3D_SOURCE_SBS
+                    MENUITEM "Arriba y abajo",                  ID_STEREO3D_SOURCE_TB
                 END
                 MENUITEM SEPARATOR
-                POPUP "3D subtitles"
+                POPUP "Subtítulos 3D"
                 BEGIN
                     MENUITEM "Auto",                        ID_STEREO3D_SUBS_AUTO
-                    MENUITEM "Split per eye",               ID_STEREO3D_SUBS_SPLIT
-                    MENUITEM "Left copy in both eyes",      ID_STEREO3D_SUBS_LEFT
-                    MENUITEM "Whole in both eyes",          ID_STEREO3D_SUBS_WHOLE
+                    MENUITEM "Divididos por ojo",               ID_STEREO3D_SUBS_SPLIT
+                    MENUITEM "Copia izquierda en ambos ojos",      ID_STEREO3D_SUBS_LEFT
+                    MENUITEM "Enteros en ambos ojos",          ID_STEREO3D_SUBS_WHOLE
                     MENUITEM SEPARATOR
-                    MENUITEM "Depth +",                     ID_STEREO3D_SUBS_DEPTH_INC
-                    MENUITEM "Depth -",                     ID_STEREO3D_SUBS_DEPTH_DEC
+                    MENUITEM "Profundidad +",                     ID_STEREO3D_SUBS_DEPTH_INC
+                    MENUITEM "Profundidad -",                     ID_STEREO3D_SUBS_DEPTH_DEC
                 END
                 MENUITEM SEPARATOR
-                POPUP "Per-eye controls (full screen)"
+                POPUP "Controles por ojo (pantalla completa)"
                 BEGIN
                     MENUITEM "Auto",                         ID_STEREO3D_PEREYE_AUTO
-                    MENUITEM "Side by side",                 ID_STEREO3D_PEREYE_SBS
-                    MENUITEM "Over/under",                   ID_STEREO3D_PEREYE_TB
-                    MENUITEM "Off",                          ID_STEREO3D_PEREYE_OFF
+                    MENUITEM "Lado a lado",                 ID_STEREO3D_PEREYE_SBS
+                    MENUITEM "Arriba y abajo",                   ID_STEREO3D_PEREYE_TB
+                    MENUITEM "Desactivado",                          ID_STEREO3D_PEREYE_OFF
                 END
             END
             MENUITEM SEPARATOR
@@ -2196,38 +2196,38 @@ BEGIN
             MENUITEM "Mitad Por Debajo",              ID_STEREO3D_HALFOVERUNDER
             MENUITEM "Por Debajo",                   ID_STEREO3D_OVERUNDER
             MENUITEM "Fotogramas empaquetados (NVIDIA 3D Vision)", ID_STEREO3D_FRAMEPACKED_NV
-            MENUITEM "Frame packed (custom 1920x2205 resolution)", ID_STEREO3D_FRAMEPACKED_CUSTOM
-            MENUITEM "Frame packed (AMD, Intel before 12th Gen)", ID_STEREO3D_FRAMEPACKED_WIN
-            MENUITEM "Side by side, full (3840x1080)", ID_STEREO3D_SBS_FULL
-            MENUITEM "Side by side, half (1920x1080)", ID_STEREO3D_SBS_HALF
+            MENUITEM "Fotogramas empaquetados (1920x2205 propia)", ID_STEREO3D_FRAMEPACKED_CUSTOM
+            MENUITEM "Fotogramas empaquetados (AMD, Intel < 12.ª)", ID_STEREO3D_FRAMEPACKED_WIN
+            MENUITEM "Lado a lado, completo (3840x1080)", ID_STEREO3D_SBS_FULL
+            MENUITEM "Lado a lado, medio (1920x1080)", ID_STEREO3D_SBS_HALF
             MENUITEM SEPARATOR
             MENUITEM "Intercambiar Izq/Der",             ID_STEREO3D_SWAP_LEFTRIGHT
             MENUITEM SEPARATOR
-            POPUP "File layout (if not detected)"
+            POPUP "Disposición (si no se detecta)"
             BEGIN
                 MENUITEM "Auto",                        ID_STEREO3D_SOURCE_AUTO
                 MENUITEM "2D",                          ID_STEREO3D_SOURCE_2D
-                MENUITEM "Side by side",                ID_STEREO3D_SOURCE_SBS
-                MENUITEM "Top-bottom",                  ID_STEREO3D_SOURCE_TB
+                MENUITEM "Lado a lado",                ID_STEREO3D_SOURCE_SBS
+                MENUITEM "Arriba y abajo",                  ID_STEREO3D_SOURCE_TB
             END
             MENUITEM SEPARATOR
-            POPUP "3D subtitles"
+            POPUP "Subtítulos 3D"
             BEGIN
                 MENUITEM "Auto",                        ID_STEREO3D_SUBS_AUTO
-                MENUITEM "Split per eye",               ID_STEREO3D_SUBS_SPLIT
-                MENUITEM "Left copy in both eyes",      ID_STEREO3D_SUBS_LEFT
-                MENUITEM "Whole in both eyes",          ID_STEREO3D_SUBS_WHOLE
+                MENUITEM "Divididos por ojo",               ID_STEREO3D_SUBS_SPLIT
+                MENUITEM "Copia izquierda en ambos ojos",      ID_STEREO3D_SUBS_LEFT
+                MENUITEM "Enteros en ambos ojos",          ID_STEREO3D_SUBS_WHOLE
                 MENUITEM SEPARATOR
-                MENUITEM "Depth +",                     ID_STEREO3D_SUBS_DEPTH_INC
-                MENUITEM "Depth -",                     ID_STEREO3D_SUBS_DEPTH_DEC
+                MENUITEM "Profundidad +",                     ID_STEREO3D_SUBS_DEPTH_INC
+                MENUITEM "Profundidad -",                     ID_STEREO3D_SUBS_DEPTH_DEC
             END
             MENUITEM SEPARATOR
-            POPUP "Per-eye controls (full screen)"
+            POPUP "Controles por ojo (pantalla completa)"
             BEGIN
                 MENUITEM "Auto",                         ID_STEREO3D_PEREYE_AUTO
-                MENUITEM "Side by side",                 ID_STEREO3D_PEREYE_SBS
-                MENUITEM "Over/under",                   ID_STEREO3D_PEREYE_TB
-                MENUITEM "Off",                          ID_STEREO3D_PEREYE_OFF
+                MENUITEM "Lado a lado",                 ID_STEREO3D_PEREYE_SBS
+                MENUITEM "Arriba y abajo",                   ID_STEREO3D_PEREYE_TB
+                MENUITEM "Desactivado",                          ID_STEREO3D_PEREYE_OFF
             END
         END
         MENUITEM SEPARATOR
@@ -3124,56 +3124,78 @@ BEGIN
     IDS_FRAMEPACKED_NO_DISPLAY_MODE "3D con fotogramas empaquetados: no hay ningún modo de pantalla de 1920x1080 @ 23/24 Hz disponible"
     IDS_FRAMEPACKED_DISPLAY_MODE_FORMAT "3D con fotogramas empaquetados (%s): 1920x1080 @ %s Hz"
     IDS_FRAMEPACKED_DISPLAY_MODE_FAILED "3D con fotogramas empaquetados: no se pudo establecer el modo de pantalla de 1920x1080"
-    IDS_FRAMEPACKED_STEP_ASIDE "Frame packed 3D needs 24 fps: this %s fps file is shown as it is (use your TV's 3D mode)"
+    IDS_FRAMEPACKED_STEP_ASIDE "El 3D con fotogramas empaquetados necesita 24 fps: este archivo de %s fps se muestra tal cual (usa el modo 3D del televisor)"
     IDS_MENU3D_EMPTY "(vacío)"
-    IDS_STEREO3D_SOURCE_SBS "3D source: side by side"
-    IDS_STEREO3D_SOURCE_TB "3D source: top-bottom"
-    IDS_STEREO3D_SOURCE_2D "3D source: 2D"
-    IDS_STEREO3D_SOURCE_AUTO_SBS "Auto (side by side)"
-    IDS_STEREO3D_SOURCE_AUTO_TB "Auto (top-bottom)"
-    IDS_STEREO3D_SOURCE_AUTO "Source: Auto"
-    IDS_STEREO3D_SUBS_AUTO_WHOLE "Auto (whole in both eyes)"
-    IDS_STEREO3D_SUBS_AUTO_PICTURE "Auto (decided for each subtitle picture)"
-    IDS_STEREO3D_SUBS_OSD_AUTO "3D subtitles: Auto"
-    IDS_STEREO3D_SUBS_OSD_WHOLE "3D subtitles: whole in both eyes"
-    IDS_STEREO3D_SUBS_OSD_SPLIT "3D subtitles: split per eye"
-    IDS_STEREO3D_SUBS_OSD_LEFT "3D subtitles: left copy in both eyes"
-    IDS_STEREO3D_SUBS_DEPTH_OSD "3D subtitle depth: %d"
-    IDS_STEREO3D_SUBS_DEPTH_OSD_ZERO "3D subtitle depth: 0 (at screen level)"
-    IDS_STEREO3D_AUTO_UNCONVERTED "unconverted"
-    IDS_AG_STEREO3D_SUBS_DEPTH_INC "3D subtitle depth +"
-    IDS_AG_STEREO3D_SUBS_DEPTH_DEC "3D subtitle depth -"
-    IDS_WINSTEREO_NOT_AVAILABLE "Windows 3D display modes are not available on this display: move the player to a display connected to AMD graphics, or to Intel graphics older than 12th Gen Core (Intel removed 3D display modes from 12th Gen on)"
+    IDS_STEREO3D_SOURCE_SBS "Fuente 3D: lado a lado"
+    IDS_STEREO3D_SOURCE_TB "Fuente 3D: arriba y abajo"
+    IDS_STEREO3D_SOURCE_2D "Fuente 3D: 2D"
+    IDS_STEREO3D_SOURCE_AUTO_SBS "Auto (lado a lado)"
+    IDS_STEREO3D_SOURCE_AUTO_TB "Auto (arriba y abajo)"
+    IDS_STEREO3D_SOURCE_AUTO "Fuente: Auto"
+    IDS_STEREO3D_SUBS_AUTO_WHOLE "Auto (enteros en ambos ojos)"
+    IDS_STEREO3D_SUBS_AUTO_PICTURE "Auto (se decide para cada imagen de subtítulo)"
+    IDS_STEREO3D_SUBS_OSD_AUTO "Subtítulos 3D: Auto"
+    IDS_STEREO3D_SUBS_OSD_WHOLE "Subtítulos 3D: enteros en ambos ojos"
+    IDS_STEREO3D_SUBS_OSD_SPLIT "Subtítulos 3D: divididos por ojo"
+    IDS_STEREO3D_SUBS_OSD_LEFT "Subtítulos 3D: copia izquierda en ambos ojos"
+    IDS_STEREO3D_SUBS_DEPTH_OSD "Profundidad de subtítulos 3D: %d"
+    IDS_STEREO3D_SUBS_DEPTH_OSD_ZERO "Profundidad de subtítulos 3D: 0 (a nivel de pantalla)"
+    IDS_STEREO3D_AUTO_UNCONVERTED "sin convertir"
+    IDS_AG_STEREO3D_SUBS_DEPTH_INC "Profundidad de subtítulos 3D +"
+    IDS_AG_STEREO3D_SUBS_DEPTH_DEC "Profundidad de subtítulos 3D -"
+    IDS_WINSTEREO_NOT_AVAILABLE "Los modos de pantalla 3D de Windows no están disponibles en esta pantalla: mueve el reproductor a una pantalla conectada a gráficos AMD, o a gráficos Intel anteriores a la 12.ª generación Core (Intel quitó los modos 3D a partir de la 12.ª)"
     IDS_NV3D_NOT_AVAILABLE  "El 3D con fotogramas empaquetados de NVIDIA no está disponible en esta pantalla: mueva el reproductor a una pantalla conectada a la tarjeta NVIDIA"
     IDS_NV3D_FAILED         "NVIDIA 3D no se inició. Salga de la pantalla completa y vuelva a la pantalla completa."
-    IDS_BORDERLESS_MOVE_TITLE "These programs may be moved to your other display"
-    IDS_BORDERLESS_MOVE_TEXT "%s\n\nThey run as administrator, so MPC-3D cannot move them back. To prevent this, place your other display to the left of this one: Settings > System > Display."
-    IDS_HIDDENMSG_BORDERLESS_MOVE "Administrator programs that Borderless 3D may move"
+    IDS_BORDERLESS_MOVE_TITLE "Estos programas pueden moverse a tu otra pantalla"
+    IDS_BORDERLESS_MOVE_TEXT "%s\n\nSe ejecutan como administrador, así que MPC-3D no puede devolverlos. Para evitarlo, coloca tu otra pantalla a la izquierda de esta: Configuración > Sistema > Pantalla."
+    IDS_HIDDENMSG_BORDERLESS_MOVE "Programas de administrador que el 3D Sin bordes puede mover"
+    IDS_VDF_MVC_GROUP "3D Blu-ray (MVC 3D)"
+    IDS_VDF_MVC_HW "Usar decodificación por hardware Intel (solo gráficos Intel)"
+    IDS_VDF_MVC_HW_NOTE "Desactivado: se usa el decodificador por software (recomendado). El cambio se aplica al siguiente archivo que abras."
+    IDS_VDF_MVC_HW_WARNING "El decodificador por hardware de Intel puede hacer que el reproductor se cuelgue con discos 3D Blu-ray y archivos MVC, por ejemplo al salir de la pantalla completa 3D.\n\nSi ocurre, desmarca esta casilla: se usará el decodificador por software.\n\n¿Usar la decodificación por hardware Intel de todos modos?"
+    IDS_NVSETUP_TITLE "NVIDIA 3D no está configurado por completo"
+    IDS_NVSETUP_VISION_OK "NVIDIA 3D Vision: instalado"
+    IDS_NVSETUP_VISION_MISSING "NVIDIA 3D Vision: falta"
+    IDS_NVSETUP_SETTINGS_OK "Ajustes del controlador para MPC-3D: instalados"
+    IDS_NVSETUP_SETTINGS_MISSING "Ajustes del controlador para MPC-3D: faltan"
+    IDS_NVSETUP_VISION_TEXT "Sin 3D Vision, el televisor no cambia a 3D. Los nuevos controladores de NVIDIA ya no lo incluyen, pero puedes añadirlo. La ayuda explica cómo."
+    IDS_NVSETUP_SETTINGS_TEXT "Sin los ajustes del controlador, el 3D solo es posible en pantalla completa Exclusivo, no Sin bordes. MPC-3D puede añadirlos ahora: Windows pide permiso de administrador y MPC-3D se reinicia."
+    IDS_NVSETUP_ADD "Añadir ajustes"
+    IDS_NVSETUP_FAILED "No se pudieron añadir los ajustes del controlador (error %d)."
+    IDS_NVSETUP_LINK "Cómo configurar NVIDIA 3D"
+    IDS_HIDDENMSG_NVSETUP "NVIDIA 3D no está configurado por completo"
+    IDS_UPDATE_BOX_TITLE "Hay una nueva versión de MPC-3D"
+    IDS_UPDATE_BOX_TEXT "MPC-3D %s está disponible. Tienes la versión %s."
+    IDS_UPDATE_DOWNLOAD "Ir a la descarga"
+    IDS_UPDATE_SKIP "Omitir esta versión"
+    IDS_UPDATE_LATER "Recordar más tarde"
+    IDS_UPDATE_TURNOFF "No buscar actualizaciones automáticamente"
+    IDS_UPDATE_OSD "MPC-3D %s está disponible. Para obtenerlo: Ayuda > Comprobar Actualizaciones"
     IDS_WINSTEREO_MODE_FORMAT "Windows Stereo (%s): %dx%d @ %s Hz"
-    IDS_WINSTEREO_SELECTED "3D: Frame packed (Windows stereo)"
-    IDS_WINSTEREO_ELEVATED  "These programs on this display are maximized and run as administrator: %s\n\nWhen frame-packed 3D switches the display mode to Exclusive Full Screen, Windows moves their maximized windows to another display, and it does not let MPC-3D put windows of administrator programs back. To avoid this, start them normally (not as administrator), or move them to another display."
-    IDS_WINSTEREO_ELEVATED_CONTINUE "Continue anyway"
-    IDS_WINSTEREO_ELEVATED_CANCEL "Cancel"
-    IDS_AMDSOUND_TITLE      "AMD's HDMI sound could crash this PC"
-    IDS_AMDSOUND_TEXT       "If the TV or AV receiver is switched off while AMD's HDMI sound is on, Windows can crash with a blue screen. You are not using that sound output now, so you can turn it off."
-    IDS_AMDSOUND_LINK       "How to turn it off"
-    IDS_AMDSOUND_DONTSHOW   "Don't show this again"
-    IDS_AMDSOUND_CONTINUE   "Continue"
-    IDS_AMDSCREEN_TITLE     "3D may stutter with your screens"
-    IDS_AMDSCREEN_TEXT      "Windows keeps time with another screen, not with this one, so the 3D picture can jump."
-    IDS_AMDSCREEN_LINK      "More info"
-    IDS_AMDSCREEN_REMEMBER  "Remember my choice"
-    IDS_AMDSCREEN_BORDERLESS "Borderless\nYou can use your other screens during the 3D. Smooth after a one-time change to Windows (see More info)."
-    IDS_AMDSCREEN_EXCLUSIVE "Exclusive\nNo change to Windows. The 3D ends when you switch to another program. MPC-3D restarts once."
-    IDS_AMDSCREEN_BORDERLESS_MAIN "Set up Borderless (recommended)\nOpens the help, which shows both steps."
-    IDS_AMDSCREEN_MAIN_TITLE "Borderless 3D is better, but it only works on your main display"
-    IDS_AMDSCREEN_MAIN_TEXT "With Borderless, the 3D keeps playing while you use your other displays.\n\nTo use it:\n1. Make this 3D display your main display: Settings > System > Display > Multiple displays > Make this my main display.\n2. Add one registry entry and restart Windows, so that the 3D is smooth. More info shows the exact command."
-    IDS_AMDSCREEN_MAIN_DONE " (Already done on this PC.)"
-    IDS_AMDSCREEN_EXCLUSIVE_NOW "Use Exclusive\nThe 3D ends when you switch to another program. MPC-3D restarts once."
-    IDS_WINSTEREO_FAILED    "Windows did not start 3D full screen. Leave full screen and go to full screen again."
-    IDS_HIDDENMSG_BORDERLESS "Borderless or Exclusive 3D (your remembered choice: Borderless)"
-    IDS_HIDDENMSG_EXCLUSIVE "Borderless or Exclusive 3D (your remembered choice: Exclusive)"
-    IDS_HIDDENMSG_ELEVATED  "Administrator programs that Exclusive 3D would move"
+    IDS_WINSTEREO_SELECTED "3D: fotogramas empaquetados (Windows stereo)"
+    IDS_WINSTEREO_ELEVATED  "Estos programas en esta pantalla están maximizados y se ejecutan como administrador: %s\n\nCuando el 3D con fotogramas empaquetados cambia el modo de pantalla a pantalla completa Exclusivo, Windows mueve sus ventanas maximizadas a otra pantalla y no deja que MPC-3D devuelva ventanas de programas de administrador. Para evitarlo, ábrelos normalmente (no como administrador) o muévelos a otra pantalla."
+    IDS_WINSTEREO_ELEVATED_CONTINUE "Continuar igualmente"
+    IDS_WINSTEREO_ELEVATED_CANCEL "Cancelar"
+    IDS_AMDSOUND_TITLE      "El sonido HDMI de AMD podría bloquear este PC"
+    IDS_AMDSOUND_TEXT       "Si se apaga el televisor o el receptor AV con el sonido HDMI de AMD activo, Windows puede fallar con una pantalla azul. Ahora no usas esa salida de sonido, así que puedes desactivarla."
+    IDS_AMDSOUND_LINK       "Cómo desactivarlo"
+    IDS_AMDSOUND_DONTSHOW   "No volver a mostrar"
+    IDS_AMDSOUND_CONTINUE   "Continuar"
+    IDS_AMDSCREEN_TITLE     "El 3D puede ir a tirones con tus pantallas"
+    IDS_AMDSCREEN_TEXT      "Windows se sincroniza con otra pantalla, no con esta, por lo que la imagen 3D puede saltar."
+    IDS_AMDSCREEN_LINK      "Más información"
+    IDS_AMDSCREEN_REMEMBER  "Recordar mi elección"
+    IDS_AMDSCREEN_BORDERLESS "Sin bordes\nPuedes usar tus otras pantallas durante el 3D. Fluido tras un único cambio en Windows (ver Más información)."
+    IDS_AMDSCREEN_EXCLUSIVE "Exclusivo\nSin cambios en Windows. El 3D termina al cambiar a otro programa. MPC-3D se reinicia una vez."
+    IDS_AMDSCREEN_BORDERLESS_MAIN "Configurar Sin bordes (recomendado)\nAbre la ayuda, que muestra los dos pasos."
+    IDS_AMDSCREEN_MAIN_TITLE "El 3D Sin bordes es mejor, pero solo va en la pantalla principal"
+    IDS_AMDSCREEN_MAIN_TEXT "Con Sin bordes, el 3D sigue mientras usas tus otras pantallas.\n\nPara usarlo:\n1. Haz que esta pantalla 3D sea la principal: Configuración > Sistema > Pantalla > Varias pantallas > Convertir esta pantalla en la principal.\n2. Añade una entrada al Registro y reinicia Windows para que el 3D sea fluido. Más información muestra el comando exacto."
+    IDS_AMDSCREEN_MAIN_DONE " (Ya hecho en este PC.)"
+    IDS_AMDSCREEN_EXCLUSIVE_NOW "Usar Exclusivo\nEl 3D termina al cambiar a otro programa. MPC-3D se reinicia una vez."
+    IDS_WINSTEREO_FAILED    "Windows no inició la pantalla completa 3D. Sal de la pantalla completa y vuelve a entrar."
+    IDS_HIDDENMSG_BORDERLESS "3D Sin bordes o Exclusivo (tu elección guardada: Sin bordes)"
+    IDS_HIDDENMSG_EXCLUSIVE "3D Sin bordes o Exclusivo (tu elección guardada: Exclusivo)"
+    IDS_HIDDENMSG_ELEVATED  "Programas de administrador que movería el 3D Exclusivo"
 END
 
 STRINGTABLE

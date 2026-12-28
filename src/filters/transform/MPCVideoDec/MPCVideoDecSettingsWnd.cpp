@@ -25,6 +25,7 @@ extern "C" {
 	#include <ExtLib/ffmpeg/libavcodec/defs.h>
 }
 #include "DxgiUtils.h"
+#include <mpc_defines.h>
 
 //
 // CMPCVideoDecSettingsWnd
@@ -308,6 +309,17 @@ bool CMPCVideoDecSettingsWnd::OnActivate()
 	m_cbSwRGBLevels.AddString(L"TV (16-235)");
 	y += 24;
 
+	////////// MVC 3D //////////
+	y = 216;
+	CalcRect(rect, x0, y, group_w, 92);
+	m_grpMvc.Create(ResStr(IDS_VDF_MVC_GROUP), WS_VISIBLE | WS_CHILD | BS_GROUPBOX, rect, this, (UINT)IDC_STATIC);
+	y += 20;
+	CalcRect(rect, x1, y, row_w, 28);
+	m_chMvcHw.Create(ResStr(IDS_VDF_MVC_HW), dwStyle | BS_AUTOCHECKBOX | BS_MULTILINE | BS_TOP, rect, this, IDC_PP_MVC_HW);
+	y += 32;
+	CalcRect(rect, x1, y, row_w, 36);
+	m_txtMvcHwNote.Create(ResStr(IDS_VDF_MVC_HW_NOTE), WS_VISIBLE | WS_CHILD, rect, this, (UINT)IDC_STATIC);
+
 	CalcRect(rect, x0, 376 - 32, 76, 32);
 	m_btnReset.Create(ResStr(IDS_FILTER_RESET_SETTINGS), dwStyle | BS_MULTILINE, rect, this, IDC_PP_RESET);
 	CalcTextRect(rect, x0 + 76, 376 - 16, group_w - 76);
@@ -337,6 +349,7 @@ bool CMPCVideoDecSettingsWnd::OnActivate()
 
 		m_iD3D11Adapter = 0;
 		m_D3D11Adapters.clear();
+		bool bIntel = false;
 
 		std::list<DXGI_ADAPTER_DESC> dxgi_adapters;
 		if (SUCCEEDED(GetDxgiAdapters(dxgi_adapters))) {
@@ -357,6 +370,7 @@ bool CMPCVideoDecSettingsWnd::OnActivate()
 				mpc_adapter.VendorId = dxgi_adapter.VendorId;
 				mpc_adapter.DeviceId = dxgi_adapter.DeviceId;
 				m_D3D11Adapters.emplace_back(mpc_adapter);
+				bIntel |= dxgi_adapter.VendorId == PCIV_Intel;
 
 				if (d3d11AdapterID.VendorId == dxgi_adapter.VendorId && d3d11AdapterID.DeviceId == dxgi_adapter.DeviceId) {
 					m_iD3D11Adapter = n;
@@ -367,6 +381,9 @@ bool CMPCVideoDecSettingsWnd::OnActivate()
 
 		m_cbDXVACompatibilityCheck.SetCurSel(m_pMDF->GetDXVACheckCompatibility());
 		m_chDXVA_SD.SetCheck(m_pMDF->GetDXVA_SD());
+
+		m_chMvcHw.SetCheck(m_pMDF->GetMvcHwDecoding() ? BST_CHECKED : BST_UNCHECKED);
+		m_chMvcHw.EnableWindow(bIntel || m_pMDF->GetMvcHwDecoding()); // (it can always be turned off)
 
 		for (int i = 0; i < PixFmt_count; i++) {
 			if (i == PixFmt_YUY2 || i == PixFmt_RGB32) {
@@ -429,6 +446,7 @@ bool CMPCVideoDecSettingsWnd::OnApply()
 
 		m_pMDF->SetDXVACheckCompatibility(m_cbDXVACompatibilityCheck.GetCurSel());
 		m_pMDF->SetDXVA_SD(m_chDXVA_SD.GetCheck());
+		m_pMDF->SetMvcHwDecoding(m_chMvcHw.GetCheck() == BST_CHECKED);
 
 		// === New swscaler options
 		int refresh = 0; // no refresh
@@ -478,6 +496,7 @@ BEGIN_MESSAGE_MAP(CMPCVideoDecSettingsWnd, CInternalPropertyPageWnd)
 	ON_BN_CLICKED(IDC_PP_SW_RGB32, OnBnClickedRGB32)
 	ON_BN_CLICKED(IDC_PP_SWCONVERTTORGB, OnBnClickedConvertToRGB)
 	ON_BN_CLICKED(IDC_PP_RESET, OnBnClickedReset)
+	ON_BN_CLICKED(IDC_PP_MVC_HW, OnBnClickedMvcHw)
 	ON_NOTIFY_EX(TTN_NEEDTEXTW, 0, OnToolTipNotify)
 	ON_WM_TIMER()
 END_MESSAGE_MAP()
@@ -549,6 +568,7 @@ void CMPCVideoDecSettingsWnd::OnBnClickedReset()
 
 	m_cbDXVACompatibilityCheck.SetCurSel(1);
 	m_chDXVA_SD.SetCheck(BST_UNCHECKED);
+	m_chMvcHw.SetCheck(BST_UNCHECKED);
 
 	for (int i = 0; i < PixFmt_count; i++) {
 		if (i == PixFmt_AYUV || i == PixFmt_YUV444P16 || i == PixFmt_RGB48) {
@@ -560,6 +580,14 @@ void CMPCVideoDecSettingsWnd::OnBnClickedReset()
 	m_chSwConvertToRGB.SetCheck(BST_UNCHECKED);
 	m_cbSwRGBLevels.SetCurSel(0);
 	m_cbSwRGBLevels.EnableWindow(FALSE);
+}
+
+void CMPCVideoDecSettingsWnd::OnBnClickedMvcHw()
+{
+	if (m_chMvcHw.GetCheck() == BST_CHECKED
+			&& MessageBoxW(ResStr(IDS_VDF_MVC_HW_WARNING), ResStr(IDS_VDF_MVC_GROUP), MB_ICONWARNING | MB_YESNO | MB_DEFBUTTON2) != IDYES) {
+		m_chMvcHw.SetCheck(BST_UNCHECKED);
+	}
 }
 
 BOOL CMPCVideoDecSettingsWnd::OnToolTipNotify(UINT id, NMHDR * pNMHDR, LRESULT * pResult)

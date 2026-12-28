@@ -23,14 +23,6 @@
 #include <afxwin.h>
 #include "afxdialogex.h"
 
-struct Version
-{
-	unsigned major;
-	unsigned minor;
-	unsigned patch;
-	unsigned revision;
-};
-
 enum Update_Status
 {
 	UPDATER_ERROR_CONNECT,
@@ -39,22 +31,25 @@ enum Update_Status
 	UPDATER_NEW_VERSION_IS_AVAILABLE,
 };
 
+// What the check found; CMainFrame::OnUpdateChecked() tells the user on the main thread.
+struct UpdateResult
+{
+	Update_Status status = UPDATER_ERROR_CONNECT;
+	bool          bAuto  = false;
+	CStringW      version; // "0.3.0"
+	CStringW      url;     // its page on GitHub
+};
+
 class UpdateChecker
 {
-	static inline bool bUpdating = false;
-	static inline CCritSec csUpdating;
-
-	static inline Version m_UpdateVersion = {};
-	static inline CString m_UpdateURL;
+	static inline std::atomic<bool> bUpdating = false;
 
 public:
-	UpdateChecker() = default;
-	~UpdateChecker() = default;
-
 	static bool IsTimeToAutoUpdate(int delay, time_t lastcheck);
-	static void CheckForUpdate(bool autocheck = false);
+	// bFile: the player was started with a file, which has to be open before a message can be shown over it
+	static void CheckForUpdate(bool autocheck = false, bool bFile = false);
 
 private:
-	static Update_Status CheckNewVersion();
+	static void CheckNewVersion(UpdateResult& result);
 	static UINT RunCheckForUpdateThread(LPVOID pParam);
 };

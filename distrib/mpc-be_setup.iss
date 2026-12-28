@@ -115,7 +115,9 @@ ShowTasksTreeLines=yes
 DisableDirPage=auto
 DisableProgramGroupPage=auto
 MinVersion=6.1.7600
-AppMutex={#app_name}
+; no AppMutex: Setup closes the player itself and Windows opens it again as it was (CMainFrame::GetReopenParams)
+CloseApplications=yes
+RestartApplications=yes
 ChangesAssociations=true
 #ifdef Sign
 SignTool=OpenSourceSign
@@ -208,6 +210,7 @@ Name: desktopicon\user;         Description: {cm:tsk_CurrentUser};       GroupDe
 Name: desktopicon\common;       Description: {cm:tsk_AllUsers};          GroupDescription: {cm:AdditionalIcons}; Flags: unchecked exclusive
 Name: pintotaskbar;             Description: {cm:PinToTaskBar};          GroupDescription: {cm:AdditionalIcons}; OnlyBelowVersion: 0,6.4
 
+Name: checkupdates;             Description: {cm:tsk_CheckUpdates};      GroupDescription: {cm:tsk_Other}
 Name: longpathsenable;          Description: {cm:tsk_LongPathsEnable};   GroupDescription: {cm:tsk_Other};       Flags: checkedonce unchecked; MinVersion: 10.0.14393; Check: not LongPathIsEnabled()
 ;;ResetSettings
 Name: reset_settings;           Description: {cm:tsk_ResetSettings};     GroupDescription: {cm:tsk_Other};       Flags: checkedonce unchecked; Check: SettingsExist()
@@ -231,8 +234,7 @@ Source: "..\LICENSE.txt";                  DestDir: "{app}";                    
 Source: "{#bindir}\README.html";            DestDir: "{app}";                             Flags: ignoreversion; Components: main
 Source: "..\docs\Authors.txt";             DestDir: "{app}";                             Flags: ignoreversion; Components: main
 Source: "..\docs\Authors mpc-hc team.txt"; DestDir: "{app}";                             Flags: ignoreversion; Components: main
-Source: "..\docs\Changelog.txt";           DestDir: "{app}";                             Flags: ignoreversion; Components: main
-Source: "..\docs\Changelog.Rus.txt";       DestDir: "{app}";                             Flags: ignoreversion; Components: main
+Source: "..\docs\Changelog.MPC-3D.txt";    DestDir: "{app}"; DestName: "Changelog.txt"; Flags: ignoreversion; Components: main
 Source: "Shaders\*.hlsl";                  DestDir: "{commonappdata}\{#shader_store}\Shaders"; Flags: ignoreversion; Components: main;
 Source: "Shaders\*.hlsl";                  DestDir: "{app}\Shaders";                     Flags: ignoreversion; Components: main; Check: IniUsed()
 Source: "Shaders11\*.hlsl";                DestDir: "{commonappdata}\{#shader_store}\Shaders11"; Flags: ignoreversion; Components: main;
@@ -248,19 +250,20 @@ Name: {userdesktop}\{#app_name};                    Filename: {app}\{#mpc_exe}; 
 Name: {group}\{cm:UninstallProgram,{#app_name}};    Filename: {uninstallexe};          Comment: {cm:UninstallProgram,{#app_name}};     WorkingDir: {app}
 Name: {group}\MPC-3D README;                          Filename: {app}\README.html;  WorkingDir: {app}
 Name: {group}\Changelog;                             Filename: {app}\Changelog.txt;     Comment: {cm:ViewChangelog};                    WorkingDir: {app}
-Name: {group}\ChangelogRus;                          Filename: {app}\Changelog.Rus.txt; Comment: {cm:ViewChangelog};                    WorkingDir: {app}
 Name: {group}\{cm:ProgramOnTheWeb,{#app_name}};      Filename: {#app_url}
 
 [Run]
 ; NVIDIA 3D in a borderless window needs two settings in the NVIDIA driver, for the player only (nothing happens without an NVIDIA card)
 Filename: "{app}\{#mpc_exe}"; Parameters: "/nv3dprofile add"; WorkingDir: "{app}"; Flags: runhidden
 Filename: "{app}\{#mpc_exe}";      WorkingDir: "{app}"; Flags: nowait postinstall skipifsilent unchecked;           Description: "{cm:LaunchProgram,{#app_name}}"
-Filename: "{app}\Changelog.txt";     WorkingDir: "{app}"; Flags: nowait postinstall skipifsilent unchecked shellexec; Description: "{cm:ViewChangelog}"; Check: IsInactiveLang('ru')
-Filename: "{app}\Changelog.Rus.txt"; WorkingDir: "{app}"; Flags: nowait postinstall skipifsilent unchecked shellexec; Description: "{cm:ViewChangelog}"; Languages: ru
+Filename: "{app}\Changelog.txt";     WorkingDir: "{app}"; Flags: nowait postinstall skipifsilent unchecked shellexec; Description: "{cm:ViewChangelog}"
 
 [InstallDelete]
 ; replaced by README.html
 Type: files; Name: "{app}\README.md"
+; MPC-BE's changelog, before 0.2.0
+Type: files; Name: "{app}\Changelog.Rus.txt"
+Type: files; Name: "{group}\ChangelogRus.lnk"
 Type: files; Name: "{userdesktop}\{#app_name}.lnk";   Check: not WizardIsTaskSelected('desktopicon\user')   and IsUpgrade()
 Type: files; Name: "{commondesktop}\{#app_name}.lnk"; Check: not WizardIsTaskSelected('desktopicon\common') and IsUpgrade()
 Type: files; Name: "{app}\AUTHORS";                   Check: IsUpgrade()
@@ -672,7 +675,46 @@ begin
   Log('CleanUpSettingsAndFiles done.');
 end;
 
+// "Automatically check for updates": the player keeps it in its ini file (in its own folder or in %APPDATA%) or in the registry
+function UpdateIniFile(): String;
+begin
+  Result := AddBackslash(WizardDirValue()) + '{#mpc_ini}';
+  if not FileExists(Result) then
+    Result := ExpandConstant('{userappdata}\{#app_name}\{#mpc_ini}');
+  if not FileExists(Result) then
+    Result := '';
+end;
+
+// 0: off, 1: on, -1: not chosen yet
+function GetUpdateSetting(): Integer;
+var
+  Value: Cardinal;
+  Ini: String;
+begin
+  Result := -1;
+  Ini := UpdateIniFile();
+  if Ini <> '' then
+    Result := GetIniInt('Settings\Updater', 'CheckForUpdates', -1, 0, 0, Ini)
+  else if RegQueryDWordValue(HKCU, 'Software\{#app_name}\Settings\Updater', 'CheckForUpdates', Value) then
+    Result := Value;
+end;
+
+procedure SetUpdateSetting(Value: Integer);
+begin
+  if UpdateIniFile() <> '' then
+    SetIniInt('Settings\Updater', 'CheckForUpdates', Value, UpdateIniFile())
+  else
+    RegWriteDWordValue(HKCU, 'Software\{#app_name}\Settings\Updater', 'CheckForUpdates', Value);
+  // for the other users of this PC
+  RegWriteDWordValue(HKLM, 'SOFTWARE\{#app_name}', 'CheckForUpdates', Value);
+end;
+
+var
+  UpdateTaskSet: Boolean;
+
 procedure CurPageChanged(CurPageID: Integer); 
+var
+  Checking: Integer;
   begin 
   // MPC-3D: the keyboard focus on the accept / do not accept choice, so the arrow keys switch between them (not on the licence text)
   if CurPageID = wpLicense then
@@ -681,6 +723,16 @@ procedure CurPageChanged(CurPageID: Integer);
       WizardForm.ActiveControl := WizardForm.LicenseAcceptedRadio
     else
       WizardForm.ActiveControl := WizardForm.LicenseNotAcceptedRadio;
+  end;
+  // an upgrade starts with what is set in the player now
+  if (CurPageID = wpSelectTasks) and not UpdateTaskSet then
+  begin
+    UpdateTaskSet := True;
+    Checking := GetUpdateSetting();
+    if Checking = 0 then
+      WizardSelectTasks('!checkupdates')
+    else if Checking = 1 then
+      WizardSelectTasks('checkupdates');
   end;
   if CurPageID = wpReady then 
   begin 
@@ -710,6 +762,11 @@ begin
 
     if WizardIsTaskSelected('reset_settings') then
       CleanUpSettingsAndFiles();
+
+    if WizardIsTaskSelected('checkupdates') then
+      SetUpdateSetting(1)
+    else
+      SetUpdateSetting(0);
 
     sLanguage := ExpandConstant('{cm:langcode}');
     RegWriteStringValue(HKLM, 'SOFTWARE\{#app_name}', 'ExePath', ExpandConstant('{app}\{#mpc_exe}'));
@@ -786,7 +843,11 @@ begin
   end else
   begin
     Result := True;
-    CreateMutex(installer_mutex);
+    // (AppMutex would do this, but for Setup too)
+    while Result and CheckForMutexes('{#app_name}') do
+      Result := SuppressibleMsgBox(FmtMessage(SetupMessage(msgUninstallAppRunningError), ['{#app_name}']), mbError, MB_OKCANCEL, IDCANCEL) = IDOK;
+    if Result then
+      CreateMutex(installer_mutex);
   end;
 end;
 
@@ -839,7 +900,9 @@ begin
   if WizardForm.TasksList.ItemIndex < 0 then
     Exit;
   Caption := WizardForm.TasksList.ItemCaption[WizardForm.TasksList.ItemIndex];
-  if Caption = ExpandConstant('{cm:tsk_LongPathsEnable}') then
+  if Caption = ExpandConstant('{cm:tsk_CheckUpdates}') then
+    TaskInfo.Caption := ExpandConstant('{cm:task_updates_info}')
+  else if Caption = ExpandConstant('{cm:tsk_LongPathsEnable}') then
     TaskInfo.Caption := ExpandConstant('{cm:task_longpaths_info}')
   else if Caption = ExpandConstant('{cm:tsk_ResetSettings}') then
     TaskInfo.Caption := ExpandConstant('{cm:task_reset_info}');
@@ -881,7 +944,10 @@ begin
 
   // MPC-3D: the same for the tasks page
   ListBottom := WizardForm.TasksList.Top + WizardForm.TasksList.Height;
-  WizardForm.TasksList.Height := WizardForm.TasksList.Height - ScaleY(80);
+  if ActiveLanguage() = 'en' then
+    WizardForm.TasksList.Height := WizardForm.TasksList.Height - ScaleY(80)
+  else // most translations are longer
+    WizardForm.TasksList.Height := WizardForm.TasksList.Height - ScaleY(112);
   TaskInfo := TNewStaticText.Create(WizardForm);
   TaskInfo.Parent := WizardForm.TasksList.Parent;
   TaskInfo.Left := WizardForm.TasksList.Left;

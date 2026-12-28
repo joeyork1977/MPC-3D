@@ -75,6 +75,7 @@ private:
 	bool									m_bHwCodecs[HWCodec_count];
 	int										m_nDXVACheckCompatibility = 1;
 	int										m_nDXVA_SD = 0;
+	bool									m_bMvcHwDecoding = false; // off: Intel's hardware MVC decoder can hang
 	bool									m_fPixFmts[PixFmt_count];
 	bool									m_bSwConvertToRGB = false;
 	int										m_nSwRGBLevels = 0;
@@ -297,6 +298,8 @@ public:
 	STDMETHODIMP_(int) GetDXVACheckCompatibility();
 	STDMETHODIMP SetDXVA_SD(int nValue);
 	STDMETHODIMP_(int) GetDXVA_SD();
+	STDMETHODIMP SetMvcHwDecoding(bool bValue);
+	STDMETHODIMP_(bool) GetMvcHwDecoding();
 
 	STDMETHODIMP SetSwRefresh(int nValue);
 	STDMETHODIMP SetSwPixelFormat(MPCPixelFormat pf, bool enable);

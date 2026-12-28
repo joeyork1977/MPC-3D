@@ -324,9 +324,9 @@ BEGIN
                     "Button",BS_AUTOCHECKBOX | WS_TABSTOP,10,152,278,9
     CONTROL         "메인타이틀부터 재생 시작",IDC_CHECK3,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,10,164,220,9
     CONTROL         "Blu-ray: 디스크 메뉴 표시 (해제 시 본편 재생)",IDC_CHECK_BD_MENU,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,10,176,278,9
-    CONTROL         "Blu-ray: let MPC-3D choose the subtitles (else follow the disc)",IDC_CHECK_BD_PLAYER_SUBS,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,10,188,278,9
-    CONTROL         "3D: use a file layout picked by hand also for the next files in which none is detected; keep the 3D subtitle choice",IDC_CHECK_STEREO3D_KEEP_SOURCE,"Button",BS_AUTOCHECKBOX | BS_TOP | BS_MULTILINE | WS_TABSTOP,10,200,278,18
-    GROUPBOX        "Frame packed 3D: video offset in ms (higher: the picture comes earlier)",IDC_STATIC,5,229,286,31
+    CONTROL         "블루레이: MPC-3D가 자막 선택 (끄면 디스크 설정 따름)",IDC_CHECK_BD_PLAYER_SUBS,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,10,188,278,9
+    CONTROL         "3D: 직접 고른 파일 배열을 감지되지 않는 다음 파일에도 사용; 3D 자막 선택 유지",IDC_CHECK_STEREO3D_KEEP_SOURCE,"Button",BS_AUTOCHECKBOX | BS_TOP | BS_MULTILINE | WS_TABSTOP,10,200,278,18
+    GROUPBOX        "프레임 패킹 3D: 영상 오프셋 ms (클수록 영상이 빨라짐)",IDC_STATIC,5,229,286,31
     LTEXT           "NVIDIA:",IDC_STATIC,10,243,34,8
     EDITTEXT        IDC_EDIT_3DOFFSET_NVIDIA,46,241,34,13,ES_RIGHT | ES_AUTOHSCROLL
     LTEXT           "AMD, Intel:",IDC_STATIC,94,243,44,8
@@ -1137,7 +1137,7 @@ BEGIN
     GROUPBOX        "설정 관리",IDC_STATIC,5,209,286,28
     PUSHBUTTON      "초기화",IDC_RESET_SETTINGS,10,220,55,14
     PUSHBUTTON      "내보내기",IDC_EXPORT_SETTINGS,73,220,55,14
-    PUSHBUTTON      "Hidden messages...",IDC_SHOW_MESSAGES,136,220,150,14
+    PUSHBUTTON      "숨긴 메시지...",IDC_SHOW_MESSAGES,136,220,150,14
 END
 
 IDD_TUNER_SCAN DIALOGEX 0, 0, 407, 246
@@ -1353,10 +1353,10 @@ END
 
 IDD_HIDDENMESSAGES DIALOGEX 0, 0, 260, 104
 STYLE DS_SETFONT | DS_MODALFRAME | WS_POPUP | WS_CAPTION | WS_SYSMENU
-CAPTION "Hidden messages"
+CAPTION "숨긴 메시지"
 FONT 8, "MS Shell Dlg", 400, 0, 0x1
 BEGIN
-    LTEXT           "Check the messages you want to see again:",IDC_STATIC,7,7,246,10
+    LTEXT           "다시 볼 메시지를 선택하십시오:",IDC_STATIC,7,7,246,10
     CONTROL         "",IDC_LIST1,"SysListView32",LVS_REPORT | LVS_SINGLESEL | LVS_ALIGNLEFT | LVS_NOCOLUMNHEADER | WS_BORDER | WS_TABSTOP,7,20,246,56
     DEFPUSHBUTTON   "OK",IDOK,149,83,50,14
     PUSHBUTTON      "Cancel",IDCANCEL,203,83,50,14
@@ -1750,38 +1750,38 @@ BEGIN
             MENUITEM "하프 오버언더",              ID_STEREO3D_HALFOVERUNDER
             MENUITEM "오버언더",                   ID_STEREO3D_OVERUNDER
             MENUITEM "프레임 패킹 (NVIDIA 3D Vision)", ID_STEREO3D_FRAMEPACKED_NV
-            MENUITEM "Frame packed (custom 1920x2205 resolution)", ID_STEREO3D_FRAMEPACKED_CUSTOM
-            MENUITEM "Frame packed (AMD, Intel before 12th Gen)", ID_STEREO3D_FRAMEPACKED_WIN
-            MENUITEM "Side by side, full (3840x1080)", ID_STEREO3D_SBS_FULL
-            MENUITEM "Side by side, half (1920x1080)", ID_STEREO3D_SBS_HALF
+            MENUITEM "프레임 패킹 (사용자 해상도 1920x2205)", ID_STEREO3D_FRAMEPACKED_CUSTOM
+            MENUITEM "프레임 패킹 (AMD, 12th Gen 이전 Intel)", ID_STEREO3D_FRAMEPACKED_WIN
+            MENUITEM "좌우 배열, 전체 (3840x1080)", ID_STEREO3D_SBS_FULL
+            MENUITEM "좌우 배열, 하프 (1920x1080)", ID_STEREO3D_SBS_HALF
             MENUITEM SEPARATOR
             MENUITEM "좌우 반전",             ID_STEREO3D_SWAP_LEFTRIGHT
             MENUITEM SEPARATOR
-            POPUP "File layout (if not detected)"
+            POPUP "파일 배열 (감지 안 될 때)"
             BEGIN
                 MENUITEM "Auto",                        ID_STEREO3D_SOURCE_AUTO
                 MENUITEM "2D",                          ID_STEREO3D_SOURCE_2D
-                MENUITEM "Side by side",                ID_STEREO3D_SOURCE_SBS
-                MENUITEM "Top-bottom",                  ID_STEREO3D_SOURCE_TB
+                MENUITEM "좌우 배열",                ID_STEREO3D_SOURCE_SBS
+                MENUITEM "상하 배열",                  ID_STEREO3D_SOURCE_TB
             END
             MENUITEM SEPARATOR
-            POPUP "3D subtitles"
+            POPUP "3D 자막"
             BEGIN
                 MENUITEM "Auto",                        ID_STEREO3D_SUBS_AUTO
-                MENUITEM "Split per eye",               ID_STEREO3D_SUBS_SPLIT
-                MENUITEM "Left copy in both eyes",      ID_STEREO3D_SUBS_LEFT
-                MENUITEM "Whole in both eyes",          ID_STEREO3D_SUBS_WHOLE
+                MENUITEM "눈별로 분할",               ID_STEREO3D_SUBS_SPLIT
+                MENUITEM "왼쪽 사본을 양쪽 눈에",      ID_STEREO3D_SUBS_LEFT
+                MENUITEM "양쪽 눈에 전체",          ID_STEREO3D_SUBS_WHOLE
                 MENUITEM SEPARATOR
-                MENUITEM "Depth +",                     ID_STEREO3D_SUBS_DEPTH_INC
-                MENUITEM "Depth -",                     ID_STEREO3D_SUBS_DEPTH_DEC
+                MENUITEM "깊이 +",                     ID_STEREO3D_SUBS_DEPTH_INC
+                MENUITEM "깊이 -",                     ID_STEREO3D_SUBS_DEPTH_DEC
             END
             MENUITEM SEPARATOR
-            POPUP "Per-eye controls (full screen)"
+            POPUP "눈별 컨트롤 (전체 화면)"
             BEGIN
                 MENUITEM "Auto",                         ID_STEREO3D_PEREYE_AUTO
-                MENUITEM "Side by side",                 ID_STEREO3D_PEREYE_SBS
-                MENUITEM "Over/under",                   ID_STEREO3D_PEREYE_TB
-                MENUITEM "Off",                          ID_STEREO3D_PEREYE_OFF
+                MENUITEM "좌우 배열",                 ID_STEREO3D_PEREYE_SBS
+                MENUITEM "오버언더",                   ID_STEREO3D_PEREYE_TB
+                MENUITEM "끔",                          ID_STEREO3D_PEREYE_OFF
             END
         END
         MENUITEM SEPARATOR
@@ -1963,38 +1963,38 @@ BEGIN
             MENUITEM "하프 오버언더",              ID_STEREO3D_HALFOVERUNDER
             MENUITEM "오버언더",                   ID_STEREO3D_OVERUNDER
             MENUITEM "프레임 패킹 (NVIDIA 3D Vision)", ID_STEREO3D_FRAMEPACKED_NV
-            MENUITEM "Frame packed (custom 1920x2205 resolution)", ID_STEREO3D_FRAMEPACKED_CUSTOM
-            MENUITEM "Frame packed (AMD, Intel before 12th Gen)", ID_STEREO3D_FRAMEPACKED_WIN
-            MENUITEM "Side by side, full (3840x1080)", ID_STEREO3D_SBS_FULL
-            MENUITEM "Side by side, half (1920x1080)", ID_STEREO3D_SBS_HALF
+            MENUITEM "프레임 패킹 (사용자 해상도 1920x2205)", ID_STEREO3D_FRAMEPACKED_CUSTOM
+            MENUITEM "프레임 패킹 (AMD, 12th Gen 이전 Intel)", ID_STEREO3D_FRAMEPACKED_WIN
+            MENUITEM "좌우 배열, 전체 (3840x1080)", ID_STEREO3D_SBS_FULL
+            MENUITEM "좌우 배열, 하프 (1920x1080)", ID_STEREO3D_SBS_HALF
             MENUITEM SEPARATOR
             MENUITEM "좌우 반전",             ID_STEREO3D_SWAP_LEFTRIGHT
             MENUITEM SEPARATOR
-            POPUP "File layout (if not detected)"
+            POPUP "파일 배열 (감지 안 될 때)"
             BEGIN
                 MENUITEM "Auto",                        ID_STEREO3D_SOURCE_AUTO
                 MENUITEM "2D",                          ID_STEREO3D_SOURCE_2D
-                MENUITEM "Side by side",                ID_STEREO3D_SOURCE_SBS
-                MENUITEM "Top-bottom",                  ID_STEREO3D_SOURCE_TB
+                MENUITEM "좌우 배열",                ID_STEREO3D_SOURCE_SBS
+                MENUITEM "상하 배열",                  ID_STEREO3D_SOURCE_TB
             END
             MENUITEM SEPARATOR
-            POPUP "3D subtitles"
+            POPUP "3D 자막"
             BEGIN
                 MENUITEM "Auto",                        ID_STEREO3D_SUBS_AUTO
-                MENUITEM "Split per eye",               ID_STEREO3D_SUBS_SPLIT
-                MENUITEM "Left copy in both eyes",      ID_STEREO3D_SUBS_LEFT
-                MENUITEM "Whole in both eyes",          ID_STEREO3D_SUBS_WHOLE
+                MENUITEM "눈별로 분할",               ID_STEREO3D_SUBS_SPLIT
+                MENUITEM "왼쪽 사본을 양쪽 눈에",      ID_STEREO3D_SUBS_LEFT
+                MENUITEM "양쪽 눈에 전체",          ID_STEREO3D_SUBS_WHOLE
                 MENUITEM SEPARATOR
-                MENUITEM "Depth +",                     ID_STEREO3D_SUBS_DEPTH_INC
-                MENUITEM "Depth -",                     ID_STEREO3D_SUBS_DEPTH_DEC
+                MENUITEM "깊이 +",                     ID_STEREO3D_SUBS_DEPTH_INC
+                MENUITEM "깊이 -",                     ID_STEREO3D_SUBS_DEPTH_DEC
             END
             MENUITEM SEPARATOR
-            POPUP "Per-eye controls (full screen)"
+            POPUP "눈별 컨트롤 (전체 화면)"
             BEGIN
                 MENUITEM "Auto",                         ID_STEREO3D_PEREYE_AUTO
-                MENUITEM "Side by side",                 ID_STEREO3D_PEREYE_SBS
-                MENUITEM "Over/under",                   ID_STEREO3D_PEREYE_TB
-                MENUITEM "Off",                          ID_STEREO3D_PEREYE_OFF
+                MENUITEM "좌우 배열",                 ID_STEREO3D_PEREYE_SBS
+                MENUITEM "오버언더",                   ID_STEREO3D_PEREYE_TB
+                MENUITEM "끔",                          ID_STEREO3D_PEREYE_OFF
             END
         END
         MENUITEM SEPARATOR
@@ -2084,38 +2084,38 @@ BEGIN
                 MENUITEM "하프 오버언더",              ID_STEREO3D_HALFOVERUNDER
                 MENUITEM "오버언더",                   ID_STEREO3D_OVERUNDER
                 MENUITEM "프레임 패킹 (NVIDIA 3D Vision)", ID_STEREO3D_FRAMEPACKED_NV
-                MENUITEM "Frame packed (custom 1920x2205 resolution)", ID_STEREO3D_FRAMEPACKED_CUSTOM
-                MENUITEM "Frame packed (AMD, Intel before 12th Gen)", ID_STEREO3D_FRAMEPACKED_WIN
-                MENUITEM "Side by side, full (3840x1080)", ID_STEREO3D_SBS_FULL
-                MENUITEM "Side by side, half (1920x1080)", ID_STEREO3D_SBS_HALF
+                MENUITEM "프레임 패킹 (사용자 해상도 1920x2205)", ID_STEREO3D_FRAMEPACKED_CUSTOM
+                MENUITEM "프레임 패킹 (AMD, 12th Gen 이전 Intel)", ID_STEREO3D_FRAMEPACKED_WIN
+                MENUITEM "좌우 배열, 전체 (3840x1080)", ID_STEREO3D_SBS_FULL
+                MENUITEM "좌우 배열, 하프 (1920x1080)", ID_STEREO3D_SBS_HALF
                 MENUITEM SEPARATOR
                 MENUITEM "좌우 반전",             ID_STEREO3D_SWAP_LEFTRIGHT
                 MENUITEM SEPARATOR
-                POPUP "File layout (if not detected)"
+                POPUP "파일 배열 (감지 안 될 때)"
                 BEGIN
                     MENUITEM "Auto",                        ID_STEREO3D_SOURCE_AUTO
                     MENUITEM "2D",                          ID_STEREO3D_SOURCE_2D
-                    MENUITEM "Side by side",                ID_STEREO3D_SOURCE_SBS
-                    MENUITEM "Top-bottom",                  ID_STEREO3D_SOURCE_TB
+                    MENUITEM "좌우 배열",                ID_STEREO3D_SOURCE_SBS
+                    MENUITEM "상하 배열",                  ID_STEREO3D_SOURCE_TB
                 END
                 MENUITEM SEPARATOR
-                POPUP "3D subtitles"
+                POPUP "3D 자막"
                 BEGIN
                     MENUITEM "Auto",                        ID_STEREO3D_SUBS_AUTO
-                    MENUITEM "Split per eye",               ID_STEREO3D_SUBS_SPLIT
-                    MENUITEM "Left copy in both eyes",      ID_STEREO3D_SUBS_LEFT
-                    MENUITEM "Whole in both eyes",          ID_STEREO3D_SUBS_WHOLE
+                    MENUITEM "눈별로 분할",               ID_STEREO3D_SUBS_SPLIT
+                    MENUITEM "왼쪽 사본을 양쪽 눈에",      ID_STEREO3D_SUBS_LEFT
+                    MENUITEM "양쪽 눈에 전체",          ID_STEREO3D_SUBS_WHOLE
                     MENUITEM SEPARATOR
-                    MENUITEM "Depth +",                     ID_STEREO3D_SUBS_DEPTH_INC
-                    MENUITEM "Depth -",                     ID_STEREO3D_SUBS_DEPTH_DEC
+                    MENUITEM "깊이 +",                     ID_STEREO3D_SUBS_DEPTH_INC
+                    MENUITEM "깊이 -",                     ID_STEREO3D_SUBS_DEPTH_DEC
                 END
                 MENUITEM SEPARATOR
-                POPUP "Per-eye controls (full screen)"
+                POPUP "눈별 컨트롤 (전체 화면)"
                 BEGIN
                     MENUITEM "Auto",                         ID_STEREO3D_PEREYE_AUTO
-                    MENUITEM "Side by side",                 ID_STEREO3D_PEREYE_SBS
-                    MENUITEM "Over/under",                   ID_STEREO3D_PEREYE_TB
-                    MENUITEM "Off",                          ID_STEREO3D_PEREYE_OFF
+                    MENUITEM "좌우 배열",                 ID_STEREO3D_PEREYE_SBS
+                    MENUITEM "오버언더",                   ID_STEREO3D_PEREYE_TB
+                    MENUITEM "끔",                          ID_STEREO3D_PEREYE_OFF
                 END
             END
             MENUITEM SEPARATOR
@@ -2194,38 +2194,38 @@ BEGIN
             MENUITEM "하프 오버언더",              ID_STEREO3D_HALFOVERUNDER
             MENUITEM "오버언더",                   ID_STEREO3D_OVERUNDER
             MENUITEM "프레임 패킹 (NVIDIA 3D Vision)", ID_STEREO3D_FRAMEPACKED_NV
-            MENUITEM "Frame packed (custom 1920x2205 resolution)", ID_STEREO3D_FRAMEPACKED_CUSTOM
-            MENUITEM "Frame packed (AMD, Intel before 12th Gen)", ID_STEREO3D_FRAMEPACKED_WIN
-            MENUITEM "Side by side, full (3840x1080)", ID_STEREO3D_SBS_FULL
-            MENUITEM "Side by side, half (1920x1080)", ID_STEREO3D_SBS_HALF
+            MENUITEM "프레임 패킹 (사용자 해상도 1920x2205)", ID_STEREO3D_FRAMEPACKED_CUSTOM
+            MENUITEM "프레임 패킹 (AMD, 12th Gen 이전 Intel)", ID_STEREO3D_FRAMEPACKED_WIN
+            MENUITEM "좌우 배열, 전체 (3840x1080)", ID_STEREO3D_SBS_FULL
+            MENUITEM "좌우 배열, 하프 (1920x1080)", ID_STEREO3D_SBS_HALF
             MENUITEM SEPARATOR
             MENUITEM "좌우 반전",             ID_STEREO3D_SWAP_LEFTRIGHT
             MENUITEM SEPARATOR
-            POPUP "File layout (if not detected)"
+            POPUP "파일 배열 (감지 안 될 때)"
             BEGIN
                 MENUITEM "Auto",                        ID_STEREO3D_SOURCE_AUTO
                 MENUITEM "2D",                          ID_STEREO3D_SOURCE_2D
-                MENUITEM "Side by side",                ID_STEREO3D_SOURCE_SBS
-                MENUITEM "Top-bottom",                  ID_STEREO3D_SOURCE_TB
+                MENUITEM "좌우 배열",                ID_STEREO3D_SOURCE_SBS
+                MENUITEM "상하 배열",                  ID_STEREO3D_SOURCE_TB
             END
             MENUITEM SEPARATOR
-            POPUP "3D subtitles"
+            POPUP "3D 자막"
             BEGIN
                 MENUITEM "Auto",                        ID_STEREO3D_SUBS_AUTO
-                MENUITEM "Split per eye",               ID_STEREO3D_SUBS_SPLIT
-                MENUITEM "Left copy in both eyes",      ID_STEREO3D_SUBS_LEFT
-                MENUITEM "Whole in both eyes",          ID_STEREO3D_SUBS_WHOLE
+                MENUITEM "눈별로 분할",               ID_STEREO3D_SUBS_SPLIT
+                MENUITEM "왼쪽 사본을 양쪽 눈에",      ID_STEREO3D_SUBS_LEFT
+                MENUITEM "양쪽 눈에 전체",          ID_STEREO3D_SUBS_WHOLE
                 MENUITEM SEPARATOR
-                MENUITEM "Depth +",                     ID_STEREO3D_SUBS_DEPTH_INC
-                MENUITEM "Depth -",                     ID_STEREO3D_SUBS_DEPTH_DEC
+                MENUITEM "깊이 +",                     ID_STEREO3D_SUBS_DEPTH_INC
+                MENUITEM "깊이 -",                     ID_STEREO3D_SUBS_DEPTH_DEC
             END
             MENUITEM SEPARATOR
-            POPUP "Per-eye controls (full screen)"
+            POPUP "눈별 컨트롤 (전체 화면)"
             BEGIN
                 MENUITEM "Auto",                         ID_STEREO3D_PEREYE_AUTO
-                MENUITEM "Side by side",                 ID_STEREO3D_PEREYE_SBS
-                MENUITEM "Over/under",                   ID_STEREO3D_PEREYE_TB
-                MENUITEM "Off",                          ID_STEREO3D_PEREYE_OFF
+                MENUITEM "좌우 배열",                 ID_STEREO3D_PEREYE_SBS
+                MENUITEM "오버언더",                   ID_STEREO3D_PEREYE_TB
+                MENUITEM "끔",                          ID_STEREO3D_PEREYE_OFF
             END
         END
         MENUITEM SEPARATOR
@@ -3122,56 +3122,78 @@ BEGIN
     IDS_FRAMEPACKED_NO_DISPLAY_MODE "프레임 패킹 3D: 사용할 수 있는 1920x1080 @ 23/24 Hz 디스플레이 모드가 없습니다"
     IDS_FRAMEPACKED_DISPLAY_MODE_FORMAT "프레임 패킹 3D (%s): 1920x1080 @ %s Hz"
     IDS_FRAMEPACKED_DISPLAY_MODE_FAILED "프레임 패킹 3D: 1920x1080 디스플레이 모드를 설정하지 못했습니다"
-    IDS_FRAMEPACKED_STEP_ASIDE "Frame packed 3D needs 24 fps: this %s fps file is shown as it is (use your TV's 3D mode)"
+    IDS_FRAMEPACKED_STEP_ASIDE "프레임 패킹 3D에는 24 fps가 필요합니다: 이 %s fps 파일은 그대로 표시됩니다 (TV의 3D 모드를 사용하십시오)"
     IDS_MENU3D_EMPTY "(비어 있음)"
-    IDS_STEREO3D_SOURCE_SBS "3D source: side by side"
-    IDS_STEREO3D_SOURCE_TB "3D source: top-bottom"
-    IDS_STEREO3D_SOURCE_2D "3D source: 2D"
-    IDS_STEREO3D_SOURCE_AUTO_SBS "Auto (side by side)"
-    IDS_STEREO3D_SOURCE_AUTO_TB "Auto (top-bottom)"
-    IDS_STEREO3D_SOURCE_AUTO "Source: Auto"
-    IDS_STEREO3D_SUBS_AUTO_WHOLE "Auto (whole in both eyes)"
-    IDS_STEREO3D_SUBS_AUTO_PICTURE "Auto (decided for each subtitle picture)"
-    IDS_STEREO3D_SUBS_OSD_AUTO "3D subtitles: Auto"
-    IDS_STEREO3D_SUBS_OSD_WHOLE "3D subtitles: whole in both eyes"
-    IDS_STEREO3D_SUBS_OSD_SPLIT "3D subtitles: split per eye"
-    IDS_STEREO3D_SUBS_OSD_LEFT "3D subtitles: left copy in both eyes"
-    IDS_STEREO3D_SUBS_DEPTH_OSD "3D subtitle depth: %d"
-    IDS_STEREO3D_SUBS_DEPTH_OSD_ZERO "3D subtitle depth: 0 (at screen level)"
-    IDS_STEREO3D_AUTO_UNCONVERTED "unconverted"
-    IDS_AG_STEREO3D_SUBS_DEPTH_INC "3D subtitle depth +"
-    IDS_AG_STEREO3D_SUBS_DEPTH_DEC "3D subtitle depth -"
-    IDS_WINSTEREO_NOT_AVAILABLE "Windows 3D display modes are not available on this display: move the player to a display connected to AMD graphics, or to Intel graphics older than 12th Gen Core (Intel removed 3D display modes from 12th Gen on)"
+    IDS_STEREO3D_SOURCE_SBS "3D 소스: 좌우 배열"
+    IDS_STEREO3D_SOURCE_TB "3D 소스: 상하 배열"
+    IDS_STEREO3D_SOURCE_2D "3D 소스: 2D"
+    IDS_STEREO3D_SOURCE_AUTO_SBS "자동 (좌우 배열)"
+    IDS_STEREO3D_SOURCE_AUTO_TB "자동 (상하 배열)"
+    IDS_STEREO3D_SOURCE_AUTO "소스: 자동"
+    IDS_STEREO3D_SUBS_AUTO_WHOLE "자동 (양쪽 눈에 전체)"
+    IDS_STEREO3D_SUBS_AUTO_PICTURE "자동 (자막 그림마다 결정)"
+    IDS_STEREO3D_SUBS_OSD_AUTO "3D 자막: 자동"
+    IDS_STEREO3D_SUBS_OSD_WHOLE "3D 자막: 양쪽 눈에 전체"
+    IDS_STEREO3D_SUBS_OSD_SPLIT "3D 자막: 눈별로 분할"
+    IDS_STEREO3D_SUBS_OSD_LEFT "3D 자막: 왼쪽 사본을 양쪽 눈에"
+    IDS_STEREO3D_SUBS_DEPTH_OSD "3D 자막 깊이: %d"
+    IDS_STEREO3D_SUBS_DEPTH_OSD_ZERO "3D 자막 깊이: 0 (화면 위치)"
+    IDS_STEREO3D_AUTO_UNCONVERTED "변환 안 함"
+    IDS_AG_STEREO3D_SUBS_DEPTH_INC "3D 자막 깊이 +"
+    IDS_AG_STEREO3D_SUBS_DEPTH_DEC "3D 자막 깊이 -"
+    IDS_WINSTEREO_NOT_AVAILABLE "이 디스플레이에서는 Windows 3D 표시 모드를 사용할 수 없습니다: AMD 그래픽 또는 12th Gen Core 이전의 Intel 그래픽에 연결된 디스플레이로 플레이어를 옮기십시오 (Intel은 12th Gen부터 3D 표시 모드를 제거했습니다)"
     IDS_NV3D_NOT_AVAILABLE  "이 디스플레이에서는 NVIDIA 프레임 패킹 3D를 사용할 수 없습니다: 플레이어를 NVIDIA 카드에 연결된 디스플레이로 옮기세요"
     IDS_NV3D_FAILED         "NVIDIA 3D가 시작되지 않았습니다. 전체 화면을 종료한 후 다시 전체 화면으로 전환하세요."
-    IDS_BORDERLESS_MOVE_TITLE "These programs may be moved to your other display"
-    IDS_BORDERLESS_MOVE_TEXT "%s\n\nThey run as administrator, so MPC-3D cannot move them back. To prevent this, place your other display to the left of this one: Settings > System > Display."
-    IDS_HIDDENMSG_BORDERLESS_MOVE "Administrator programs that Borderless 3D may move"
+    IDS_BORDERLESS_MOVE_TITLE "이 프로그램들은 다른 디스플레이로 옮겨질 수 있습니다"
+    IDS_BORDERLESS_MOVE_TEXT "%s\n\n관리자 권한으로 실행 중이어서 MPC-3D가 되돌릴 수 없습니다. 이를 막으려면 다른 디스플레이를 이 디스플레이의 왼쪽에 배치하십시오: 설정 > 시스템 > 디스플레이."
+    IDS_HIDDENMSG_BORDERLESS_MOVE "테두리 없음 3D가 옮길 수 있는 관리자 프로그램"
+    IDS_VDF_MVC_GROUP "3D 블루레이 (MVC 3D)"
+    IDS_VDF_MVC_HW "Intel 하드웨어 디코딩 사용 (Intel 그래픽 전용)"
+    IDS_VDF_MVC_HW_NOTE "끔: 소프트웨어 디코더를 사용합니다 (권장). 변경 사항은 다음에 여는 파일부터 적용됩니다."
+    IDS_VDF_MVC_HW_WARNING "Intel 하드웨어 디코더는 3D 블루레이 디스크와 MVC 파일에서 플레이어를 멈추게 할 수 있습니다. 예를 들어 3D 전체 화면에서 나갈 때입니다.\n\n그런 경우 이 확인란을 다시 해제하십시오: 소프트웨어 디코더가 사용됩니다.\n\n그래도 Intel 하드웨어 디코딩을 사용하시겠습니까?"
+    IDS_NVSETUP_TITLE "NVIDIA 3D 설정이 완료되지 않았습니다"
+    IDS_NVSETUP_VISION_OK "NVIDIA 3D Vision: 설치됨"
+    IDS_NVSETUP_VISION_MISSING "NVIDIA 3D Vision: 없음"
+    IDS_NVSETUP_SETTINGS_OK "MPC-3D용 드라이버 설정: 설치됨"
+    IDS_NVSETUP_SETTINGS_MISSING "MPC-3D용 드라이버 설정: 없음"
+    IDS_NVSETUP_VISION_TEXT "3D Vision이 없으면 TV가 3D로 전환되지 않습니다. 새 NVIDIA 드라이버에는 더 이상 포함되지 않지만 추가할 수 있습니다. 도움말에서 방법을 설명합니다."
+    IDS_NVSETUP_SETTINGS_TEXT "드라이버 설정이 없으면 3D는 전용 전체 화면에서만 가능하며 테두리 없음에서는 안 됩니다. MPC-3D가 지금 추가할 수 있습니다: Windows가 관리자 권한을 요청하고 MPC-3D가 다시 시작됩니다."
+    IDS_NVSETUP_ADD "드라이버 설정 추가"
+    IDS_NVSETUP_FAILED "드라이버 설정을 추가할 수 없습니다 (오류 %d)."
+    IDS_NVSETUP_LINK "NVIDIA 3D 설정 방법"
+    IDS_HIDDENMSG_NVSETUP "NVIDIA 3D 설정이 완료되지 않았습니다"
+    IDS_UPDATE_BOX_TITLE "MPC-3D의 새 버전이 있습니다"
+    IDS_UPDATE_BOX_TEXT "MPC-3D %s 버전을 사용할 수 있습니다. 현재 버전은 %s입니다."
+    IDS_UPDATE_DOWNLOAD "다운로드 페이지로 이동"
+    IDS_UPDATE_SKIP "이 버전 건너뛰기"
+    IDS_UPDATE_LATER "나중에 알림"
+    IDS_UPDATE_TURNOFF "업데이트를 자동으로 확인하지 않음"
+    IDS_UPDATE_OSD "MPC-3D %s 버전이 있습니다. 받으려면: 도움말 > 업데이트 확인"
     IDS_WINSTEREO_MODE_FORMAT "Windows Stereo (%s): %dx%d @ %s Hz"
-    IDS_WINSTEREO_SELECTED "3D: Frame packed (Windows stereo)"
-    IDS_WINSTEREO_ELEVATED  "These programs on this display are maximized and run as administrator: %s\n\nWhen frame-packed 3D switches the display mode to Exclusive Full Screen, Windows moves their maximized windows to another display, and it does not let MPC-3D put windows of administrator programs back. To avoid this, start them normally (not as administrator), or move them to another display."
-    IDS_WINSTEREO_ELEVATED_CONTINUE "Continue anyway"
-    IDS_WINSTEREO_ELEVATED_CANCEL "Cancel"
-    IDS_AMDSOUND_TITLE      "AMD's HDMI sound could crash this PC"
-    IDS_AMDSOUND_TEXT       "If the TV or AV receiver is switched off while AMD's HDMI sound is on, Windows can crash with a blue screen. You are not using that sound output now, so you can turn it off."
-    IDS_AMDSOUND_LINK       "How to turn it off"
-    IDS_AMDSOUND_DONTSHOW   "Don't show this again"
-    IDS_AMDSOUND_CONTINUE   "Continue"
-    IDS_AMDSCREEN_TITLE     "3D may stutter with your screens"
-    IDS_AMDSCREEN_TEXT      "Windows keeps time with another screen, not with this one, so the 3D picture can jump."
-    IDS_AMDSCREEN_LINK      "More info"
-    IDS_AMDSCREEN_REMEMBER  "Remember my choice"
-    IDS_AMDSCREEN_BORDERLESS "Borderless\nYou can use your other screens during the 3D. Smooth after a one-time change to Windows (see More info)."
-    IDS_AMDSCREEN_EXCLUSIVE "Exclusive\nNo change to Windows. The 3D ends when you switch to another program. MPC-3D restarts once."
-    IDS_AMDSCREEN_BORDERLESS_MAIN "Set up Borderless (recommended)\nOpens the help, which shows both steps."
-    IDS_AMDSCREEN_MAIN_TITLE "Borderless 3D is better, but it only works on your main display"
-    IDS_AMDSCREEN_MAIN_TEXT "With Borderless, the 3D keeps playing while you use your other displays.\n\nTo use it:\n1. Make this 3D display your main display: Settings > System > Display > Multiple displays > Make this my main display.\n2. Add one registry entry and restart Windows, so that the 3D is smooth. More info shows the exact command."
-    IDS_AMDSCREEN_MAIN_DONE " (Already done on this PC.)"
-    IDS_AMDSCREEN_EXCLUSIVE_NOW "Use Exclusive\nThe 3D ends when you switch to another program. MPC-3D restarts once."
-    IDS_WINSTEREO_FAILED    "Windows did not start 3D full screen. Leave full screen and go to full screen again."
-    IDS_HIDDENMSG_BORDERLESS "Borderless or Exclusive 3D (your remembered choice: Borderless)"
-    IDS_HIDDENMSG_EXCLUSIVE "Borderless or Exclusive 3D (your remembered choice: Exclusive)"
-    IDS_HIDDENMSG_ELEVATED  "Administrator programs that Exclusive 3D would move"
+    IDS_WINSTEREO_SELECTED "3D: 프레임 패킹 (Windows stereo)"
+    IDS_WINSTEREO_ELEVATED  "이 디스플레이의 다음 프로그램은 최대화되어 있고 관리자 권한으로 실행 중입니다: %s\n\n프레임 패킹 3D가 표시 모드를 전용 전체 화면으로 바꾸면 Windows는 최대화된 창을 다른 디스플레이로 옮기며, MPC-3D가 관리자 프로그램의 창을 되돌리는 것을 허용하지 않습니다. 이를 피하려면 일반 권한으로 (관리자가 아니게) 실행하거나 다른 디스플레이로 옮기십시오."
+    IDS_WINSTEREO_ELEVATED_CONTINUE "그래도 계속"
+    IDS_WINSTEREO_ELEVATED_CANCEL "취소"
+    IDS_AMDSOUND_TITLE      "AMD의 HDMI 사운드가 이 PC를 중단시킬 수 있습니다"
+    IDS_AMDSOUND_TEXT       "AMD의 HDMI 사운드가 켜진 상태에서 TV나 AV 리시버를 끄면 Windows가 블루 스크린과 함께 중단될 수 있습니다. 지금은 이 사운드 출력을 사용하지 않으므로 끌 수 있습니다."
+    IDS_AMDSOUND_LINK       "끄는 방법"
+    IDS_AMDSOUND_DONTSHOW   "다시 표시 안 함"
+    IDS_AMDSOUND_CONTINUE   "계속"
+    IDS_AMDSCREEN_TITLE     "현재 화면 구성에서는 3D가 끊길 수 있습니다"
+    IDS_AMDSCREEN_TEXT      "Windows가 이 화면이 아닌 다른 화면에 시간을 맞추므로 3D 영상이 튈 수 있습니다."
+    IDS_AMDSCREEN_LINK      "추가 정보"
+    IDS_AMDSCREEN_REMEMBER  "선택 기억"
+    IDS_AMDSCREEN_BORDERLESS "테두리 없음\n3D 중에도 다른 화면을 사용할 수 있습니다. Windows를 한 번 변경하면 부드럽게 재생됩니다 (추가 정보 참조)."
+    IDS_AMDSCREEN_EXCLUSIVE "전용\nWindows를 변경하지 않습니다. 다른 프로그램으로 전환하면 3D가 끝납니다. MPC-3D가 한 번 다시 시작됩니다."
+    IDS_AMDSCREEN_BORDERLESS_MAIN "테두리 없음 설정 (권장)\n두 단계를 보여 주는 도움말을 엽니다."
+    IDS_AMDSCREEN_MAIN_TITLE "테두리 없음 3D가 더 좋지만 주 디스플레이에서만 작동합니다"
+    IDS_AMDSCREEN_MAIN_TEXT "테두리 없음에서는 다른 디스플레이를 사용하는 동안에도 3D가 계속 재생됩니다.\n\n사용하려면:\n1. 이 3D 디스플레이를 주 디스플레이로 만드십시오: 설정 > 시스템 > 디스플레이 > 여러 디스플레이 > 이 디스플레이를 주 디스플레이로 만들기.\n2. 3D가 부드럽게 재생되도록 레지스트리 항목 하나를 추가하고 Windows를 다시 시작하십시오. 추가 정보에 정확한 명령이 있습니다."
+    IDS_AMDSCREEN_MAIN_DONE " (이 PC에서는 이미 완료되었습니다.)"
+    IDS_AMDSCREEN_EXCLUSIVE_NOW "전용 사용\n다른 프로그램으로 전환하면 3D가 끝납니다. MPC-3D가 한 번 다시 시작됩니다."
+    IDS_WINSTEREO_FAILED    "Windows가 3D 전체 화면을 시작하지 않았습니다. 전체 화면에서 나간 후 다시 전체 화면으로 전환하십시오."
+    IDS_HIDDENMSG_BORDERLESS "테두리 없음 또는 전용 3D (기억된 선택: 테두리 없음)"
+    IDS_HIDDENMSG_EXCLUSIVE "테두리 없음 또는 전용 3D (기억된 선택: 전용)"
+    IDS_HIDDENMSG_ELEVATED  "전용 3D가 옮기게 될 관리자 프로그램"
 END
 
 STRINGTABLE

@@ -200,6 +200,7 @@ BEGIN_MESSAGE_MAP(CMainFrame, CFrameWnd)
 	ON_WM_WINDOWPOSCHANGING()
 
 	ON_WM_QUERYENDSESSION()
+	ON_WM_ENDSESSION()
 
 	ON_MESSAGE(WM_DPICHANGED, OnDpiChanged)
 	ON_MESSAGE(WM_DWMCOMPOSITIONCHANGED, OnDwmCompositionChanged)
@@ -222,7 +223,6 @@ BEGIN_MESSAGE_MAP(CMainFrame, CFrameWnd)
 	ON_MESSAGE(WM_POSTOPEN, OnPostOpen)
 	ON_MESSAGE(WM_BDNAV, OnBDNav)
 	ON_MESSAGE(WM_INFO_NO_JAVA, OnInfoNoJava)
-	ON_MESSAGE(WM_INFO_NO_3DVISION, OnInfoNo3DVision)
 	ON_MESSAGE(WM_INFO_NO_FPCUSTOM, OnInfoNoFramePackedCustom)
 	ON_MESSAGE(WM_INFO_WINSTEREO, OnInfoWinStereo)
 	ON_MESSAGE(WM_DEVICECHANGE, OnDeviceChangeMsg)
@@ -1190,6 +1190,10 @@ void CMainFrame::OnDestroy()
 
 void CMainFrame::OnClose()
 {
+	if (m_bClosingState) {
+		return; // MPC-3D: messages are handled while the file closes, a second WM_CLOSE would destroy the window in the middle of that
+	}
+
 	DLog(L"CMainFrame::OnClose() : start");
 
 	m_bClosingState = true;
@@ -2566,11 +2570,66 @@ void CMainFrame::OnWindowPosChanging(WINDOWPOS* lpwndpos)
 	__super::OnWindowPosChanging(lpwndpos);
 }
 
+// The command line that opens the player as it is now: the file (in its playlist), the position, paused, fullscreen or minimized.
+// The window's place, the volume and so on are in the settings.
+CStringW CMainFrame::GetReopenParams()
+{
+	CStringW strParams;
+	if (m_eMediaLoadState == MLS_LOADED || m_eMediaLoadState == MLS_LOADING) {
+		CStringW strFile;
+		if (GetPlaybackMode() != PM_DVD) {
+			strFile = m_wndPlaylistBar.GetCurFileName();
+		}
+		if (strFile.IsEmpty()) {
+			strFile = GetCurFileName();
+		}
+		if (!strFile.IsEmpty()) {
+			if (strFile.Right(1) == L"\\") {
+				strFile += L"\\"; // or it would escape the quotation mark
+			}
+			strParams.Format(L"/reopen \"%s\"", strFile.GetString());
+			REFERENCE_TIME rtPos = 0;
+			if (m_eMediaLoadState == MLS_LOADED) {
+				if (!m_pBDNav && m_pMS && SUCCEEDED(m_pMS->GetCurrentPosition(&rtPos)) && rtPos > 0) { // a disc starts with its menu
+					strParams.AppendFormat(L" /start %I64d", rtPos / 10000);
+				}
+				if (GetMediaState() != State_Running) {
+					strParams += L" /open"; // opens it paused
+				}
+			}
+			if (m_bFullScreen || IsD3DFullScreenMode()) {
+				strParams += L" /play /fullscreen";
+			}
+		}
+	}
+	if (IsIconic()) {
+		strParams += L" /minimized";
+	}
+	return strParams.GetLength() < RESTART_MAX_CMD_LINE ? strParams : CStringW();
+}
+
 BOOL CMainFrame::OnQueryEndSession()
 {
+	if (GetCurrentMessage()->lParam & ENDSESSION_CLOSEAPP) {
+		// an installer wants to replace the player: it is opened again after that (by Windows, and only if it does not run as administrator).
+		// Nothing is closed yet, the installer can still give up.
+		const CStringW strParams = GetReopenParams();
+		const HRESULT hr = RegisterApplicationRestart(strParams, RESTART_NO_CRASH | RESTART_NO_HANG);
+		DLog(L"CMainFrame::OnQueryEndSession() : closed for an update, opened again with: %s (0x%08x)", strParams.GetString(), hr);
+		return TRUE;
+	}
+
 	CloseMedia();
 
 	return TRUE;
+}
+
+void CMainFrame::OnEndSession(BOOL bEnding)
+{
+	if (GetCurrentMessage()->lParam & ENDSESSION_CLOSEAPP) {
+		return; // WM_CLOSE comes next, the normal way out, which saves everything
+	}
+	__super::OnEndSession(bEnding);
 }
 
 // MPC-3D: frame packed 3D changes the display mode and with it the scaling. Windows tells a window about the new scaling only when the
@@ -5065,9 +5124,6 @@ void CMainFrame::OnInitMenu(CMenu* pMenu)
 
 void CMainFrame::OnInitMenuPopup(CMenu* pPopupMenu, UINT nIndex, BOOL bSysMenu)
 {
-	// MPC-3D: the update check looks for MPC-BE releases
-	pPopupMenu->DeleteMenu(ID_HELP_CHECKFORUPDATE, MF_BYCOMMAND);
-
 	// MPC-3D: custom 1920x2205: a menu is no taller than one eye, it scrolls instead (0: as tall as the screen)
 	if (!bSysMenu) {
 		CRect rcView;
@@ -6626,6 +6682,13 @@ LRESULT CMainFrame::HandleCmdLine(WPARAM wParam, LPARAM lParam)
 		}
 	};
 
+	// opened again after an update: the same file in the saved playlist, or by itself if it is not there
+	const bool bReopen = !s.strReopen.IsEmpty() && m_wndPlaylistBar.SelectFileInPlaylist(s.strReopen);
+	if (!bReopen && !s.strReopen.IsEmpty()) {
+		s.slFiles.emplace_back(s.strReopen);
+	}
+	s.strReopen.Empty();
+
 	if ((s.nCLSwitches & CLSW_DVD) && !s.slFiles.empty()) {
 		SendMessageW(WM_COMMAND, ID_FILE_CLOSEMEDIA);
 		fSetForegroundWindow = true;
@@ -6690,6 +6753,11 @@ LRESULT CMainFrame::HandleCmdLine(WPARAM wParam, LPARAM lParam)
 		}
 	} else if (s.nCLSwitches & CLSW_DEVICE) {
 		SendMessageW(WM_COMMAND, ID_FILE_OPENDEVICE);
+	} else if (bReopen) {
+		fSetForegroundWindow = true;
+		OpenCurPlaylistItem((s.nCLSwitches & CLSW_STARTVALID) ? s.rtStart : INVALID_TIME);
+		s.nCLSwitches &= ~CLSW_STARTVALID;
+		s.rtStart = 0;
 	} else if (!s.slFiles.empty()) {
 		if (s.slFiles.size() == 1 && OpenYoutubePlaylist(s.slFiles.front())) {
 		} else if (s.slFiles.size() == 1 && CheckDVD(s.slFiles.front())) {
@@ -9166,8 +9234,6 @@ void CMainFrame::OnUpdateViewStereo3DMode(CCmdUI* pCmdUI)
 	SetMenuRadioCheck(pCmdUI, bCheck);
 }
 
-static bool Is3DVisionInstalled(); // defined below, near the info dialogs
-
 void CMainFrame::OnViewStereo3DMode(UINT nID)
 {
 	CAppSettings& s = AfxGetAppSettings();
@@ -9198,10 +9264,6 @@ void CMainFrame::OnViewStereo3DMode(UINT nID)
 	double dNewAsideFps = 0.0;
 	const bool bNewAside = m_eMediaLoadState == MLS_LOADED
 						   && ComputeFPStepAside(iNewMode, dynamic_cast<const OpenFileData*>(m_lastOMD.get()), dNewAsideFps);
-
-	if (iNewMode == STEREO3D_FRAMEPACKED_NV && !bNewAside && !Is3DVisionInstalled()) {
-		PostMessageW(WM_INFO_NO_3DVISION); // inform only (once per run); the mode is not changed
-	}
 
 	// Frame packed and side by side 3D need the EVR (CP) renderer and the MVC 3D decoder. Turn them on and reopen the file
 	// at the same position, because both are only picked when the graph is built.
@@ -12838,7 +12900,87 @@ void CMainFrame::OnHelpHomepage()
 
 void CMainFrame::OnHelpCheckForUpdate()
 {
-	// MPC-3D: no update check, it looks for MPC-BE releases (the command is still reachable through a key binding)
+	UpdateChecker::CheckForUpdate();
+}
+
+// The update check has ended. It never downloads anything itself, "Download" opens the page of the release.
+// By itself it only asks when nothing is open. Over a video there is just a short message, and in fullscreen nothing until another start.
+void CMainFrame::OnUpdateChecked(const UpdateResult& result)
+{
+	CAppSettings& s = AfxGetAppSettings();
+	if (m_bClosingState || m_bElevatedBoxOpen) {
+		return;
+	}
+
+	if (result.bAuto) {
+		if (result.status < UPDATER_NO_NEW_VERSION || !IsWindowEnabled() || m_bFullScreen || IsD3DFullScreenMode() || m_eMediaLoadState == MLS_LOADING) {
+			return; // again at the next start
+		}
+		s.tUpdaterLastCheck = time(nullptr);
+		if (result.status != UPDATER_NEW_VERSION_IS_AVAILABLE || result.version == s.strUpdaterSkip) {
+			return;
+		}
+		if (m_eMediaLoadState != MLS_CLOSED) {
+			CString str;
+			str.Format(ResStr(IDS_UPDATE_OSD), result.version.GetString());
+			m_OSD.DisplayMessage(OSD_TOPLEFT, str, 8000);
+			return;
+		}
+	} else {
+		LeaveD3DFullscreenForDialog();
+		if (result.status != UPDATER_NEW_VERSION_IS_AVAILABLE) {
+			CString str = ResStr(result.status == UPDATER_ERROR_CONNECT ? IDS_UPDATE_ERROR_CONNECT : IDS_UPDATE_ERROR_DATA);
+			if (result.status == UPDATER_NO_NEW_VERSION) {
+				str.Format(ResStr(IDS_USING_NEWER_VERSION), MPC_VERSION_WSTR);
+			}
+			AfxMessageBox(str, MB_OK | (result.status == UPDATER_NO_NEW_VERSION ? MB_ICONINFORMATION : MB_ICONWARNING));
+			return;
+		}
+	}
+
+	const CString strTitle = ResStr(IDS_UPDATE_BOX_TITLE);
+	CString strText;
+	strText.Format(ResStr(IDS_UPDATE_BOX_TEXT), result.version.GetString(), MPC_VERSION_WSTR);
+	const CString strDownload = ResStr(IDS_UPDATE_DOWNLOAD);
+	const CString strSkip     = ResStr(IDS_UPDATE_SKIP);
+	const CString strLater    = ResStr(IDS_UPDATE_LATER);
+	const CString strTurnOff  = ResStr(IDS_UPDATE_TURNOFF);
+
+	enum { BTN_DOWNLOAD = 1001, BTN_SKIP = 1002, BTN_LATER = 1003 };
+	const TASKDIALOG_BUTTON buttons[] = {
+		{ BTN_DOWNLOAD, strDownload.GetString() },
+		{ BTN_SKIP, strSkip.GetString() },
+		{ BTN_LATER, strLater.GetString() },
+	};
+	TASKDIALOGCONFIG tdc = { sizeof(tdc) };
+	tdc.hwndParent = m_hWnd;
+	tdc.dwFlags = TDF_ALLOW_DIALOG_CANCELLATION | TDF_POSITION_RELATIVE_TO_WINDOW;
+	tdc.pszWindowTitle = L"MPC-3D";
+	tdc.pszMainIcon = TD_INFORMATION_ICON;
+	tdc.pszMainInstruction = strTitle.GetString();
+	tdc.pszContent = strText.GetString();
+	if (s.bUpdaterAutoCheck) {
+		tdc.pszVerificationText = strTurnOff.GetString();
+	}
+	tdc.cButtons = (UINT)std::size(buttons);
+	tdc.pButtons = buttons;
+	tdc.nDefaultButton = BTN_DOWNLOAD;
+
+	int nButton = BTN_LATER;
+	BOOL bTurnOff = FALSE;
+	const HRESULT hr = ShowPausedTaskDialog(tdc, nButton, bTurnOff);
+	DLog(L"CMainFrame::OnUpdateChecked() : %s, 0x%08x, button %d, turn off %d", result.version.GetString(), hr, nButton, bTurnOff);
+	if (FAILED(hr)) {
+		return;
+	}
+	if (bTurnOff) {
+		s.bUpdaterAutoCheck = false;
+	}
+	if (nButton == BTN_DOWNLOAD) {
+		ShellExecuteW(m_hWnd, L"open", result.url, nullptr, nullptr, SW_SHOWDEFAULT);
+	} else if (nButton == BTN_SKIP) {
+		s.strUpdaterSkip = result.version;
+	}
 }
 
 /*
@@ -13544,7 +13686,7 @@ void CMainFrame::ToggleD3DFullscreen(bool fSwitchScreenResWhenHasTo)
 				DLog(L"CMainFrame::ToggleD3DFullscreen() : the file is being opened, fullscreen after that: %d", m_bFullscreenAfterLoad);
 				return;
 			}
-			if (!ConfirmAMDScreenBeforeFullscreen(STEREO3D_FRAMEPACKED_NV)) {
+			if (!ConfirmNVSetupBeforeFullscreen() || !ConfirmAMDScreenBeforeFullscreen(STEREO3D_FRAMEPACKED_NV)) {
 				return;
 			}
 		}
@@ -14421,6 +14563,9 @@ std::vector<std::pair<int, CString>> CMainFrame::GetHiddenMessages() const
 	if (!s.bStereo3DWarnAMDSound) {
 		msgs.emplace_back(HIDDENMSG_AMDSOUND, ResStr(IDS_AMDSOUND_TITLE));
 	}
+	if (!s.bStereo3DWarnNVSetup) {
+		msgs.emplace_back(HIDDENMSG_NVSETUP, ResStr(IDS_HIDDENMSG_NVSETUP));
+	}
 	return msgs;
 }
 
@@ -14449,6 +14594,10 @@ void CMainFrame::ShowHiddenMessageAgain(int id)
 	case HIDDENMSG_AMDSOUND:
 		s.bStereo3DWarnAMDSound = true;
 		m_bAMDSoundAccepted = false;
+		break;
+	case HIDDENMSG_NVSETUP:
+		s.bStereo3DWarnNVSetup = true;
+		m_bNVSetupAccepted = false;
 		break;
 	}
 }
@@ -14751,11 +14900,18 @@ bool CMainFrame::ConfirmAMDScreenBeforeFullscreen(int iMode)
 		CWinStereoPresenter::SetExclusive(true); // this player was started with it
 		return m_eMediaLoadState == MLS_LOADED;
 	}
-	// Restart with the same video at the same place. The new player gets the setting from the environment, also when it is not remembered.
+	// The new player gets the setting from the environment, also when it is not remembered.
 	WCHAR layers[1024] = {};
 	GetEnvironmentVariableW(L"__COMPAT_LAYER", layers, (DWORD)std::size(layers));
 	SetEnvironmentVariableW(L"__COMPAT_LAYER", layers[0] ? CStringW(layers) + L" " + g_szLayer : CStringW(g_szLayer));
-	SetEnvironmentVariableW(L"MPC3D_RESTART_FULLSCREEN", L"1"); // on the way there now
+	RestartInFullscreen();
+	return false;
+}
+
+// Closes the player and starts it again with the same video at the same place. It was on the way to fullscreen and goes there then.
+void CMainFrame::RestartInFullscreen()
+{
+	SetEnvironmentVariableW(L"MPC3D_RESTART_FULLSCREEN", L"1");
 	CStringW strAccepted;
 	for (const HWND hWnd : m_AcceptedElevatedWnds) {
 		strAccepted.AppendFormat(L"%I64x ", (UINT64)(UINT_PTR)hWnd);
@@ -14775,9 +14931,121 @@ bool CMainFrame::ConfirmAMDScreenBeforeFullscreen(int iMode)
 	GetWindowRect(&rcWindow);
 	const CPoint ptCenter = rcWindow.CenterPoint();
 	AfxGetMyApp()->m_hWndRestart = CreateWindowExW(WS_EX_TOOLWINDOW, L"STATIC", L"MPC-3D", WS_POPUP | WS_VISIBLE, ptCenter.x, ptCenter.y, 1, 1, nullptr, nullptr, AfxGetInstanceHandle(), nullptr);
-	DLog(L"CMainFrame::ConfirmAMDScreenBeforeFullscreen() : restart: %s", strParams.GetString());
+	DLog(L"CMainFrame::RestartInFullscreen() : %s", strParams.GetString());
 	PostMessageW(WM_CLOSE);
-	return false;
+}
+
+// Frame packed output needs NVIDIA's 3D Vision stereo driver components (installed by 3D Fix Manager)
+static bool Is3DVisionInstalled()
+{
+#if defined(_DEBUG_LOGFILE)
+	if (GetEnvironmentVariableW(L"MPC3D_TEST_NO_3DVISION", nullptr, 0)) {
+		return false;
+	}
+#endif
+	bool bFound = false;
+	PWSTR pf = nullptr;
+	if (SUCCEEDED(SHGetKnownFolderPath(FOLDERID_ProgramFilesX86, 0, nullptr, &pf))) {
+		bFound = ::PathFileExistsW(CString(pf) + L"\\NVIDIA Corporation\\3D Vision\\nvStereoApiI64.dll") != FALSE;
+		CoTaskMemFree(pf);
+	}
+	return bFound;
+}
+
+// Before a 3D video goes fullscreen in the NVIDIA mode, on a display of an NVIDIA card: is 3D Vision there, and the driver settings for
+// borderless? The installer adds the settings, but not without an NVIDIA card: that can come later, and a new driver can remove them.
+// Returns false when the user cancels or the player restarts for it (the caller then does not go fullscreen).
+bool CMainFrame::ConfirmNVSetupBeforeFullscreen()
+{
+	CAppSettings& s = AfxGetAppSettings();
+	if (!s.bStereo3DWarnNVSetup || m_bNVSetupAccepted || m_bSkipElevatedFSCheck || m_bElevatedBoxOpen
+			|| m_rtNV3DRecoverPos >= 0 || m_bNV3DRecoverPlay || m_bNV3DRecoverPaused // the 3D recovery enters fullscreen by itself
+			|| !IsStereo3DSourceLoaded()) {
+		return true;
+	}
+
+	int nAddError = 0;
+	for (;;) {
+		const bool bVision   = Is3DVisionInstalled();
+		const bool bSettings = NV3DProfile::SettingsOn();
+		if (bVision && bSettings) {
+			ResumeAfterBox();
+			return m_eMediaLoadState == MLS_LOADED;
+		}
+
+		const CString strTitle = ResStr(IDS_NVSETUP_TITLE);
+		CString strText = ResStr(bVision ? IDS_NVSETUP_VISION_OK : IDS_NVSETUP_VISION_MISSING) + L"\n"
+						+ ResStr(bSettings ? IDS_NVSETUP_SETTINGS_OK : IDS_NVSETUP_SETTINGS_MISSING);
+		if (!bVision) {
+			strText += L"\n\n" + ResStr(IDS_NVSETUP_VISION_TEXT);
+		}
+		if (!bSettings) {
+			strText += L"\n\n" + ResStr(IDS_NVSETUP_SETTINGS_TEXT);
+		}
+		if (nAddError) {
+			CString str;
+			str.Format(ResStr(IDS_NVSETUP_FAILED), nAddError);
+			strText += L"\n\n" + str;
+		}
+		strText += L"\n\n<A HREF=\"readme\">" + ResStr(IDS_NVSETUP_LINK) + L"</A>";
+		const CString strAdd      = ResStr(IDS_NVSETUP_ADD);
+		const CString strContinue = ResStr(IDS_AMDSOUND_CONTINUE);
+		const CString strCancel   = ResStr(IDS_WINSTEREO_ELEVATED_CANCEL);
+		const CString strDontShow = ResStr(IDS_AMDSOUND_DONTSHOW);
+
+		enum { BTN_ADD = 1001, BTN_CONTINUE = 1002, BTN_CANCEL = 1003 };
+		const TASKDIALOG_BUTTON buttons[] = {
+			{ BTN_ADD, strAdd.GetString() }, // only if they are missing
+			{ BTN_CONTINUE, strContinue.GetString() },
+			{ BTN_CANCEL, strCancel.GetString() },
+		};
+		TASKDIALOGCONFIG tdc = { sizeof(tdc) };
+		tdc.hwndParent = m_hWnd;
+		tdc.dwFlags = TDF_ENABLE_HYPERLINKS | TDF_ALLOW_DIALOG_CANCELLATION | TDF_POSITION_RELATIVE_TO_WINDOW;
+		tdc.pszWindowTitle = L"MPC-3D";
+		tdc.pszMainIcon = TD_WARNING_ICON;
+		tdc.pszMainInstruction = strTitle.GetString();
+		tdc.pszContent = strText.GetString();
+		tdc.pszVerificationText = strDontShow.GetString();
+		tdc.cButtons = (UINT)std::size(buttons) - (bSettings ? 1 : 0);
+		tdc.pButtons = bSettings ? buttons + 1 : buttons;
+		tdc.nDefaultButton = bSettings ? BTN_CONTINUE : BTN_ADD;
+		tdc.pfCallback = ReadmeTaskDialogCallback;
+		tdc.lpCallbackData = (LONG_PTR)L"nvidia-3d-vision";
+
+		int nButton = BTN_CONTINUE;
+		BOOL bDontShow = FALSE;
+		const HRESULT hr = ShowPausedTaskDialog(tdc, nButton, bDontShow, BTN_ADD);
+		DLog(L"CMainFrame::ConfirmNVSetupBeforeFullscreen() : 3D Vision %d, driver settings %d, 0x%08x, button %d, don't show again %d", bVision, bSettings, hr, nButton, bDontShow);
+		if (SUCCEEDED(hr) && bDontShow) {
+			s.bStereo3DWarnNVSetup = false;
+		}
+		if (SUCCEEDED(hr) && nButton == BTN_ADD) {
+			m_bElevatedBoxOpen = true; // Windows' question is open
+			nAddError = NV3DProfile::AddAsAdministrator(m_hWnd);
+			m_bElevatedBoxOpen = false;
+			DLog(L"CMainFrame::ConfirmNVSetupBeforeFullscreen() : adding the driver settings: %d", nAddError);
+			if (nAddError == ERROR_CANCELLED) {
+				nAddError = 0; // the user said no: the same question again
+			} else if (!nAddError && !NV3DProfile::SettingsOn(true)) {
+				nAddError = -1;
+			} else if (!nAddError && bVision && m_eMediaLoadState == MLS_LOADED) {
+				m_bBoxPaused = false;
+				RestartInFullscreen(); // the driver reads them when a program starts
+				return false;
+			}
+			if (m_eMediaLoadState != MLS_LOADED) {
+				m_bBoxPaused = false;
+				return false; // the file was closed meanwhile
+			}
+			continue;
+		}
+		if (SUCCEEDED(hr) && nButton != BTN_CONTINUE) {
+			return false;
+		}
+		m_bNVSetupAccepted = true;
+		return m_eMediaLoadState == MLS_LOADED;
+	}
 }
 
 // Normal (non exclusive D3D) fullscreen only; ToggleD3DFullscreen does the D3D one. Switches to the 1920x2205 mode when the
@@ -14811,7 +15079,7 @@ bool CMainFrame::IsStereo3DMvcActive()
 	return bMvcActive != 0;
 }
 
-// information dialogs (Java, 3D Vision): one OK button, clickable links
+// information dialogs (Java, 1920x2205): one OK button, clickable links
 static HRESULT CALLBACK InfoTaskDialogCallback(HWND hwnd, UINT uNotification, WPARAM wParam, LPARAM lParam, LONG_PTR dwRefData)
 {
 	if (uNotification == TDN_HYPERLINK_CLICKED) {
@@ -14832,18 +15100,6 @@ static void ShowInfoTaskDialog(HWND hwndOwner, PCWSTR pszInstruction, PCWSTR psz
 	tdc.pszContent = pszContent;
 	tdc.pfCallback = InfoTaskDialogCallback;
 	TaskDialogIndirect(&tdc, nullptr, nullptr, nullptr);
-}
-
-// Frame packed output needs NVIDIA's 3D Vision stereo driver components (installed by 3D Fix Manager)
-static bool Is3DVisionInstalled()
-{
-	bool bFound = false;
-	PWSTR pf = nullptr;
-	if (SUCCEEDED(SHGetKnownFolderPath(FOLDERID_ProgramFilesX86, 0, nullptr, &pf))) {
-		bFound = ::PathFileExistsW(CString(pf) + L"\\NVIDIA Corporation\\3D Vision\\nvStereoApiI64.dll") != FALSE;
-		CoTaskMemFree(pf);
-	}
-	return bFound;
 }
 
 // On top of an exclusive D3D9 fullscreen window a dialog would be hidden: leave that first
@@ -14874,21 +15130,6 @@ LRESULT CMainFrame::OnInfoNoJava(WPARAM wParam, LPARAM lParam)
 			L"Oracle Java (free for personal use), choose \"Windows Offline (64-bit)\":\n"
 			L"<a href=\"https://www.java.com/en/download/manual.jsp\">java.com/en/download/manual.jsp</a>\n\n"
 			L"The main movie plays now without the disc menus.");
-	}
-	return 0;
-}
-
-LRESULT CMainFrame::OnInfoNo3DVision(WPARAM wParam, LPARAM lParam)
-{
-	static bool bShown = false;
-	if (!bShown && !Is3DVisionInstalled()) {
-		bShown = true;
-		LeaveD3DFullscreenForDialog();
-		ShowInfoTaskDialog(m_hWnd, L"Frame packed 3D needs NVIDIA 3D Vision",
-			L"Frame packed output uses NVIDIA's 3D Vision stereo driver. NVIDIA last included it in GeForce driver 425.31 (April 2019); "
-			L"newer drivers need the 3D Vision components added back, which the free tool \"3D Fix Manager\" does:\n"
-			L"<a href=\"https://helixmod.blogspot.com/2017/05/3d-fix-manager.html\">3D Fix Manager (helixmod blog)</a>\n\n"
-			L"Without it the TV will not switch to 3D. The side by side and top-bottom modes work without it, using your TV's own 3D mode.");
 	}
 	return 0;
 }
@@ -15282,9 +15523,6 @@ void CMainFrame::ShowFramePackedRendererWarning()
 	}
 	if (s.iStereo3DMode == STEREO3D_FRAMEPACKED_NV && s.m_VRSettings.iVideoRenderer != VIDRNDT_EVR_CP) {
 		m_OSD.DisplayMessage(OSD_TOPLEFT, ResStr(IDS_FRAMEPACKED_NEEDS_EVRCP), 4000);
-	}
-	if (s.iStereo3DMode == STEREO3D_FRAMEPACKED_NV && !Is3DVisionInstalled()) {
-		PostMessageW(WM_INFO_NO_3DVISION); // shown from the message loop, once per run
 	}
 }
 

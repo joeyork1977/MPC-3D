@@ -1193,9 +1193,10 @@ BOOL CMPlayerCApp::InitInstance()
 		m_s.WinLircClient.Connect(m_s.strWinLircAddr);
 	}
 
-	if (m_s.bUpdaterAutoCheck && m_s.slFiles.empty() && !m_s.fLaunchfullscreen) {
+	const bool bReopen = !m_s.strReopen.IsEmpty(); // the command line is worked off below
+	if (m_s.bUpdaterAutoCheck && !m_s.fLaunchfullscreen) {
 		if (UpdateChecker::IsTimeToAutoUpdate(m_s.nUpdaterDelay, m_s.tUpdaterLastCheck)) {
-			UpdateChecker::CheckForUpdate(true);
+			UpdateChecker::CheckForUpdate(true, !m_s.slFiles.empty() || bReopen);
 		}
 	}
 

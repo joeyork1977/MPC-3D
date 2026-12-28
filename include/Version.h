@@ -38,15 +38,15 @@
 #define REV_BRANCH     LOCAL
 #endif
 
-#define MPC_VERSION_REV         REV_NUM
+// MPC-3D: always three numbers (0.2.0), no count of commits; the About box shows the commit
+#define MPC_VERSION_REV         0
 
 #define DO_MAKE_STR(x)          #x
 #define MAKE_STR(x)             DO_MAKE_STR(x)
 
-// MPC-3D's own version (based on MPC-BE 1.9.3). Tag each release in git with the same number (e.g. 0.1.0),
-// or the build adds the count of commits since the last tag as a fourth number.
+// MPC-3D's own version (based on MPC-BE 1.9.3). Tag each release in git with the same number (e.g. 0.1.0).
 #define MPC_VERSION_MAJOR       0
-#define MPC_VERSION_MINOR       1
+#define MPC_VERSION_MINOR       2
 #define MPC_VERSION_PATCH       0
 
 // 1 - test versions before the public 1.0: " beta" after the version in the title, About box and installer
@@ -64,7 +64,7 @@
 #define MPC_COPYRIGHT_STR       L"Copyright © 2002-2026 MPC-BE Team and MPC-3D contributors, see Authors.txt"
 
 #define MPC_VERSION_FULL_NUM    MPC_VERSION_MAJOR,MPC_VERSION_MINOR,MPC_VERSION_PATCH,MPC_VERSION_REV
-#define MPC_VERSION_FULL_STR    MAKE_STR(MPC_VERSION_MAJOR) "." MAKE_STR(MPC_VERSION_MINOR) "." MAKE_STR(MPC_VERSION_PATCH) "." MAKE_STR(MPC_VERSION_REV)
+#define MPC_VERSION_FULL_STR    MAKE_STR(MPC_VERSION_MAJOR) "." MAKE_STR(MPC_VERSION_MINOR) "." MAKE_STR(MPC_VERSION_PATCH)
 #define MPC_VERSION_FULL_WSTR   _CRT_WIDE(MPC_VERSION_FULL_STR)
 
 #if MPC_VERSION_STATUS == 1 && MPC_VERSION_REV == 0

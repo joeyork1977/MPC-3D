@@ -774,6 +774,7 @@ void CAppSettings::ResetSettings()
 	iStereo3DAMDScreen = STEREO3D_AMDSCREEN_ASK;
 	bStereo3DWarnElevated = true;
 	bStereo3DWarnBorderlessMove = true;
+	bStereo3DWarnNVSetup = true;
 	bStereo3DKeepSource = false; // when on, only used for files in which no layout is detected (MainFrm GetEffectiveStereo3DSource)
 	iFramePackedPrevRenderer = -1;
 	bFramePackedPrevMvc = false;
@@ -854,7 +855,11 @@ void CAppSettings::ResetSettings()
 
 	nLastFileInfoPage = 0;
 
-	bUpdaterAutoCheck = false;
+	// MPC-3D: what was chosen in the installer, for a user who has not chosen anything yet
+	DWORD dwCheck = 0;
+	DWORD cbCheck = sizeof(dwCheck);
+	bUpdaterAutoCheck = RegGetValueW(HKEY_LOCAL_MACHINE, L"SOFTWARE\\MPC-3D", IDS_RS_UPDATER_AUTO_CHECK, RRF_RT_REG_DWORD, nullptr, &dwCheck, &cbCheck) == ERROR_SUCCESS && dwCheck == 1;
+	strUpdaterSkip.Empty();
 	nUpdaterDelay = 7;
 
 	tUpdaterLastCheck = 0;
@@ -1450,6 +1455,7 @@ void CAppSettings::LoadSettings(bool bForce/* = false*/)
 	profile.ReadInt(IDS_R_SETTINGS, IDS_RS_STEREO3D_AMDSCREEN, iStereo3DAMDScreen, STEREO3D_AMDSCREEN_ASK, STEREO3D_AMDSCREEN_EXCLUSIVE);
 	profile.ReadBool(IDS_R_SETTINGS, IDS_RS_STEREO3D_WARNELEVATED, bStereo3DWarnElevated);
 	profile.ReadBool(IDS_R_SETTINGS, IDS_RS_STEREO3D_WARNBORDERLESSMOVE, bStereo3DWarnBorderlessMove);
+	profile.ReadBool(IDS_R_SETTINGS, IDS_RS_STEREO3D_WARNNVSETUP, bStereo3DWarnNVSetup);
 	if (!bStereo3DKeepSource) {
 		iStereo3DSource = STEREO3D_SRC_AUTO;
 		iStereo3DSubtitles = 0;
@@ -1587,7 +1593,7 @@ void CAppSettings::LoadSettings(bool bForce/* = false*/)
 	profile.ReadUInt(IDS_R_SETTINGS, IDS_RS_LASTFILEINFOPAGE, *(unsigned*)&nLastFileInfoPage);
 
 	profile.ReadBool(IDS_R_UPDATER, IDS_RS_UPDATER_AUTO_CHECK, bUpdaterAutoCheck);
-	bUpdaterAutoCheck = false; // MPC-3D: the update check looks for MPC-BE releases
+	profile.ReadString(IDS_R_UPDATER, IDS_RS_UPDATER_SKIP, strUpdaterSkip);
 	profile.ReadInt(IDS_R_UPDATER, IDS_RS_UPDATER_DELAY, nUpdaterDelay, 1, 365);
 	profile.ReadInt64(IDS_R_UPDATER, IDS_RS_UPDATER_LAST_CHECK, tUpdaterLastCheck);
 
@@ -1855,6 +1861,7 @@ void CAppSettings::SaveSettings()
 	profile.WriteInt(IDS_R_SETTINGS, IDS_RS_STEREO3D_AMDSCREEN, iStereo3DAMDScreen);
 	profile.WriteBool(IDS_R_SETTINGS, IDS_RS_STEREO3D_WARNELEVATED, bStereo3DWarnElevated);
 	profile.WriteBool(IDS_R_SETTINGS, IDS_RS_STEREO3D_WARNBORDERLESSMOVE, bStereo3DWarnBorderlessMove);
+	profile.WriteBool(IDS_R_SETTINGS, IDS_RS_STEREO3D_WARNNVSETUP, bStereo3DWarnNVSetup);
 	profile.WriteInt(IDS_R_SETTINGS, IDS_RS_FRAMEPACKED_PREV_RENDERER, iFramePackedPrevRenderer);
 	profile.WriteBool(IDS_R_SETTINGS, IDS_RS_FRAMEPACKED_PREV_MVC, bFramePackedPrevMvc);
 
@@ -2119,6 +2126,7 @@ void CAppSettings::SaveSettings()
 	profile.WriteUInt(IDS_R_SETTINGS, IDS_RS_LASTFILEINFOPAGE, nLastFileInfoPage);
 
 	profile.WriteBool(IDS_R_UPDATER, IDS_RS_UPDATER_AUTO_CHECK, bUpdaterAutoCheck);
+	profile.WriteString(IDS_R_UPDATER, IDS_RS_UPDATER_SKIP, strUpdaterSkip);
 	profile.WriteInt(IDS_R_UPDATER, IDS_RS_UPDATER_DELAY, nUpdaterDelay);
 	profile.WriteInt64(IDS_R_UPDATER, IDS_RS_UPDATER_LAST_CHECK, tUpdaterLastCheck);
 
@@ -2402,6 +2410,9 @@ void CAppSettings::ParseCommandLine(cmdLine& cmdln)
 			else if (sw == L"start" && next_available) {
 				rtStart = 10000i64 * wcstol(*it++, nullptr, 10);
 				nCLSwitches |= CLSW_STARTVALID;
+			}
+			else if (sw == L"reopen" && next_available) {
+				strReopen = *it++;
 			}
 			else if (sw == L"startpos" && next_available) {
 				rtStart = 10000i64 * ConvertTimeToMSec(*it++);

@@ -1888,6 +1888,28 @@
 #define IDS_BORDERLESS_MOVE_TITLE       44157
 #define IDS_BORDERLESS_MOVE_TEXT        44158
 #define IDS_HIDDENMSG_BORDERLESS_MOVE   44159
+#define IDS_VDF_MVC_GROUP               44160
+#define IDS_VDF_MVC_HW                  44161
+#define IDS_VDF_MVC_HW_NOTE             44162
+#define IDS_VDF_MVC_HW_WARNING          44163
+#define IDS_NVSETUP_TITLE               44164
+#define IDS_NVSETUP_VISION_OK           44165
+#define IDS_NVSETUP_VISION_MISSING      44166
+#define IDS_NVSETUP_SETTINGS_OK         44167
+#define IDS_NVSETUP_SETTINGS_MISSING    44168
+#define IDS_NVSETUP_VISION_TEXT         44169
+#define IDS_NVSETUP_SETTINGS_TEXT       44170
+#define IDS_NVSETUP_ADD                 44171
+#define IDS_NVSETUP_FAILED              44172
+#define IDS_NVSETUP_LINK                44173
+#define IDS_HIDDENMSG_NVSETUP           44174
+#define IDS_UPDATE_BOX_TITLE            44175
+#define IDS_UPDATE_BOX_TEXT             44176
+#define IDS_UPDATE_DOWNLOAD             44177
+#define IDS_UPDATE_SKIP                 44178
+#define IDS_UPDATE_LATER                44179
+#define IDS_UPDATE_TURNOFF              44180
+#define IDS_UPDATE_OSD                  44181
 #define IDC_CHECK_BD_MENU               22054
 #define IDC_CHECK_BD_PLAYER_SUBS        22055
 #define IDC_CHECK_STEREO3D_KEEP_SOURCE  22056
@@ -1900,7 +1922,7 @@
 //
 #ifdef APSTUDIO_INVOKED
 #ifndef APSTUDIO_READONLY_SYMBOLS
-#define _APS_NEXT_RESOURCE_VALUE        44160
+#define _APS_NEXT_RESOURCE_VALUE        44182
 #define _APS_NEXT_COMMAND_VALUE         1204
 #define _APS_NEXT_CONTROL_VALUE         22061
 #define _APS_NEXT_SYMED_VALUE           24044

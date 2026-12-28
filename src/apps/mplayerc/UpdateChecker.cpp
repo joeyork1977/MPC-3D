@@ -25,7 +25,7 @@
 #include "DSUtil/HTTPAsync.h"
 #include "rapidjsonHelper.h"
 #include "UpdateChecker.h"
-#include "controls/DarkTheme.h"
+#include "MainFrm.h"
 
 #include "Version.h"
 
@@ -36,115 +36,90 @@ bool UpdateChecker::IsTimeToAutoUpdate(int delay, time_t lastcheck)
 	return (time(nullptr) >= lastcheck + delay * 24 * 3600);
 }
 
-void UpdateChecker::CheckForUpdate(bool autocheck)
+void UpdateChecker::CheckForUpdate(bool autocheck, bool bFile)
 {
-	CAutoLock lock(&csUpdating);
-
-	if (!bUpdating) {
-		bUpdating = true;
-		AfxBeginThread(RunCheckForUpdateThread, (LPVOID)autocheck);
+	if (!bUpdating.exchange(true)) {
+		AfxBeginThread(RunCheckForUpdateThread, (LPVOID)(INT_PTR)((autocheck ? 1 : 0) | (bFile ? 2 : 0)));
 	}
 }
 
-Update_Status UpdateChecker::CheckNewVersion()
+// The newest version among the releases on GitHub. Not "releases/latest": that leaves out the betas.
+void UpdateChecker::CheckNewVersion(UpdateResult& result)
 {
-	m_UpdateURL.Empty();
-	m_UpdateVersion = {};
-
-	Update_Status updatestatus = UPDATER_ERROR_CONNECT;
+	result.status = UPDATER_ERROR_CONNECT;
 	CHTTPAsync HTTPAsync;
-	if (SUCCEEDED(HTTPAsync.Connect(L"https://api.github.com/repos/Aleksoid1978/MPC-BE/releases/latest", http::connectTimeout))) {
-		constexpr auto sizeRead = 16 * KILOBYTE;
-		CStringA data;
-		DWORD dwSizeRead = 0;
-		int dataSize = 0;
-		while (S_OK == HTTPAsync.Read(reinterpret_cast<PBYTE>(data.GetBuffer(dataSize + sizeRead) + dataSize), sizeRead, dwSizeRead, http::readTimeout)) {
-			data.ReleaseBuffer(dataSize + dwSizeRead);
-			dataSize = data.GetLength();
-			dwSizeRead = 0;
-		}
-		data.ReleaseBuffer(dataSize);
-
-		if (!data.IsEmpty()) {
-			updatestatus = UPDATER_ERROR_DATA;
-			rapidjson::Document json;
-			if (!json.Parse(data.GetString()).HasParseError()) {
-				CString tag_name;
-				if (getJsonValue(json, "tag_name", tag_name)) {
-					int n = swscanf_s(tag_name, L"%u.%u.%u.%u",
-									  &m_UpdateVersion.major, &m_UpdateVersion.minor, &m_UpdateVersion.patch, &m_UpdateVersion.revision);
-					if (n == 3 || n == 4) {
-						if (getJsonValue(json, "html_url", m_UpdateURL)) {
-							if (MPC_VERSION_MAJOR < m_UpdateVersion.major
-									|| MPC_VERSION_MAJOR == m_UpdateVersion.major && MPC_VERSION_MINOR < m_UpdateVersion.minor
-									|| MPC_VERSION_MAJOR == m_UpdateVersion.major && MPC_VERSION_MINOR == m_UpdateVersion.minor && MPC_VERSION_PATCH < m_UpdateVersion.patch
-									|| MPC_VERSION_MAJOR == m_UpdateVersion.major && MPC_VERSION_MINOR == m_UpdateVersion.minor && MPC_VERSION_PATCH == m_UpdateVersion.patch && MPC_VERSION_REV < m_UpdateVersion.revision) {
-								updatestatus = UPDATER_NEW_VERSION_IS_AVAILABLE;
-							} else {
-								updatestatus = UPDATER_NO_NEW_VERSION;
-							}
-						}
-					}
-				}
-			}
-		}
+	if (FAILED(HTTPAsync.Connect(L"https://api.github.com/repos/joeyork1977/MPC-3D/releases?per_page=10", http::connectTimeout))) {
+		return;
+	}
+	constexpr auto sizeRead = 16 * KILOBYTE;
+	CStringA data;
+	DWORD dwSizeRead = 0;
+	int dataSize = 0;
+	while (S_OK == HTTPAsync.Read(reinterpret_cast<PBYTE>(data.GetBuffer(dataSize + sizeRead) + dataSize), sizeRead, dwSizeRead, http::readTimeout)) {
+		data.ReleaseBuffer(dataSize + dwSizeRead);
+		dataSize = data.GetLength();
+		dwSizeRead = 0;
+	}
+	data.ReleaseBuffer(dataSize);
+	if (data.IsEmpty()) {
+		return;
 	}
 
-	return updatestatus;
+	result.status = UPDATER_ERROR_DATA;
+	rapidjson::Document json;
+	if (json.Parse(data.GetString()).HasParseError() || !json.IsArray()) {
+		return;
+	}
+
+	unsigned newest[3] = { MPC_VERSION_MAJOR, MPC_VERSION_MINOR, MPC_VERSION_PATCH };
+#if defined(_DEBUG_LOGFILE)
+	WCHAR test[32] = {}; // test only: be an older version
+	if (GetEnvironmentVariableW(L"MPC3D_TEST_VERSION", test, (DWORD)std::size(test))) {
+		swscanf_s(test, L"%u.%u.%u", &newest[0], &newest[1], &newest[2]);
+	}
+#endif
+	for (const auto& release : json.GetArray()) {
+		CStringW tag, url;
+		unsigned v[3] = {};
+		if (!release.IsObject() || !getJsonValue(release, "tag_name", tag) || !getJsonValue(release, "html_url", url)
+				|| swscanf_s(tag, L"%u.%u.%u", &v[0], &v[1], &v[2]) != 3) {
+			continue;
+		}
+		if (result.status == UPDATER_ERROR_DATA) {
+			result.status = UPDATER_NO_NEW_VERSION;
+		}
+#if MPC3D_VERSION_BETA == 0
+		bool bPrerelease = false;
+		if (getJsonValue(release, "prerelease", bPrerelease) && bPrerelease) {
+			continue; // betas are only offered to betas
+		}
+#endif
+		if (std::lexicographical_compare(newest, newest + 3, v, v + 3) && StartsWith(url, L"https://github.com/joeyork1977/MPC-3D/")) {
+			std::copy(v, v + 3, newest);
+			result.status = UPDATER_NEW_VERSION_IS_AVAILABLE;
+			result.version.Format(L"%u.%u.%u", v[0], v[1], v[2]);
+			result.url = url;
+		}
+	}
 }
 
 UINT UpdateChecker::RunCheckForUpdateThread(LPVOID pParam)
 {
-	bool autocheck = !!pParam;
-	Update_Status updateStatus = CheckNewVersion();
-
-	if (!autocheck || updateStatus == UPDATER_NEW_VERSION_IS_AVAILABLE) {
-		CStringW text;
-		UINT nType = MB_OK;
-
-		switch (updateStatus) {
-		case UPDATER_ERROR_CONNECT:
-			text.LoadString(IDS_UPDATE_ERROR_CONNECT);
-			nType = MB_OK | MB_ICONHAND;
-			break;
-		case UPDATER_ERROR_DATA:
-			text.LoadString(IDS_UPDATE_ERROR_DATA);
-			nType = MB_OK | MB_ICONHAND;
-			break;
-		case UPDATER_NO_NEW_VERSION:
-			text.Format(IDS_USING_NEWER_VERSION, MPC_VERSION_WSTR);
-			nType = MB_OK | MB_ICONINFORMATION;
-			break;
-		case UPDATER_NEW_VERSION_IS_AVAILABLE: {
-			CStringW versionStr;
-			versionStr.Format(L"%u.%u.%u", m_UpdateVersion.major, m_UpdateVersion.minor, m_UpdateVersion.patch);
-			if (m_UpdateVersion.revision) {
-				versionStr.AppendFormat(L".%u", m_UpdateVersion.revision);
-			}
-			text.Format(IDS_NEW_UPDATE_AVAILABLE, versionStr);
-			nType = MB_YESNO | MB_ICONQUESTION;
-			break;
-		}
-		default:
-			ASSERT(0);
-		}
-
-		DarkTheme::CDarkMessageBoxHook mbHook; // dark-theme the result message box when the theme is on
-		if (updateStatus == UPDATER_NEW_VERSION_IS_AVAILABLE) {
-			if (IDYES == AfxMessageBox(text, nType)) {
-				ShellExecuteW(nullptr, L"open", m_UpdateURL, nullptr, nullptr, SW_SHOWDEFAULT);
-			}
-		}
-		else {
-			AfxMessageBox(text, nType);
-		}
+	if ((INT_PTR)pParam & 2) {
+		Sleep(10000);
 	}
+	auto pResult = std::make_unique<UpdateResult>();
+	pResult->bAuto = ((INT_PTR)pParam & 1) != 0;
+	CheckNewVersion(*pResult);
+	DLog(L"UpdateChecker : status %d, version '%s', automatic %d", pResult->status, pResult->version.GetString(), pResult->bAuto);
 
-	if (autocheck && updateStatus >= UPDATER_NO_NEW_VERSION) {
-		AfxGetAppSettings().tUpdaterLastCheck = time(nullptr);
+	const CWnd* pMain = AfxGetApp()->m_pMainWnd;
+	if (pMain && ::PostMessageW(pMain->m_hWnd, WM_RUN_ON_UI, (WPARAM)+[](LPARAM lParam) {
+				const std::unique_ptr<UpdateResult> pResult((UpdateResult*)lParam);
+				AfxGetMainFrame()->OnUpdateChecked(*pResult);
+			}, (LPARAM)pResult.get())) {
+		pResult.release();
 	}
-
 	bUpdating = false;
-
 	return 0;
 }

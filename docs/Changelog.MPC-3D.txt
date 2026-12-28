@@ -1,0 +1,64 @@
+﻿MPC-3D changelog
+
+The changes in each version of MPC-3D. MPC-3D is based on MPC-BE 1.9.3.
+
+
+0.2.0 beta
+=============================
+NVIDIA 3D (Frame packed, NVIDIA 3D Vision)
+Full screen is now borderless: you can use your other displays while the 3D plays. The installer adds the two NVIDIA driver settings this needs, and the uninstaller removes them.
+Before the 3D starts, the player checks for 3D Vision and for these driver settings, tells you what is missing, and can add the settings.
+Works on any display connected to the NVIDIA card, also if it is not the main display.
+
+AMD 3D (Frame packed, AMD, Intel before 12th Gen)
+This mode was called "Windows stereo" before. Intel graphics from 12th Gen on do not support it.
+Full screen is now borderless, with smoother playback.
+If the 3D may stutter because of another display, the player asks whether you want Borderless or Exclusive, and explains both.
+Warns if AMD's HDMI sound could crash the PC when the TV or receiver is switched off.
+
+Custom 1920x2205 mode
+The control bars, menus, messages and mouse pointer are drawn for both eyes.
+
+All frame-packed modes
+3D comes back by itself after the TV or AV receiver was switched off and on, and the film goes back 5 seconds.
+3D comes back after you unlock Windows.
+Esc pauses the film before it leaves 3D.
+Control bars, right-click menu, tooltips and messages are drawn in the 3D picture.
+A video offset for each mode, to match the picture to the sound.
+The full screen message says whether 3D is Borderless or Exclusive.
+If the player freezes in full screen, it closes itself after 15 seconds, so that the desktop comes back.
+The mouse pointer and the player's window go back to their place after 3D.
+
+Other 3D modes
+Per-eye controls for TVs that split a side-by-side or top-bottom picture themselves.
+Auto plays 3D Blu-ray with the full height for each eye.
+Over-under: disc menus and subtitles are shown in both eyes.
+Side by side, full: fills the screen on normal displays.
+Clearer names for the 3D modes in the menu.
+
+Player
+Checks for new versions of MPC-3D: automatically if you choose so in the installer, or with Help, Check for updates.
+When a new version is installed, the player opens again as it was before the update, with the same file and position.
+3D Blu-ray discs and MVC files are decoded by the software decoder by default, because Intel's hardware decoder could freeze the player. Hardware decoding can be turned on in the settings of the video decoder.
+Go To (Ctrl+G) is also in the right-click menu, and works in 3D full screen.
+The player stays in full screen when a film ends. This can be changed in Options.
+Messages you turned off can be shown again: Options, Miscellaneous, Hidden messages.
+The help is installed with the player and works offline.
+
+Fixed
+Freezes after a pause, and when the TV or AV receiver was switched off.
+A black picture after leaving 3D full screen while paused.
+A title bar and menu that were cut off after leaving 3D.
+"Playing" and "Paused" in the status line were not always updated at once.
+
+
+0.1.0 beta - 2026-12-15
+=============================
+First public test version.
+
+Frame-packed HDMI 3D in three ways: NVIDIA 3D Vision, custom 1920x2205 resolution, and Windows stereo (AMD).
+Side by side 3D output, full and half.
+3D Blu-ray disc menus, also Java menus, with subtitles and menus in 3D.
+Side-by-side and top-bottom files are detected and shown in all 3D modes.
+3D subtitles with an adjustable depth.
+Windows of other programs that were moved by the change of the display mode are put back.

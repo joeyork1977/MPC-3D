@@ -1,6 +1,6 @@
 # MPC-3D
 
-MPC-3D 0.1.0 beta is a 64-bit video player for Windows 10 and 11. It plays 3D Blu-rays from a PC and sends real HDMI 1.4a frame-packed 3D to your TV or projector, with a full 1920x1080 picture for each eye. This is what PowerDVD with NVIDIA 3D Vision used to do. It also outputs side-by-side and top-bottom 3D for passive and other 3D displays.
+MPC-3D 0.2.0 beta is a 64-bit video player for Windows 10 and 11. It plays 3D Blu-rays from a PC and sends real HDMI 1.4a frame-packed 3D to your TV or projector, with a full 1920x1080 picture for each eye. This is what PowerDVD with NVIDIA 3D Vision used to do. It also outputs side-by-side and top-bottom 3D for passive and other 3D displays.
 
 MPC-3D is based on [MPC-BE](https://github.com/Aleksoid1978/MPC-BE) 1.9.3. It plays everything MPC-BE plays.
 
@@ -96,7 +96,7 @@ What the modes have in common:
 - Uses the NVIDIA 3D Vision stereo driver to send a true HDMI 1.4a frame-packed signal with the 3D flag. Any HDMI 1.4a 3D TV switches into 3D.
 - 3D works only in full screen. In a window the picture is 2D (left eye only).
 - Full screen is borderless. This needs two settings in the NVIDIA driver, for MPC-3D only. The installer adds them and the uninstaller removes them. The 3D ends when you switch to another program on the same display as the player. With more than one display, make the 3D display your main one, or the 3D is not smooth. MPC-3D asks about this: see [Frame-packed 3D: borderless or exclusive](#frame-packed-3d-borderless-or-exclusive).
-- Without those settings (for example, when you run a copy that was not installed) the player uses exclusive full screen. There, a click in a window on another monitor also ends the 3D.
+- Those settings are missing when you run a copy that was not installed, or when the NVIDIA card was added after MPC-3D was installed. A new NVIDIA driver may also remove them. Before the 3D starts, MPC-3D checks for them and for 3D Vision, tells you what is missing, and can add the settings for you: see [NVIDIA 3D Vision](#nvidia-3d-vision). Without them the player uses exclusive full screen. There, a click in a window on another monitor also ends the 3D.
 - Full screen switches the display to 1920x1080 at 23.976 Hz (24 Hz for 24.000 fps films, and always in exclusive full screen). Press Esc to leave full screen and restore the desktop mode.
 - One 3D device is kept for the whole disc, including the menus.
 - Move the mouse to the bottom of the screen to show the player's control bars over the picture: the seek bar (the bar with the title on it), play/pause, stop, previous/next, volume and the time. Click them as usual.
@@ -147,13 +147,13 @@ Compared with your TV's own SBS or TB mode, this gives you automatic 3D switchin
   - Recommended: [Eclipse Temurin JRE 21](https://adoptium.net/temurin/releases/?os=windows&arch=x64&package=jre) (or any LTS), Windows x64.
   - Alternative: Oracle Java 8, "Windows Offline (64-bit)", from https://www.java.com/en/download/manual.jsp
   - If no usable Java is found, the player tells you once. Without Java, discs with HDMV menus and plain movie playback still work.
-- For **Frame packed (NVIDIA 3D Vision)**: an NVIDIA GPU with a current GeForce driver, plus the NVIDIA 3D Vision stereo driver from GeForce driver 425.31 (April 2019, the last driver that had 3D Vision), installed alongside it with [3D Fix Manager](https://helixmod.blogspot.com/2017/05/3d-fix-manager.html). The player detects whether 3D Vision is installed and explains this once if it is not.
+- For **Frame packed (NVIDIA 3D Vision)**: an NVIDIA GPU with a current GeForce driver, plus the NVIDIA 3D Vision stereo driver from GeForce driver 425.31 (April 2019, the last driver that had 3D Vision), installed alongside it with [3D Fix Manager](https://helixmod.blogspot.com/2017/05/3d-fix-manager.html). Before a 3D video goes to full screen in this mode, the player checks for 3D Vision and for its own driver settings, and tells you what is missing.
 - For **Frame packed (custom 1920x2205 resolution)**: any GPU, a display that enters 3D from the 1920x2205 timing, and the custom mode created once.
 - For **Frame packed (AMD, Intel before 12th Gen)**: graphics whose driver offers Windows' "3D display mode" (tested: AMD Radeon graphics of a Ryzen 9000 processor with the Adrenalin driver; Intel only before 12th Gen Core).
 
 ## Install
 
-1. Download `MPC-3D.0.1.0.beta.x64.exe`. It is attached to the GitHub Releases page when a release is published.
+1. Download `MPC-3D.0.2.0.beta.x64.exe`. It is attached to the GitHub Releases page when a release is published.
 2. Run it. It installs into Program Files as MPC-3D. If MPC-BE is installed, it is left as it is: MPC-3D has its own folder, settings and Start menu entry, and both can be used side by side.
 3. The installer includes libbluray with its BD-J jars. It does not include Java. On its components page:
    - **MVC 3D decoder** (selected): the Intel Media SDK decoder DLL (`libmfxsw64.dll`), which decodes the 3D of 3D Blu-ray discs and MVC files. Without it they play in 2D.
@@ -172,6 +172,9 @@ The program is `mpc-3d.exe`.
 1. Install the current GeForce driver.
 2. Install the 3D Vision stereo driver from GeForce driver 425.31 alongside it, using [3D Fix Manager](https://helixmod.blogspot.com/2017/05/3d-fix-manager.html). Choose the "Windows registry" install mode.
 3. Run the **GeForce 3D Vision setup** wizard and go to the end, through every page. If you close it early, stereo stays off and the TV will not switch to 3D.
+4. MPC-3D also needs two settings in the NVIDIA driver, for borderless 3D. The installer adds them. If they are missing, a message appears before the 3D starts: choose **Add driver settings** and allow it when Windows asks. MPC-3D then restarts with the same video and goes to full screen.
+
+You can also add the settings yourself: close MPC-3D, open **Terminal (Admin)** in the folder of `mpc-3d.exe` and enter `.\mpc-3d.exe /nv3dprofile add`. To remove them, use `remove` instead of `add`. The uninstaller removes them too.
 
 ### Custom 1920x2205 mode
 
@@ -253,11 +256,18 @@ Go to Options, then **Playback**, then the **DVD-Video** page. MPC-3D adds these
 - **3D: use a file layout picked by hand also for the next files in which none is detected; keep the 3D subtitle choice**. Off by default, so a hand pick applies to the current file only. Turned on, pick **Side by side** once for an untagged file, and the next untagged files play the same way; files whose layout is detected (from the file's 3D tag or its name), MVC files and discs keep their own.
 - **Frame packed 3D: video offset in ms**, one for each frame-packed mode: NVIDIA (0 by default), AMD, Intel (100 by default) and 1920x2205 (0 by default). If the lips do not match the sound in 3D full screen, raise the number when the picture is late and lower it when the picture is early. The TV shows a new picture only every 42 ms, so a small change may show no difference.
 
+On the settings page of the video decoder (Options, **Internal Filters**, **Video Decoders** tab, **Video decoder configuration** button):
+
+- **3D Blu-ray (MVC 3D): Use Intel hardware decoding (Intel graphics only)**. Off by default: MPC-3D then decodes 3D Blu-ray discs and MVC files with its software decoder. Turned on, Intel graphics do the work, which saves processor time but may cause the player to hang. The checkbox is grey on a PC without Intel graphics. A change applies to the next file you open. It has no effect on side-by-side and top-bottom files.
+
+In the right-click menu, under **Stereo 3D Mode**: the five added 3D modes, **File layout (if not detected)**, **3D subtitles** and **Per-eye controls (full screen)**.
+
 Other changes from MPC-BE:
 
 - Window size and position are remembered by default.
 - The player stays full screen when a file ends (Options, **Player**, **Fullscreen**, **Exit fullscreen at the end of playback** is off by default). Leaving full screen while the TV is set to split side by side or top-bottom by hand would split the desktop too.
-- The MPC-BE online update check was removed.
+- The update check looks for new versions of MPC-3D. You choose in the installer whether MPC-3D checks automatically (about once a week, when it starts). You can change this in Options, **Miscellaneous**, **Update check**, or check at any time with **Help**, **Check for updates**. When there is a new version, you can go to its download page, skip that version, or be reminded later. Nothing is downloaded or installed by itself. The check asks GitHub, which sees your IP address, as any website does.
+- When you install a new version while MPC-3D is open, the installer can close it and open it again as it was: the same file and position, playing or paused. A disc starts with its menu again. This does not work if MPC-3D runs as administrator: then open it again yourself.
 - Options, **Miscellaneous**, **Hidden messages...** lists the messages you turned off with "Don't show this again" or "Remember my choice". Check the ones you want to see again.
 - **Auto** plays 3D Blu-ray as Row Interleaved, full (MPC-BE's Row Interleaved (2x)), full height per eye, instead of MPC-BE's half-height version (EVR (CP) renderer).
 
@@ -286,6 +296,9 @@ Install a 64-bit Java. See [Requirements](#requirements).
 
 **A file is shown as two pictures and the message says "Frame packed 3D needs 24 fps".**
 The file is not 23.976 or 24 fps, so the frame-packed modes leave it as it is. Switch your TV to its SBS or OU 3D mode, or use the **Side by side** modes.
+
+**The player hangs with a 3D Blu-ray disc or MVC file on a PC with Intel graphics.**
+Make sure **Use Intel hardware decoding** is off. See [Settings specific to MPC-3D](#settings-specific-to-mpc-3d).
 
 **Something else is wrong.**
 Report it as a GitHub issue. Include the disc name, the 3D mode, your GPU and driver, and your display.
@@ -425,7 +438,7 @@ The installer uses Inno Setup 6 (6.7.4 was used):
 ISCC.exe distrib\mpc-be_setup.iss
 ```
 
-The result is `distrib\Output\MPC-3D.0.1.0.beta.x64.exe`.
+The result is `distrib\Output\MPC-3D.0.2.0.beta.x64.exe`.
 
 ### For contributors
 

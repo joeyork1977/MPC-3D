@@ -324,9 +324,9 @@ BEGIN
                     "Button",BS_AUTOCHECKBOX | WS_TABSTOP,10,152,278,9
     CONTROL         "Start playback from Main Title",IDC_CHECK3,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,10,164,220,9
     CONTROL         "Blu-ray: zobrazit nabídku disku (jinak přehrát hlavní film)",IDC_CHECK_BD_MENU,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,10,176,278,9
-    CONTROL         "Blu-ray: let MPC-3D choose the subtitles (else follow the disc)",IDC_CHECK_BD_PLAYER_SUBS,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,10,188,278,9
-    CONTROL         "3D: use a file layout picked by hand also for the next files in which none is detected; keep the 3D subtitle choice",IDC_CHECK_STEREO3D_KEEP_SOURCE,"Button",BS_AUTOCHECKBOX | BS_TOP | BS_MULTILINE | WS_TABSTOP,10,200,278,18
-    GROUPBOX        "Frame packed 3D: video offset in ms (higher: the picture comes earlier)",IDC_STATIC,5,229,286,31
+    CONTROL         "Blu-ray: titulky vybírá MPC-3D (jinak podle disku)",IDC_CHECK_BD_PLAYER_SUBS,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,10,188,278,9
+    CONTROL         "3D: ručně zvolené uspořádání použít i pro další soubory, kde žádné není zjištěno; zachovat volbu 3D titulků",IDC_CHECK_STEREO3D_KEEP_SOURCE,"Button",BS_AUTOCHECKBOX | BS_TOP | BS_MULTILINE | WS_TABSTOP,10,200,278,18
+    GROUPBOX        "3D se zabalenými snímky: posun videa v ms (vyšší: obraz přijde dřív)",IDC_STATIC,5,229,286,31
     LTEXT           "NVIDIA:",IDC_STATIC,10,243,34,8
     EDITTEXT        IDC_EDIT_3DOFFSET_NVIDIA,46,241,34,13,ES_RIGHT | ES_AUTOHSCROLL
     LTEXT           "AMD, Intel:",IDC_STATIC,94,243,44,8
@@ -1128,16 +1128,16 @@ BEGIN
     CONTROL         "Enable MiniDump",IDC_CHECK2,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,7,137,184,9
     LTEXT           "FFmpeg executable file:",IDC_STATIC,7,152,104,8
     COMBOBOX        IDC_COMBO1,113,150,170,30,CBS_DROPDOWN | CBS_AUTOHSCROLL | WS_VSCROLL | WS_TABSTOP
-    GROUPBOX        "Update check",IDC_STATIC,5,167,286,40
-    CONTROL         "Enable automatic update check",IDC_CHECK3,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,10,179,250,9
-    LTEXT           "Delay between each check:",IDC_STATIC5,10,192,110,8
+    GROUPBOX        "Kontrola aktualizací",IDC_STATIC,5,167,286,40
+    CONTROL         "Automaticky kontrolovat aktualizace",IDC_CHECK3,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,10,179,250,9
+    LTEXT           "Interval mezi kontrolami:",IDC_STATIC5,10,192,110,8
     EDITTEXT        IDC_EDIT4,120,190,30,13,ES_CENTER | ES_AUTOHSCROLL | ES_NUMBER
     CONTROL         "",IDC_SPIN1,"msctls_updown32",UDS_SETBUDDYINT | UDS_ALIGNRIGHT | UDS_AUTOBUDDY | UDS_ARROWKEYS | UDS_NOTHOUSANDS | UDS_HOTTRACK,140,190,13,14
-    LTEXT           "day(s)",IDC_STATIC6,155,192,50,8
+    LTEXT           "dnů",IDC_STATIC6,155,192,50,8
     GROUPBOX        "Správa nastavení",IDC_STATIC,5,209,286,28
     PUSHBUTTON      "Obnovit výchozí",IDC_RESET_SETTINGS,10,220,55,14
     PUSHBUTTON      "Exportovat",IDC_EXPORT_SETTINGS,73,220,55,14
-    PUSHBUTTON      "Hidden messages...",IDC_SHOW_MESSAGES,136,220,150,14
+    PUSHBUTTON      "Skryté zprávy...",IDC_SHOW_MESSAGES,136,220,150,14
 END
 
 IDD_TUNER_SCAN DIALOGEX 0, 0, 407, 246
@@ -1353,10 +1353,10 @@ END
 
 IDD_HIDDENMESSAGES DIALOGEX 0, 0, 260, 104
 STYLE DS_SETFONT | DS_MODALFRAME | WS_POPUP | WS_CAPTION | WS_SYSMENU
-CAPTION "Hidden messages"
+CAPTION "Skryté zprávy"
 FONT 8, "MS Shell Dlg", 400, 0, 0x1
 BEGIN
-    LTEXT           "Check the messages you want to see again:",IDC_STATIC,7,7,246,10
+    LTEXT           "Zaškrtněte zprávy, které chcete znovu vidět:",IDC_STATIC,7,7,246,10
     CONTROL         "",IDC_LIST1,"SysListView32",LVS_REPORT | LVS_SINGLESEL | LVS_ALIGNLEFT | LVS_NOCOLUMNHEADER | WS_BORDER | WS_TABSTOP,7,20,246,56
     DEFPUSHBUTTON   "OK",IDOK,149,83,50,14
     PUSHBUTTON      "Cancel",IDCANCEL,203,83,50,14
@@ -1752,38 +1752,38 @@ BEGIN
             MENUITEM "Half OverUnder",              ID_STEREO3D_HALFOVERUNDER
             MENUITEM "OverUnder",                   ID_STEREO3D_OVERUNDER
             MENUITEM "Zabalené snímky (NVIDIA 3D Vision)", ID_STEREO3D_FRAMEPACKED_NV
-            MENUITEM "Frame packed (custom 1920x2205 resolution)", ID_STEREO3D_FRAMEPACKED_CUSTOM
-            MENUITEM "Frame packed (AMD, Intel before 12th Gen)", ID_STEREO3D_FRAMEPACKED_WIN
-            MENUITEM "Side by side, full (3840x1080)", ID_STEREO3D_SBS_FULL
-            MENUITEM "Side by side, half (1920x1080)", ID_STEREO3D_SBS_HALF
+            MENUITEM "Zabalené snímky (vlastní rozlišení 1920x2205)", ID_STEREO3D_FRAMEPACKED_CUSTOM
+            MENUITEM "Zabalené snímky (AMD, Intel před 12. gen.)", ID_STEREO3D_FRAMEPACKED_WIN
+            MENUITEM "Vedle sebe, plné (3840x1080)", ID_STEREO3D_SBS_FULL
+            MENUITEM "Vedle sebe, poloviční (1920x1080)", ID_STEREO3D_SBS_HALF
             MENUITEM SEPARATOR
             MENUITEM "Swap Left/Right",             ID_STEREO3D_SWAP_LEFTRIGHT
             MENUITEM SEPARATOR
-            POPUP "File layout (if not detected)"
+            POPUP "Uspořádání souboru (není-li zjištěno)"
             BEGIN
                 MENUITEM "Auto",                        ID_STEREO3D_SOURCE_AUTO
                 MENUITEM "2D",                          ID_STEREO3D_SOURCE_2D
-                MENUITEM "Side by side",                ID_STEREO3D_SOURCE_SBS
-                MENUITEM "Top-bottom",                  ID_STEREO3D_SOURCE_TB
+                MENUITEM "Vedle sebe",                ID_STEREO3D_SOURCE_SBS
+                MENUITEM "Nad sebou",                  ID_STEREO3D_SOURCE_TB
             END
             MENUITEM SEPARATOR
-            POPUP "3D subtitles"
+            POPUP "3D titulky"
             BEGIN
                 MENUITEM "Auto",                        ID_STEREO3D_SUBS_AUTO
-                MENUITEM "Split per eye",               ID_STEREO3D_SUBS_SPLIT
-                MENUITEM "Left copy in both eyes",      ID_STEREO3D_SUBS_LEFT
-                MENUITEM "Whole in both eyes",          ID_STEREO3D_SUBS_WHOLE
+                MENUITEM "Rozdělit pro každé oko",               ID_STEREO3D_SUBS_SPLIT
+                MENUITEM "Levá kopie v obou očích",      ID_STEREO3D_SUBS_LEFT
+                MENUITEM "Celé v obou očích",          ID_STEREO3D_SUBS_WHOLE
                 MENUITEM SEPARATOR
-                MENUITEM "Depth +",                     ID_STEREO3D_SUBS_DEPTH_INC
-                MENUITEM "Depth -",                     ID_STEREO3D_SUBS_DEPTH_DEC
+                MENUITEM "Hloubka +",                     ID_STEREO3D_SUBS_DEPTH_INC
+                MENUITEM "Hloubka -",                     ID_STEREO3D_SUBS_DEPTH_DEC
             END
             MENUITEM SEPARATOR
-            POPUP "Per-eye controls (full screen)"
+            POPUP "Ovládání pro každé oko (celá obr.)"
             BEGIN
                 MENUITEM "Auto",                         ID_STEREO3D_PEREYE_AUTO
-                MENUITEM "Side by side",                 ID_STEREO3D_PEREYE_SBS
-                MENUITEM "Over/under",                   ID_STEREO3D_PEREYE_TB
-                MENUITEM "Off",                          ID_STEREO3D_PEREYE_OFF
+                MENUITEM "Vedle sebe",                 ID_STEREO3D_PEREYE_SBS
+                MENUITEM "Nad sebou",                   ID_STEREO3D_PEREYE_TB
+                MENUITEM "Vypnuto",                          ID_STEREO3D_PEREYE_OFF
             END
         END
         MENUITEM SEPARATOR
@@ -1835,7 +1835,7 @@ BEGIN
     POPUP "Nápo&věda"
     BEGIN
         MENUITEM "&Domovská stránka",           ID_HELP_HOMEPAGE
-        MENUITEM "Check for &updates",          ID_HELP_CHECKFORUPDATE
+        MENUITEM "Zkontrolovat akt&ualizace",          ID_HELP_CHECKFORUPDATE
         MENUITEM "&Parametry příkazového řádku",        ID_HELP_SHOWCOMMANDLINESWITCHES
         MENUITEM "Download &Toolbar Images",    ID_HELP_TOOLBARIMAGES
         MENUITEM SEPARATOR
@@ -1965,38 +1965,38 @@ BEGIN
             MENUITEM "Half OverUnder",              ID_STEREO3D_HALFOVERUNDER
             MENUITEM "OverUnder",                   ID_STEREO3D_OVERUNDER
             MENUITEM "Zabalené snímky (NVIDIA 3D Vision)", ID_STEREO3D_FRAMEPACKED_NV
-            MENUITEM "Frame packed (custom 1920x2205 resolution)", ID_STEREO3D_FRAMEPACKED_CUSTOM
-            MENUITEM "Frame packed (AMD, Intel before 12th Gen)", ID_STEREO3D_FRAMEPACKED_WIN
-            MENUITEM "Side by side, full (3840x1080)", ID_STEREO3D_SBS_FULL
-            MENUITEM "Side by side, half (1920x1080)", ID_STEREO3D_SBS_HALF
+            MENUITEM "Zabalené snímky (vlastní rozlišení 1920x2205)", ID_STEREO3D_FRAMEPACKED_CUSTOM
+            MENUITEM "Zabalené snímky (AMD, Intel před 12. gen.)", ID_STEREO3D_FRAMEPACKED_WIN
+            MENUITEM "Vedle sebe, plné (3840x1080)", ID_STEREO3D_SBS_FULL
+            MENUITEM "Vedle sebe, poloviční (1920x1080)", ID_STEREO3D_SBS_HALF
             MENUITEM SEPARATOR
             MENUITEM "Swap Left/Right",             ID_STEREO3D_SWAP_LEFTRIGHT
             MENUITEM SEPARATOR
-            POPUP "File layout (if not detected)"
+            POPUP "Uspořádání souboru (není-li zjištěno)"
             BEGIN
                 MENUITEM "Auto",                        ID_STEREO3D_SOURCE_AUTO
                 MENUITEM "2D",                          ID_STEREO3D_SOURCE_2D
-                MENUITEM "Side by side",                ID_STEREO3D_SOURCE_SBS
-                MENUITEM "Top-bottom",                  ID_STEREO3D_SOURCE_TB
+                MENUITEM "Vedle sebe",                ID_STEREO3D_SOURCE_SBS
+                MENUITEM "Nad sebou",                  ID_STEREO3D_SOURCE_TB
             END
             MENUITEM SEPARATOR
-            POPUP "3D subtitles"
+            POPUP "3D titulky"
             BEGIN
                 MENUITEM "Auto",                        ID_STEREO3D_SUBS_AUTO
-                MENUITEM "Split per eye",               ID_STEREO3D_SUBS_SPLIT
-                MENUITEM "Left copy in both eyes",      ID_STEREO3D_SUBS_LEFT
-                MENUITEM "Whole in both eyes",          ID_STEREO3D_SUBS_WHOLE
+                MENUITEM "Rozdělit pro každé oko",               ID_STEREO3D_SUBS_SPLIT
+                MENUITEM "Levá kopie v obou očích",      ID_STEREO3D_SUBS_LEFT
+                MENUITEM "Celé v obou očích",          ID_STEREO3D_SUBS_WHOLE
                 MENUITEM SEPARATOR
-                MENUITEM "Depth +",                     ID_STEREO3D_SUBS_DEPTH_INC
-                MENUITEM "Depth -",                     ID_STEREO3D_SUBS_DEPTH_DEC
+                MENUITEM "Hloubka +",                     ID_STEREO3D_SUBS_DEPTH_INC
+                MENUITEM "Hloubka -",                     ID_STEREO3D_SUBS_DEPTH_DEC
             END
             MENUITEM SEPARATOR
-            POPUP "Per-eye controls (full screen)"
+            POPUP "Ovládání pro každé oko (celá obr.)"
             BEGIN
                 MENUITEM "Auto",                         ID_STEREO3D_PEREYE_AUTO
-                MENUITEM "Side by side",                 ID_STEREO3D_PEREYE_SBS
-                MENUITEM "Over/under",                   ID_STEREO3D_PEREYE_TB
-                MENUITEM "Off",                          ID_STEREO3D_PEREYE_OFF
+                MENUITEM "Vedle sebe",                 ID_STEREO3D_PEREYE_SBS
+                MENUITEM "Nad sebou",                   ID_STEREO3D_PEREYE_TB
+                MENUITEM "Vypnuto",                          ID_STEREO3D_PEREYE_OFF
             END
         END
         MENUITEM SEPARATOR
@@ -2086,38 +2086,38 @@ BEGIN
                 MENUITEM "Half OverUnder",              ID_STEREO3D_HALFOVERUNDER
                 MENUITEM "OverUnder",                   ID_STEREO3D_OVERUNDER
                 MENUITEM "Zabalené snímky (NVIDIA 3D Vision)", ID_STEREO3D_FRAMEPACKED_NV
-                MENUITEM "Frame packed (custom 1920x2205 resolution)", ID_STEREO3D_FRAMEPACKED_CUSTOM
-                MENUITEM "Frame packed (AMD, Intel before 12th Gen)", ID_STEREO3D_FRAMEPACKED_WIN
-                MENUITEM "Side by side, full (3840x1080)", ID_STEREO3D_SBS_FULL
-                MENUITEM "Side by side, half (1920x1080)", ID_STEREO3D_SBS_HALF
+                MENUITEM "Zabalené snímky (vlastní rozlišení 1920x2205)", ID_STEREO3D_FRAMEPACKED_CUSTOM
+                MENUITEM "Zabalené snímky (AMD, Intel před 12. gen.)", ID_STEREO3D_FRAMEPACKED_WIN
+                MENUITEM "Vedle sebe, plné (3840x1080)", ID_STEREO3D_SBS_FULL
+                MENUITEM "Vedle sebe, poloviční (1920x1080)", ID_STEREO3D_SBS_HALF
                 MENUITEM SEPARATOR
                 MENUITEM "Swap Left/Right",             ID_STEREO3D_SWAP_LEFTRIGHT
                 MENUITEM SEPARATOR
-                POPUP "File layout (if not detected)"
+                POPUP "Uspořádání souboru (není-li zjištěno)"
                 BEGIN
                     MENUITEM "Auto",                        ID_STEREO3D_SOURCE_AUTO
                     MENUITEM "2D",                          ID_STEREO3D_SOURCE_2D
-                    MENUITEM "Side by side",                ID_STEREO3D_SOURCE_SBS
-                    MENUITEM "Top-bottom",                  ID_STEREO3D_SOURCE_TB
+                    MENUITEM "Vedle sebe",                ID_STEREO3D_SOURCE_SBS
+                    MENUITEM "Nad sebou",                  ID_STEREO3D_SOURCE_TB
                 END
                 MENUITEM SEPARATOR
-                POPUP "3D subtitles"
+                POPUP "3D titulky"
                 BEGIN
                     MENUITEM "Auto",                        ID_STEREO3D_SUBS_AUTO
-                    MENUITEM "Split per eye",               ID_STEREO3D_SUBS_SPLIT
-                    MENUITEM "Left copy in both eyes",      ID_STEREO3D_SUBS_LEFT
-                    MENUITEM "Whole in both eyes",          ID_STEREO3D_SUBS_WHOLE
+                    MENUITEM "Rozdělit pro každé oko",               ID_STEREO3D_SUBS_SPLIT
+                    MENUITEM "Levá kopie v obou očích",      ID_STEREO3D_SUBS_LEFT
+                    MENUITEM "Celé v obou očích",          ID_STEREO3D_SUBS_WHOLE
                     MENUITEM SEPARATOR
-                    MENUITEM "Depth +",                     ID_STEREO3D_SUBS_DEPTH_INC
-                    MENUITEM "Depth -",                     ID_STEREO3D_SUBS_DEPTH_DEC
+                    MENUITEM "Hloubka +",                     ID_STEREO3D_SUBS_DEPTH_INC
+                    MENUITEM "Hloubka -",                     ID_STEREO3D_SUBS_DEPTH_DEC
                 END
                 MENUITEM SEPARATOR
-                POPUP "Per-eye controls (full screen)"
+                POPUP "Ovládání pro každé oko (celá obr.)"
                 BEGIN
                     MENUITEM "Auto",                         ID_STEREO3D_PEREYE_AUTO
-                    MENUITEM "Side by side",                 ID_STEREO3D_PEREYE_SBS
-                    MENUITEM "Over/under",                   ID_STEREO3D_PEREYE_TB
-                    MENUITEM "Off",                          ID_STEREO3D_PEREYE_OFF
+                    MENUITEM "Vedle sebe",                 ID_STEREO3D_PEREYE_SBS
+                    MENUITEM "Nad sebou",                   ID_STEREO3D_PEREYE_TB
+                    MENUITEM "Vypnuto",                          ID_STEREO3D_PEREYE_OFF
                 END
             END
             MENUITEM SEPARATOR
@@ -2154,7 +2154,7 @@ BEGIN
         POPUP "Nápověda"
         BEGIN
             MENUITEM "Domovská stránka",            ID_HELP_HOMEPAGE
-            MENUITEM "Check for &updates",          ID_HELP_CHECKFORUPDATE
+            MENUITEM "Zkontrolovat akt&ualizace",          ID_HELP_CHECKFORUPDATE
             MENUITEM "Parametry příkazového řádku", ID_HELP_SHOWCOMMANDLINESWITCHES
             MENUITEM SEPARATOR
             MENUITEM "O programu...",               ID_HELP_ABOUT
@@ -2196,38 +2196,38 @@ BEGIN
             MENUITEM "Half OverUnder",              ID_STEREO3D_HALFOVERUNDER
             MENUITEM "OverUnder",                   ID_STEREO3D_OVERUNDER
             MENUITEM "Zabalené snímky (NVIDIA 3D Vision)", ID_STEREO3D_FRAMEPACKED_NV
-            MENUITEM "Frame packed (custom 1920x2205 resolution)", ID_STEREO3D_FRAMEPACKED_CUSTOM
-            MENUITEM "Frame packed (AMD, Intel before 12th Gen)", ID_STEREO3D_FRAMEPACKED_WIN
-            MENUITEM "Side by side, full (3840x1080)", ID_STEREO3D_SBS_FULL
-            MENUITEM "Side by side, half (1920x1080)", ID_STEREO3D_SBS_HALF
+            MENUITEM "Zabalené snímky (vlastní rozlišení 1920x2205)", ID_STEREO3D_FRAMEPACKED_CUSTOM
+            MENUITEM "Zabalené snímky (AMD, Intel před 12. gen.)", ID_STEREO3D_FRAMEPACKED_WIN
+            MENUITEM "Vedle sebe, plné (3840x1080)", ID_STEREO3D_SBS_FULL
+            MENUITEM "Vedle sebe, poloviční (1920x1080)", ID_STEREO3D_SBS_HALF
             MENUITEM SEPARATOR
             MENUITEM "Swap Left/Right",             ID_STEREO3D_SWAP_LEFTRIGHT
             MENUITEM SEPARATOR
-            POPUP "File layout (if not detected)"
+            POPUP "Uspořádání souboru (není-li zjištěno)"
             BEGIN
                 MENUITEM "Auto",                        ID_STEREO3D_SOURCE_AUTO
                 MENUITEM "2D",                          ID_STEREO3D_SOURCE_2D
-                MENUITEM "Side by side",                ID_STEREO3D_SOURCE_SBS
-                MENUITEM "Top-bottom",                  ID_STEREO3D_SOURCE_TB
+                MENUITEM "Vedle sebe",                ID_STEREO3D_SOURCE_SBS
+                MENUITEM "Nad sebou",                  ID_STEREO3D_SOURCE_TB
             END
             MENUITEM SEPARATOR
-            POPUP "3D subtitles"
+            POPUP "3D titulky"
             BEGIN
                 MENUITEM "Auto",                        ID_STEREO3D_SUBS_AUTO
-                MENUITEM "Split per eye",               ID_STEREO3D_SUBS_SPLIT
-                MENUITEM "Left copy in both eyes",      ID_STEREO3D_SUBS_LEFT
-                MENUITEM "Whole in both eyes",          ID_STEREO3D_SUBS_WHOLE
+                MENUITEM "Rozdělit pro každé oko",               ID_STEREO3D_SUBS_SPLIT
+                MENUITEM "Levá kopie v obou očích",      ID_STEREO3D_SUBS_LEFT
+                MENUITEM "Celé v obou očích",          ID_STEREO3D_SUBS_WHOLE
                 MENUITEM SEPARATOR
-                MENUITEM "Depth +",                     ID_STEREO3D_SUBS_DEPTH_INC
-                MENUITEM "Depth -",                     ID_STEREO3D_SUBS_DEPTH_DEC
+                MENUITEM "Hloubka +",                     ID_STEREO3D_SUBS_DEPTH_INC
+                MENUITEM "Hloubka -",                     ID_STEREO3D_SUBS_DEPTH_DEC
             END
             MENUITEM SEPARATOR
-            POPUP "Per-eye controls (full screen)"
+            POPUP "Ovládání pro každé oko (celá obr.)"
             BEGIN
                 MENUITEM "Auto",                         ID_STEREO3D_PEREYE_AUTO
-                MENUITEM "Side by side",                 ID_STEREO3D_PEREYE_SBS
-                MENUITEM "Over/under",                   ID_STEREO3D_PEREYE_TB
-                MENUITEM "Off",                          ID_STEREO3D_PEREYE_OFF
+                MENUITEM "Vedle sebe",                 ID_STEREO3D_PEREYE_SBS
+                MENUITEM "Nad sebou",                   ID_STEREO3D_PEREYE_TB
+                MENUITEM "Vypnuto",                          ID_STEREO3D_PEREYE_OFF
             END
         END
         MENUITEM SEPARATOR
@@ -3124,56 +3124,78 @@ BEGIN
     IDS_FRAMEPACKED_NO_DISPLAY_MODE "3D se zabalenými snímky: není k dispozici žádný režim displeje 1920x1080 @ 23/24 Hz"
     IDS_FRAMEPACKED_DISPLAY_MODE_FORMAT "3D se zabalenými snímky (%s): 1920x1080 @ %s Hz"
     IDS_FRAMEPACKED_DISPLAY_MODE_FAILED "3D se zabalenými snímky: nepodařilo se nastavit režim displeje 1920x1080"
-    IDS_FRAMEPACKED_STEP_ASIDE "Frame packed 3D needs 24 fps: this %s fps file is shown as it is (use your TV's 3D mode)"
+    IDS_FRAMEPACKED_STEP_ASIDE "3D se zabalenými snímky vyžaduje 24 fps: tento soubor s %s fps se zobrazí tak, jak je (použijte 3D režim televizoru)"
     IDS_MENU3D_EMPTY "(prázdné)"
-    IDS_STEREO3D_SOURCE_SBS "3D source: side by side"
-    IDS_STEREO3D_SOURCE_TB "3D source: top-bottom"
-    IDS_STEREO3D_SOURCE_2D "3D source: 2D"
-    IDS_STEREO3D_SOURCE_AUTO_SBS "Auto (side by side)"
-    IDS_STEREO3D_SOURCE_AUTO_TB "Auto (top-bottom)"
-    IDS_STEREO3D_SOURCE_AUTO "Source: Auto"
-    IDS_STEREO3D_SUBS_AUTO_WHOLE "Auto (whole in both eyes)"
-    IDS_STEREO3D_SUBS_AUTO_PICTURE "Auto (decided for each subtitle picture)"
-    IDS_STEREO3D_SUBS_OSD_AUTO "3D subtitles: Auto"
-    IDS_STEREO3D_SUBS_OSD_WHOLE "3D subtitles: whole in both eyes"
-    IDS_STEREO3D_SUBS_OSD_SPLIT "3D subtitles: split per eye"
-    IDS_STEREO3D_SUBS_OSD_LEFT "3D subtitles: left copy in both eyes"
-    IDS_STEREO3D_SUBS_DEPTH_OSD "3D subtitle depth: %d"
-    IDS_STEREO3D_SUBS_DEPTH_OSD_ZERO "3D subtitle depth: 0 (at screen level)"
-    IDS_STEREO3D_AUTO_UNCONVERTED "unconverted"
-    IDS_AG_STEREO3D_SUBS_DEPTH_INC "3D subtitle depth +"
-    IDS_AG_STEREO3D_SUBS_DEPTH_DEC "3D subtitle depth -"
-    IDS_WINSTEREO_NOT_AVAILABLE "Windows 3D display modes are not available on this display: move the player to a display connected to AMD graphics, or to Intel graphics older than 12th Gen Core (Intel removed 3D display modes from 12th Gen on)"
+    IDS_STEREO3D_SOURCE_SBS "3D zdroj: vedle sebe"
+    IDS_STEREO3D_SOURCE_TB "3D zdroj: nad sebou"
+    IDS_STEREO3D_SOURCE_2D "3D zdroj: 2D"
+    IDS_STEREO3D_SOURCE_AUTO_SBS "Auto (vedle sebe)"
+    IDS_STEREO3D_SOURCE_AUTO_TB "Auto (nad sebou)"
+    IDS_STEREO3D_SOURCE_AUTO "Zdroj: Auto"
+    IDS_STEREO3D_SUBS_AUTO_WHOLE "Auto (celé v obou očích)"
+    IDS_STEREO3D_SUBS_AUTO_PICTURE "Auto (rozhoduje se pro každý obrázek titulků)"
+    IDS_STEREO3D_SUBS_OSD_AUTO "3D titulky: Auto"
+    IDS_STEREO3D_SUBS_OSD_WHOLE "3D titulky: celé v obou očích"
+    IDS_STEREO3D_SUBS_OSD_SPLIT "3D titulky: rozdělené pro každé oko"
+    IDS_STEREO3D_SUBS_OSD_LEFT "3D titulky: levá kopie v obou očích"
+    IDS_STEREO3D_SUBS_DEPTH_OSD "Hloubka 3D titulků: %d"
+    IDS_STEREO3D_SUBS_DEPTH_OSD_ZERO "Hloubka 3D titulků: 0 (na úrovni obrazovky)"
+    IDS_STEREO3D_AUTO_UNCONVERTED "bez převodu"
+    IDS_AG_STEREO3D_SUBS_DEPTH_INC "Hloubka 3D titulků +"
+    IDS_AG_STEREO3D_SUBS_DEPTH_DEC "Hloubka 3D titulků -"
+    IDS_WINSTEREO_NOT_AVAILABLE "Režimy 3D zobrazení Windows nejsou na tomto displeji dostupné: přesuňte přehrávač na displej připojený ke grafice AMD nebo ke grafice Intel starší než 12. generace Core (od 12. generace Intel režimy 3D odstranil)"
     IDS_NV3D_NOT_AVAILABLE  "3D se zabalenými snímky NVIDIA není na tomto displeji k dispozici: přesuňte přehrávač na displej připojený ke kartě NVIDIA"
     IDS_NV3D_FAILED         "NVIDIA 3D se nespustilo. Ukončete režim na celou obrazovku a znovu přejděte na celou obrazovku."
-    IDS_BORDERLESS_MOVE_TITLE "These programs may be moved to your other display"
-    IDS_BORDERLESS_MOVE_TEXT "%s\n\nThey run as administrator, so MPC-3D cannot move them back. To prevent this, place your other display to the left of this one: Settings > System > Display."
-    IDS_HIDDENMSG_BORDERLESS_MOVE "Administrator programs that Borderless 3D may move"
+    IDS_BORDERLESS_MOVE_TITLE "Tyto programy mohou být přesunuty na váš druhý displej"
+    IDS_BORDERLESS_MOVE_TEXT "%s\n\nBěží jako správce, takže je MPC-3D nemůže přesunout zpět. Chcete-li tomu zabránit, umístěte druhý displej vlevo od tohoto: Nastavení > Systém > Obrazovka."
+    IDS_HIDDENMSG_BORDERLESS_MOVE "Programy správce, které může 3D Bez okrajů přesunout"
+    IDS_VDF_MVC_GROUP "3D Blu-ray (MVC 3D)"
+    IDS_VDF_MVC_HW "Hardwarové dekódování Intel (jen grafika Intel)"
+    IDS_VDF_MVC_HW_NOTE "Vypnuto: použije se softwarový dekodér (doporučeno). Změna platí od dalšího otevřeného souboru."
+    IDS_VDF_MVC_HW_WARNING "Hardwarový dekodér Intel může způsobit zamrznutí přehrávače u disků 3D Blu-ray a souborů MVC, například při opuštění 3D na celé obrazovce.\n\nPokud se to stane, zrušte zaškrtnutí: použije se softwarový dekodér.\n\nPřesto použít hardwarové dekódování Intel?"
+    IDS_NVSETUP_TITLE "NVIDIA 3D není zcela nastaveno"
+    IDS_NVSETUP_VISION_OK "NVIDIA 3D Vision: nainstalováno"
+    IDS_NVSETUP_VISION_MISSING "NVIDIA 3D Vision: chybí"
+    IDS_NVSETUP_SETTINGS_OK "Nastavení ovladače pro MPC-3D: nainstalováno"
+    IDS_NVSETUP_SETTINGS_MISSING "Nastavení ovladače pro MPC-3D: chybí"
+    IDS_NVSETUP_VISION_TEXT "Bez 3D Vision se televizor nepřepne do 3D. Nové ovladače NVIDIA ho už neobsahují, ale můžete ho doplnit. Nápověda ukazuje jak."
+    IDS_NVSETUP_SETTINGS_TEXT "Bez nastavení ovladače je 3D možné jen na celé obrazovce v režimu Exkluzivní, ne Bez okrajů. MPC-3D ho může přidat nyní: Windows požádá o oprávnění správce a MPC-3D se restartuje."
+    IDS_NVSETUP_ADD "Přidat nastavení ovladače"
+    IDS_NVSETUP_FAILED "Nastavení ovladače se nepodařilo přidat (chyba %d)."
+    IDS_NVSETUP_LINK "Jak nastavit NVIDIA 3D"
+    IDS_HIDDENMSG_NVSETUP "NVIDIA 3D není zcela nastaveno"
+    IDS_UPDATE_BOX_TITLE "Je k dispozici nová verze MPC-3D"
+    IDS_UPDATE_BOX_TEXT "Je k dispozici MPC-3D %s. Máte verzi %s."
+    IDS_UPDATE_DOWNLOAD "Na stránku stažení"
+    IDS_UPDATE_SKIP "Přeskočit tuto verzi"
+    IDS_UPDATE_LATER "Připomenout později"
+    IDS_UPDATE_TURNOFF "Nekontrolovat aktualizace automaticky"
+    IDS_UPDATE_OSD "Je k dispozici MPC-3D %s. Získáte ho: Nápověda > Zkontrolovat aktualizace"
     IDS_WINSTEREO_MODE_FORMAT "Windows Stereo (%s): %dx%d @ %s Hz"
-    IDS_WINSTEREO_SELECTED "3D: Frame packed (Windows stereo)"
-    IDS_WINSTEREO_ELEVATED  "These programs on this display are maximized and run as administrator: %s\n\nWhen frame-packed 3D switches the display mode to Exclusive Full Screen, Windows moves their maximized windows to another display, and it does not let MPC-3D put windows of administrator programs back. To avoid this, start them normally (not as administrator), or move them to another display."
-    IDS_WINSTEREO_ELEVATED_CONTINUE "Continue anyway"
-    IDS_WINSTEREO_ELEVATED_CANCEL "Cancel"
-    IDS_AMDSOUND_TITLE      "AMD's HDMI sound could crash this PC"
-    IDS_AMDSOUND_TEXT       "If the TV or AV receiver is switched off while AMD's HDMI sound is on, Windows can crash with a blue screen. You are not using that sound output now, so you can turn it off."
-    IDS_AMDSOUND_LINK       "How to turn it off"
-    IDS_AMDSOUND_DONTSHOW   "Don't show this again"
-    IDS_AMDSOUND_CONTINUE   "Continue"
-    IDS_AMDSCREEN_TITLE     "3D may stutter with your screens"
-    IDS_AMDSCREEN_TEXT      "Windows keeps time with another screen, not with this one, so the 3D picture can jump."
-    IDS_AMDSCREEN_LINK      "More info"
-    IDS_AMDSCREEN_REMEMBER  "Remember my choice"
-    IDS_AMDSCREEN_BORDERLESS "Borderless\nYou can use your other screens during the 3D. Smooth after a one-time change to Windows (see More info)."
-    IDS_AMDSCREEN_EXCLUSIVE "Exclusive\nNo change to Windows. The 3D ends when you switch to another program. MPC-3D restarts once."
-    IDS_AMDSCREEN_BORDERLESS_MAIN "Set up Borderless (recommended)\nOpens the help, which shows both steps."
-    IDS_AMDSCREEN_MAIN_TITLE "Borderless 3D is better, but it only works on your main display"
-    IDS_AMDSCREEN_MAIN_TEXT "With Borderless, the 3D keeps playing while you use your other displays.\n\nTo use it:\n1. Make this 3D display your main display: Settings > System > Display > Multiple displays > Make this my main display.\n2. Add one registry entry and restart Windows, so that the 3D is smooth. More info shows the exact command."
-    IDS_AMDSCREEN_MAIN_DONE " (Already done on this PC.)"
-    IDS_AMDSCREEN_EXCLUSIVE_NOW "Use Exclusive\nThe 3D ends when you switch to another program. MPC-3D restarts once."
-    IDS_WINSTEREO_FAILED    "Windows did not start 3D full screen. Leave full screen and go to full screen again."
-    IDS_HIDDENMSG_BORDERLESS "Borderless or Exclusive 3D (your remembered choice: Borderless)"
-    IDS_HIDDENMSG_EXCLUSIVE "Borderless or Exclusive 3D (your remembered choice: Exclusive)"
-    IDS_HIDDENMSG_ELEVATED  "Administrator programs that Exclusive 3D would move"
+    IDS_WINSTEREO_SELECTED "3D: zabalené snímky (Windows stereo)"
+    IDS_WINSTEREO_ELEVATED  "Tyto programy na tomto displeji jsou maximalizované a běží jako správce: %s\n\nKdyž 3D se zabalenými snímky přepne režim displeje na celou obrazovku Exkluzivní, Windows přesune jejich maximalizovaná okna na jiný displej a nedovolí MPC-3D vrátit okna programů správce. Abyste tomu předešli, spouštějte je běžně (ne jako správce), nebo je přesuňte na jiný displej."
+    IDS_WINSTEREO_ELEVATED_CONTINUE "Přesto pokračovat"
+    IDS_WINSTEREO_ELEVATED_CANCEL "Zrušit"
+    IDS_AMDSOUND_TITLE      "HDMI zvuk AMD může shodit tento počítač"
+    IDS_AMDSOUND_TEXT       "Pokud se televizor nebo AV přijímač vypne, když je zapnutý HDMI zvuk AMD, může Windows spadnout s modrou obrazovkou. Tento zvukový výstup teď nepoužíváte, takže ho můžete vypnout."
+    IDS_AMDSOUND_LINK       "Jak ho vypnout"
+    IDS_AMDSOUND_DONTSHOW   "Příště nezobrazovat"
+    IDS_AMDSOUND_CONTINUE   "Pokračovat"
+    IDS_AMDSCREEN_TITLE     "3D se může s vašimi obrazovkami trhat"
+    IDS_AMDSCREEN_TEXT      "Windows se řídí časováním jiné obrazovky, ne této, takže 3D obraz může poskakovat."
+    IDS_AMDSCREEN_LINK      "Více informací"
+    IDS_AMDSCREEN_REMEMBER  "Zapamatovat mou volbu"
+    IDS_AMDSCREEN_BORDERLESS "Bez okrajů\nBěhem 3D můžete používat ostatní obrazovky. Plynulé po jednorázové úpravě Windows (viz Více informací)."
+    IDS_AMDSCREEN_EXCLUSIVE "Exkluzivní\nBez úprav Windows. 3D skončí, když přepnete na jiný program. MPC-3D se jednou restartuje."
+    IDS_AMDSCREEN_BORDERLESS_MAIN "Nastavit Bez okrajů (doporučeno)\nOtevře nápovědu s oběma kroky."
+    IDS_AMDSCREEN_MAIN_TITLE "3D Bez okrajů je lepší, ale funguje jen na hlavním displeji"
+    IDS_AMDSCREEN_MAIN_TEXT "V režimu Bez okrajů 3D běží dál, zatímco používáte ostatní displeje.\n\nPostup:\n1. Nastavte tento 3D displej jako hlavní: Nastavení > Systém > Obrazovka > Více displejů > Nastavit jako hlavní displej.\n2. Přidejte jednu položku do registru a restartujte Windows, aby bylo 3D plynulé. Více informací ukazuje přesný příkaz."
+    IDS_AMDSCREEN_MAIN_DONE " (Na tomto počítači už hotovo.)"
+    IDS_AMDSCREEN_EXCLUSIVE_NOW "Použít Exkluzivní\n3D skončí, když přepnete na jiný program. MPC-3D se jednou restartuje."
+    IDS_WINSTEREO_FAILED    "Windows nespustil 3D na celé obrazovce. Opusťte celou obrazovku a přejděte na ni znovu."
+    IDS_HIDDENMSG_BORDERLESS "3D Bez okrajů nebo Exkluzivní (zapamatovaná volba: Bez okrajů)"
+    IDS_HIDDENMSG_EXCLUSIVE "3D Bez okrajů nebo Exkluzivní (zapamatovaná volba: Exkluzivní)"
+    IDS_HIDDENMSG_ELEVATED  "Programy správce, které by 3D Exkluzivní přesunul"
 END
 
 STRINGTABLE
@@ -3962,10 +3984,10 @@ BEGIN
     IDS_SATURATION_INC      "Zvýšení sytosti"
     IDS_SATURATION_DEC      "Snížení sytosti"
     IDS_RESET_COLOR         "Obnovit výchozí"
-    IDS_UPDATE_ERROR_DATA   "The update server gives the wrong data.\n\nPlease try later."
-    IDS_USING_NEWER_VERSION "You are already using the latest version %s."
+    IDS_UPDATE_ERROR_DATA   "Server aktualizací poskytuje chybná data.\n\nZkuste to později."
+    IDS_USING_NEWER_VERSION "Už používáte nejnovější verzi %s."
     IDS_NEW_UPDATE_AVAILABLE  "A new %s is available.\n\nDo you want to visit MPC-BE's website to download it?"
-    IDS_UPDATE_ERROR_CONNECT  "Aktualizační server nebyl nalezen.\n\nZkontrolujte připojení k Internetu a akci zopakujte později."
+    IDS_UPDATE_ERROR_CONNECT  "K serveru aktualizací se nelze připojit.\n\nZkuste to později."
     IDS_UPDATE_CLOSE        "&Zavřít"
     IDS_OSD_ZOOM            "Velikost: %.0lf%%"
 END

@@ -324,9 +324,9 @@ BEGIN
                     "Button",BS_AUTOCHECKBOX | WS_TABSTOP,10,152,278,9
     CONTROL         "بدء التشغيل من العنوان الرئيسي",IDC_CHECK3,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,10,164,220,9
     CONTROL         "Blu-ray: عرض قائمة القرص (وإلا تشغيل الفيلم الرئيسي)",IDC_CHECK_BD_MENU,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,10,176,278,9
-    CONTROL         "Blu-ray: let MPC-3D choose the subtitles (else follow the disc)",IDC_CHECK_BD_PLAYER_SUBS,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,10,188,278,9
-    CONTROL         "3D: use a file layout picked by hand also for the next files in which none is detected; keep the 3D subtitle choice",IDC_CHECK_STEREO3D_KEEP_SOURCE,"Button",BS_AUTOCHECKBOX | BS_TOP | BS_MULTILINE | WS_TABSTOP,10,200,278,18
-    GROUPBOX        "Frame packed 3D: video offset in ms (higher: the picture comes earlier)",IDC_STATIC,5,229,286,31
+    CONTROL         "Blu-ray: دع MPC-3D يختار الترجمة (وإلا فحسب القرص)",IDC_CHECK_BD_PLAYER_SUBS,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,10,188,278,9
+    CONTROL         "3D: استخدام التخطيط المختار يدويًا أيضًا للملفات التالية التي لا يُكتشف فيها تخطيط؛ وحفظ خيار ترجمة 3D",IDC_CHECK_STEREO3D_KEEP_SOURCE,"Button",BS_AUTOCHECKBOX | BS_TOP | BS_MULTILINE | WS_TABSTOP,10,200,278,18
+    GROUPBOX        "إطار معبأ 3D: إزاحة الفيديو بالملّي ثانية (أعلى: تظهر الصورة أبكر)",IDC_STATIC,5,229,286,31
     LTEXT           "NVIDIA:",IDC_STATIC,10,243,34,8
     EDITTEXT        IDC_EDIT_3DOFFSET_NVIDIA,46,241,34,13,ES_RIGHT | ES_AUTOHSCROLL
     LTEXT           "AMD, Intel:",IDC_STATIC,94,243,44,8
@@ -1137,7 +1137,7 @@ BEGIN
     GROUPBOX        "إدارة الإعدادات",IDC_STATIC,5,209,286,28
     PUSHBUTTON      "إعادة تعيين",IDC_RESET_SETTINGS,10,220,55,14
     PUSHBUTTON      "تصدير",IDC_EXPORT_SETTINGS,73,220,55,14
-    PUSHBUTTON      "Hidden messages...",IDC_SHOW_MESSAGES,136,220,150,14
+    PUSHBUTTON      "الرسائل المخفية...",IDC_SHOW_MESSAGES,136,220,150,14
 END
 
 IDD_TUNER_SCAN DIALOGEX 0, 0, 407, 246
@@ -1353,10 +1353,10 @@ END
 
 IDD_HIDDENMESSAGES DIALOGEX 0, 0, 260, 104
 STYLE DS_SETFONT | DS_MODALFRAME | WS_POPUP | WS_CAPTION | WS_SYSMENU
-CAPTION "Hidden messages"
+CAPTION "الرسائل المخفية"
 FONT 8, "MS Shell Dlg", 400, 0, 0x1
 BEGIN
-    LTEXT           "Check the messages you want to see again:",IDC_STATIC,7,7,246,10
+    LTEXT           "حدد الرسائل التي تريد رؤيتها مجددًا:",IDC_STATIC,7,7,246,10
     CONTROL         "",IDC_LIST1,"SysListView32",LVS_REPORT | LVS_SINGLESEL | LVS_ALIGNLEFT | LVS_NOCOLUMNHEADER | WS_BORDER | WS_TABSTOP,7,20,246,56
     DEFPUSHBUTTON   "OK",IDOK,149,83,50,14
     PUSHBUTTON      "Cancel",IDCANCEL,203,83,50,14
@@ -1750,38 +1750,38 @@ BEGIN
             MENUITEM "نصف OverUnder",              ID_STEREO3D_HALFOVERUNDER
             MENUITEM "OverUnder",                   ID_STEREO3D_OVERUNDER
             MENUITEM "إطار معبأ (NVIDIA 3D Vision)", ID_STEREO3D_FRAMEPACKED_NV
-            MENUITEM "Frame packed (custom 1920x2205 resolution)", ID_STEREO3D_FRAMEPACKED_CUSTOM
-            MENUITEM "Frame packed (AMD, Intel before 12th Gen)", ID_STEREO3D_FRAMEPACKED_WIN
-            MENUITEM "Side by side, full (3840x1080)", ID_STEREO3D_SBS_FULL
-            MENUITEM "Side by side, half (1920x1080)", ID_STEREO3D_SBS_HALF
+            MENUITEM "إطار معبأ (دقة مخصصة 1920x2205)", ID_STEREO3D_FRAMEPACKED_CUSTOM
+            MENUITEM "إطار معبأ (AMD، وIntel قبل الجيل 12)", ID_STEREO3D_FRAMEPACKED_WIN
+            MENUITEM "جنبًا إلى جنب، كامل (3840x1080)", ID_STEREO3D_SBS_FULL
+            MENUITEM "جنبًا إلى جنب، نصفي (1920x1080)", ID_STEREO3D_SBS_HALF
             MENUITEM SEPARATOR
             MENUITEM "تبديل اليسار/اليمين",             ID_STEREO3D_SWAP_LEFTRIGHT
             MENUITEM SEPARATOR
-            POPUP "File layout (if not detected)"
+            POPUP "تخطيط الملف (إن لم يُكتشف)"
             BEGIN
                 MENUITEM "Auto",                        ID_STEREO3D_SOURCE_AUTO
                 MENUITEM "2D",                          ID_STEREO3D_SOURCE_2D
-                MENUITEM "Side by side",                ID_STEREO3D_SOURCE_SBS
-                MENUITEM "Top-bottom",                  ID_STEREO3D_SOURCE_TB
+                MENUITEM "جنبًا إلى جنب",                ID_STEREO3D_SOURCE_SBS
+                MENUITEM "علوي/سفلي",                  ID_STEREO3D_SOURCE_TB
             END
             MENUITEM SEPARATOR
-            POPUP "3D subtitles"
+            POPUP "ترجمة 3D"
             BEGIN
                 MENUITEM "Auto",                        ID_STEREO3D_SUBS_AUTO
-                MENUITEM "Split per eye",               ID_STEREO3D_SUBS_SPLIT
-                MENUITEM "Left copy in both eyes",      ID_STEREO3D_SUBS_LEFT
-                MENUITEM "Whole in both eyes",          ID_STEREO3D_SUBS_WHOLE
+                MENUITEM "مقسومة لكل عين",               ID_STEREO3D_SUBS_SPLIT
+                MENUITEM "النسخة اليسرى في العينين",      ID_STEREO3D_SUBS_LEFT
+                MENUITEM "كاملة في العينين",          ID_STEREO3D_SUBS_WHOLE
                 MENUITEM SEPARATOR
-                MENUITEM "Depth +",                     ID_STEREO3D_SUBS_DEPTH_INC
-                MENUITEM "Depth -",                     ID_STEREO3D_SUBS_DEPTH_DEC
+                MENUITEM "العمق +",                     ID_STEREO3D_SUBS_DEPTH_INC
+                MENUITEM "العمق -",                     ID_STEREO3D_SUBS_DEPTH_DEC
             END
             MENUITEM SEPARATOR
-            POPUP "Per-eye controls (full screen)"
+            POPUP "عناصر التحكم لكل عين (ملء الشاشة)"
             BEGIN
                 MENUITEM "Auto",                         ID_STEREO3D_PEREYE_AUTO
-                MENUITEM "Side by side",                 ID_STEREO3D_PEREYE_SBS
-                MENUITEM "Over/under",                   ID_STEREO3D_PEREYE_TB
-                MENUITEM "Off",                          ID_STEREO3D_PEREYE_OFF
+                MENUITEM "جنبًا إلى جنب",                 ID_STEREO3D_PEREYE_SBS
+                MENUITEM "علوي/سفلي",                   ID_STEREO3D_PEREYE_TB
+                MENUITEM "معطل",                          ID_STEREO3D_PEREYE_OFF
             END
         END
         MENUITEM SEPARATOR
@@ -1963,38 +1963,38 @@ BEGIN
             MENUITEM "نصف علوي/سفلي (Half OverUnder)",              ID_STEREO3D_HALFOVERUNDER
             MENUITEM "علوي/سفلي (OverUnder)",                   ID_STEREO3D_OVERUNDER
             MENUITEM "إطار معبأ (NVIDIA 3D Vision)", ID_STEREO3D_FRAMEPACKED_NV
-            MENUITEM "Frame packed (custom 1920x2205 resolution)", ID_STEREO3D_FRAMEPACKED_CUSTOM
-            MENUITEM "Frame packed (AMD, Intel before 12th Gen)", ID_STEREO3D_FRAMEPACKED_WIN
-            MENUITEM "Side by side, full (3840x1080)", ID_STEREO3D_SBS_FULL
-            MENUITEM "Side by side, half (1920x1080)", ID_STEREO3D_SBS_HALF
+            MENUITEM "إطار معبأ (دقة مخصصة 1920x2205)", ID_STEREO3D_FRAMEPACKED_CUSTOM
+            MENUITEM "إطار معبأ (AMD، وIntel قبل الجيل 12)", ID_STEREO3D_FRAMEPACKED_WIN
+            MENUITEM "جنبًا إلى جنب، كامل (3840x1080)", ID_STEREO3D_SBS_FULL
+            MENUITEM "جنبًا إلى جنب، نصفي (1920x1080)", ID_STEREO3D_SBS_HALF
             MENUITEM SEPARATOR
             MENUITEM "مبادلة اليسار/اليمين",             ID_STEREO3D_SWAP_LEFTRIGHT
             MENUITEM SEPARATOR
-            POPUP "File layout (if not detected)"
+            POPUP "تخطيط الملف (إن لم يُكتشف)"
             BEGIN
                 MENUITEM "Auto",                        ID_STEREO3D_SOURCE_AUTO
                 MENUITEM "2D",                          ID_STEREO3D_SOURCE_2D
-                MENUITEM "Side by side",                ID_STEREO3D_SOURCE_SBS
-                MENUITEM "Top-bottom",                  ID_STEREO3D_SOURCE_TB
+                MENUITEM "جنبًا إلى جنب",                ID_STEREO3D_SOURCE_SBS
+                MENUITEM "علوي/سفلي",                  ID_STEREO3D_SOURCE_TB
             END
             MENUITEM SEPARATOR
-            POPUP "3D subtitles"
+            POPUP "ترجمة 3D"
             BEGIN
                 MENUITEM "Auto",                        ID_STEREO3D_SUBS_AUTO
-                MENUITEM "Split per eye",               ID_STEREO3D_SUBS_SPLIT
-                MENUITEM "Left copy in both eyes",      ID_STEREO3D_SUBS_LEFT
-                MENUITEM "Whole in both eyes",          ID_STEREO3D_SUBS_WHOLE
+                MENUITEM "مقسومة لكل عين",               ID_STEREO3D_SUBS_SPLIT
+                MENUITEM "النسخة اليسرى في العينين",      ID_STEREO3D_SUBS_LEFT
+                MENUITEM "كاملة في العينين",          ID_STEREO3D_SUBS_WHOLE
                 MENUITEM SEPARATOR
-                MENUITEM "Depth +",                     ID_STEREO3D_SUBS_DEPTH_INC
-                MENUITEM "Depth -",                     ID_STEREO3D_SUBS_DEPTH_DEC
+                MENUITEM "العمق +",                     ID_STEREO3D_SUBS_DEPTH_INC
+                MENUITEM "العمق -",                     ID_STEREO3D_SUBS_DEPTH_DEC
             END
             MENUITEM SEPARATOR
-            POPUP "Per-eye controls (full screen)"
+            POPUP "عناصر التحكم لكل عين (ملء الشاشة)"
             BEGIN
                 MENUITEM "Auto",                         ID_STEREO3D_PEREYE_AUTO
-                MENUITEM "Side by side",                 ID_STEREO3D_PEREYE_SBS
-                MENUITEM "Over/under",                   ID_STEREO3D_PEREYE_TB
-                MENUITEM "Off",                          ID_STEREO3D_PEREYE_OFF
+                MENUITEM "جنبًا إلى جنب",                 ID_STEREO3D_PEREYE_SBS
+                MENUITEM "علوي/سفلي",                   ID_STEREO3D_PEREYE_TB
+                MENUITEM "معطل",                          ID_STEREO3D_PEREYE_OFF
             END
         END
         MENUITEM SEPARATOR
@@ -2084,38 +2084,38 @@ BEGIN
                 MENUITEM "نصف علوي/سفلي (Half OverUnder)",              ID_STEREO3D_HALFOVERUNDER
                 MENUITEM "علوي/سفلي (OverUnder)",                   ID_STEREO3D_OVERUNDER
                 MENUITEM "إطار معبأ (NVIDIA 3D Vision)", ID_STEREO3D_FRAMEPACKED_NV
-                MENUITEM "Frame packed (custom 1920x2205 resolution)", ID_STEREO3D_FRAMEPACKED_CUSTOM
-                MENUITEM "Frame packed (AMD, Intel before 12th Gen)", ID_STEREO3D_FRAMEPACKED_WIN
-                MENUITEM "Side by side, full (3840x1080)", ID_STEREO3D_SBS_FULL
-                MENUITEM "Side by side, half (1920x1080)", ID_STEREO3D_SBS_HALF
+                MENUITEM "إطار معبأ (دقة مخصصة 1920x2205)", ID_STEREO3D_FRAMEPACKED_CUSTOM
+                MENUITEM "إطار معبأ (AMD، وIntel قبل الجيل 12)", ID_STEREO3D_FRAMEPACKED_WIN
+                MENUITEM "جنبًا إلى جنب، كامل (3840x1080)", ID_STEREO3D_SBS_FULL
+                MENUITEM "جنبًا إلى جنب، نصفي (1920x1080)", ID_STEREO3D_SBS_HALF
                 MENUITEM SEPARATOR
                 MENUITEM "مبادلة اليسار/اليمين",             ID_STEREO3D_SWAP_LEFTRIGHT
                 MENUITEM SEPARATOR
-                POPUP "File layout (if not detected)"
+                POPUP "تخطيط الملف (إن لم يُكتشف)"
                 BEGIN
                     MENUITEM "Auto",                        ID_STEREO3D_SOURCE_AUTO
                     MENUITEM "2D",                          ID_STEREO3D_SOURCE_2D
-                    MENUITEM "Side by side",                ID_STEREO3D_SOURCE_SBS
-                    MENUITEM "Top-bottom",                  ID_STEREO3D_SOURCE_TB
+                    MENUITEM "جنبًا إلى جنب",                ID_STEREO3D_SOURCE_SBS
+                    MENUITEM "علوي/سفلي",                  ID_STEREO3D_SOURCE_TB
                 END
                 MENUITEM SEPARATOR
-                POPUP "3D subtitles"
+                POPUP "ترجمة 3D"
                 BEGIN
                     MENUITEM "Auto",                        ID_STEREO3D_SUBS_AUTO
-                    MENUITEM "Split per eye",               ID_STEREO3D_SUBS_SPLIT
-                    MENUITEM "Left copy in both eyes",      ID_STEREO3D_SUBS_LEFT
-                    MENUITEM "Whole in both eyes",          ID_STEREO3D_SUBS_WHOLE
+                    MENUITEM "مقسومة لكل عين",               ID_STEREO3D_SUBS_SPLIT
+                    MENUITEM "النسخة اليسرى في العينين",      ID_STEREO3D_SUBS_LEFT
+                    MENUITEM "كاملة في العينين",          ID_STEREO3D_SUBS_WHOLE
                     MENUITEM SEPARATOR
-                    MENUITEM "Depth +",                     ID_STEREO3D_SUBS_DEPTH_INC
-                    MENUITEM "Depth -",                     ID_STEREO3D_SUBS_DEPTH_DEC
+                    MENUITEM "العمق +",                     ID_STEREO3D_SUBS_DEPTH_INC
+                    MENUITEM "العمق -",                     ID_STEREO3D_SUBS_DEPTH_DEC
                 END
                 MENUITEM SEPARATOR
-                POPUP "Per-eye controls (full screen)"
+                POPUP "عناصر التحكم لكل عين (ملء الشاشة)"
                 BEGIN
                     MENUITEM "Auto",                         ID_STEREO3D_PEREYE_AUTO
-                    MENUITEM "Side by side",                 ID_STEREO3D_PEREYE_SBS
-                    MENUITEM "Over/under",                   ID_STEREO3D_PEREYE_TB
-                    MENUITEM "Off",                          ID_STEREO3D_PEREYE_OFF
+                    MENUITEM "جنبًا إلى جنب",                 ID_STEREO3D_PEREYE_SBS
+                    MENUITEM "علوي/سفلي",                   ID_STEREO3D_PEREYE_TB
+                    MENUITEM "معطل",                          ID_STEREO3D_PEREYE_OFF
                 END
             END
             MENUITEM SEPARATOR
@@ -2194,38 +2194,38 @@ BEGIN
             MENUITEM "نصف علوي/سفلي (Half OverUnder)",              ID_STEREO3D_HALFOVERUNDER
             MENUITEM "علوي/سفلي (OverUnder)",                   ID_STEREO3D_OVERUNDER
             MENUITEM "إطار معبأ (NVIDIA 3D Vision)", ID_STEREO3D_FRAMEPACKED_NV
-            MENUITEM "Frame packed (custom 1920x2205 resolution)", ID_STEREO3D_FRAMEPACKED_CUSTOM
-            MENUITEM "Frame packed (AMD, Intel before 12th Gen)", ID_STEREO3D_FRAMEPACKED_WIN
-            MENUITEM "Side by side, full (3840x1080)", ID_STEREO3D_SBS_FULL
-            MENUITEM "Side by side, half (1920x1080)", ID_STEREO3D_SBS_HALF
+            MENUITEM "إطار معبأ (دقة مخصصة 1920x2205)", ID_STEREO3D_FRAMEPACKED_CUSTOM
+            MENUITEM "إطار معبأ (AMD، وIntel قبل الجيل 12)", ID_STEREO3D_FRAMEPACKED_WIN
+            MENUITEM "جنبًا إلى جنب، كامل (3840x1080)", ID_STEREO3D_SBS_FULL
+            MENUITEM "جنبًا إلى جنب، نصفي (1920x1080)", ID_STEREO3D_SBS_HALF
             MENUITEM SEPARATOR
             MENUITEM "مبادلة اليسار/اليمين",             ID_STEREO3D_SWAP_LEFTRIGHT
             MENUITEM SEPARATOR
-            POPUP "File layout (if not detected)"
+            POPUP "تخطيط الملف (إن لم يُكتشف)"
             BEGIN
                 MENUITEM "Auto",                        ID_STEREO3D_SOURCE_AUTO
                 MENUITEM "2D",                          ID_STEREO3D_SOURCE_2D
-                MENUITEM "Side by side",                ID_STEREO3D_SOURCE_SBS
-                MENUITEM "Top-bottom",                  ID_STEREO3D_SOURCE_TB
+                MENUITEM "جنبًا إلى جنب",                ID_STEREO3D_SOURCE_SBS
+                MENUITEM "علوي/سفلي",                  ID_STEREO3D_SOURCE_TB
             END
             MENUITEM SEPARATOR
-            POPUP "3D subtitles"
+            POPUP "ترجمة 3D"
             BEGIN
                 MENUITEM "Auto",                        ID_STEREO3D_SUBS_AUTO
-                MENUITEM "Split per eye",               ID_STEREO3D_SUBS_SPLIT
-                MENUITEM "Left copy in both eyes",      ID_STEREO3D_SUBS_LEFT
-                MENUITEM "Whole in both eyes",          ID_STEREO3D_SUBS_WHOLE
+                MENUITEM "مقسومة لكل عين",               ID_STEREO3D_SUBS_SPLIT
+                MENUITEM "النسخة اليسرى في العينين",      ID_STEREO3D_SUBS_LEFT
+                MENUITEM "كاملة في العينين",          ID_STEREO3D_SUBS_WHOLE
                 MENUITEM SEPARATOR
-                MENUITEM "Depth +",                     ID_STEREO3D_SUBS_DEPTH_INC
-                MENUITEM "Depth -",                     ID_STEREO3D_SUBS_DEPTH_DEC
+                MENUITEM "العمق +",                     ID_STEREO3D_SUBS_DEPTH_INC
+                MENUITEM "العمق -",                     ID_STEREO3D_SUBS_DEPTH_DEC
             END
             MENUITEM SEPARATOR
-            POPUP "Per-eye controls (full screen)"
+            POPUP "عناصر التحكم لكل عين (ملء الشاشة)"
             BEGIN
                 MENUITEM "Auto",                         ID_STEREO3D_PEREYE_AUTO
-                MENUITEM "Side by side",                 ID_STEREO3D_PEREYE_SBS
-                MENUITEM "Over/under",                   ID_STEREO3D_PEREYE_TB
-                MENUITEM "Off",                          ID_STEREO3D_PEREYE_OFF
+                MENUITEM "جنبًا إلى جنب",                 ID_STEREO3D_PEREYE_SBS
+                MENUITEM "علوي/سفلي",                   ID_STEREO3D_PEREYE_TB
+                MENUITEM "معطل",                          ID_STEREO3D_PEREYE_OFF
             END
         END
         MENUITEM SEPARATOR
@@ -3122,56 +3122,78 @@ BEGIN
     IDS_FRAMEPACKED_NO_DISPLAY_MODE "ثلاثي الأبعاد بإطار معبأ: لا يتوفر وضع عرض 1920x1080 @ 23/24 هرتز"
     IDS_FRAMEPACKED_DISPLAY_MODE_FORMAT "ثلاثي الأبعاد بإطار معبأ (%s): 1920x1080 @ %s هرتز"
     IDS_FRAMEPACKED_DISPLAY_MODE_FAILED "ثلاثي الأبعاد بإطار معبأ: فشل ضبط وضع العرض 1920x1080"
-    IDS_FRAMEPACKED_STEP_ASIDE "Frame packed 3D needs 24 fps: this %s fps file is shown as it is (use your TV's 3D mode)"
+    IDS_FRAMEPACKED_STEP_ASIDE "الإطار المعبأ ثلاثي الأبعاد يحتاج 24 fps: يُعرض هذا الملف (%s fps) كما هو (استخدم وضع 3D في التلفاز)"
     IDS_MENU3D_EMPTY "(فارغ)"
-    IDS_STEREO3D_SOURCE_SBS "3D source: side by side"
-    IDS_STEREO3D_SOURCE_TB "3D source: top-bottom"
-    IDS_STEREO3D_SOURCE_2D "3D source: 2D"
-    IDS_STEREO3D_SOURCE_AUTO_SBS "Auto (side by side)"
-    IDS_STEREO3D_SOURCE_AUTO_TB "Auto (top-bottom)"
-    IDS_STEREO3D_SOURCE_AUTO "Source: Auto"
-    IDS_STEREO3D_SUBS_AUTO_WHOLE "Auto (whole in both eyes)"
-    IDS_STEREO3D_SUBS_AUTO_PICTURE "Auto (decided for each subtitle picture)"
-    IDS_STEREO3D_SUBS_OSD_AUTO "3D subtitles: Auto"
-    IDS_STEREO3D_SUBS_OSD_WHOLE "3D subtitles: whole in both eyes"
-    IDS_STEREO3D_SUBS_OSD_SPLIT "3D subtitles: split per eye"
-    IDS_STEREO3D_SUBS_OSD_LEFT "3D subtitles: left copy in both eyes"
-    IDS_STEREO3D_SUBS_DEPTH_OSD "3D subtitle depth: %d"
-    IDS_STEREO3D_SUBS_DEPTH_OSD_ZERO "3D subtitle depth: 0 (at screen level)"
-    IDS_STEREO3D_AUTO_UNCONVERTED "unconverted"
-    IDS_AG_STEREO3D_SUBS_DEPTH_INC "3D subtitle depth +"
-    IDS_AG_STEREO3D_SUBS_DEPTH_DEC "3D subtitle depth -"
-    IDS_WINSTEREO_NOT_AVAILABLE "Windows 3D display modes are not available on this display: move the player to a display connected to AMD graphics, or to Intel graphics older than 12th Gen Core (Intel removed 3D display modes from 12th Gen on)"
+    IDS_STEREO3D_SOURCE_SBS "مصدر 3D: جنبًا إلى جنب"
+    IDS_STEREO3D_SOURCE_TB "مصدر 3D: علوي/سفلي"
+    IDS_STEREO3D_SOURCE_2D "مصدر 3D: 2D"
+    IDS_STEREO3D_SOURCE_AUTO_SBS "تلقائي (جنبًا إلى جنب)"
+    IDS_STEREO3D_SOURCE_AUTO_TB "تلقائي (علوي/سفلي)"
+    IDS_STEREO3D_SOURCE_AUTO "المصدر: تلقائي"
+    IDS_STEREO3D_SUBS_AUTO_WHOLE "تلقائي (كاملة في كلتا العينين)"
+    IDS_STEREO3D_SUBS_AUTO_PICTURE "تلقائي (يُقرَّر لكل صورة ترجمة)"
+    IDS_STEREO3D_SUBS_OSD_AUTO "ترجمة 3D: تلقائي"
+    IDS_STEREO3D_SUBS_OSD_WHOLE "ترجمة 3D: كاملة في كلتا العينين"
+    IDS_STEREO3D_SUBS_OSD_SPLIT "ترجمة 3D: مقسومة لكل عين"
+    IDS_STEREO3D_SUBS_OSD_LEFT "ترجمة 3D: النسخة اليسرى في كلتا العينين"
+    IDS_STEREO3D_SUBS_DEPTH_OSD "عمق ترجمة 3D: %d"
+    IDS_STEREO3D_SUBS_DEPTH_OSD_ZERO "عمق ترجمة 3D: 0 (بمستوى الشاشة)"
+    IDS_STEREO3D_AUTO_UNCONVERTED "دون تحويل"
+    IDS_AG_STEREO3D_SUBS_DEPTH_INC "عمق ترجمة 3D +"
+    IDS_AG_STEREO3D_SUBS_DEPTH_DEC "عمق ترجمة 3D -"
+    IDS_WINSTEREO_NOT_AVAILABLE "أوضاع عرض 3D في Windows غير متوفرة على هذه الشاشة: انقل المشغل إلى شاشة موصولة ببطاقة رسوميات AMD، أو برسوميات Intel أقدم من الجيل 12 من Core (أزالت Intel أوضاع عرض 3D بدءًا من الجيل 12)"
     IDS_NV3D_NOT_AVAILABLE  "ثلاثي الأبعاد بإطار معبأ من NVIDIA غير متاح على هذه الشاشة: انقل المشغل إلى شاشة متصلة ببطاقة NVIDIA"
     IDS_NV3D_FAILED         "لم يبدأ العرض ثلاثي الأبعاد من NVIDIA. اخرج من وضع ملء الشاشة ثم انتقل إلى ملء الشاشة مرة أخرى."
-    IDS_BORDERLESS_MOVE_TITLE "These programs may be moved to your other display"
-    IDS_BORDERLESS_MOVE_TEXT "%s\n\nThey run as administrator, so MPC-3D cannot move them back. To prevent this, place your other display to the left of this one: Settings > System > Display."
-    IDS_HIDDENMSG_BORDERLESS_MOVE "Administrator programs that Borderless 3D may move"
+    IDS_BORDERLESS_MOVE_TITLE "قد تُنقل هذه البرامج إلى شاشتك الأخرى"
+    IDS_BORDERLESS_MOVE_TEXT "%s\n\nتعمل بصلاحيات المسؤول، لذا لا يستطيع MPC-3D إعادتها. لمنع ذلك، ضع شاشتك الأخرى على يسار هذه الشاشة: الإعدادات > النظام > العرض."
+    IDS_HIDDENMSG_BORDERLESS_MOVE "برامج المسؤول التي قد ينقلها 3D بلا حدود"
+    IDS_VDF_MVC_GROUP "3D Blu-ray (MVC 3D)"
+    IDS_VDF_MVC_HW "استخدام فك الترميز العتادي من Intel (رسوميات Intel فقط)"
+    IDS_VDF_MVC_HW_NOTE "معطل: يُستخدم فك الترميز البرمجي (موصى به). يسري التغيير على الملف التالي الذي تفتحه."
+    IDS_VDF_MVC_HW_WARNING "قد يتسبب فك الترميز العتادي من Intel في تعليق المشغل مع أقراص 3D Blu-ray وملفات MVC، مثلًا عند مغادرة ملء الشاشة ثلاثي الأبعاد.\n\nإذا حدث ذلك، ألغِ تحديد هذا المربع: فيُستخدم فك الترميز البرمجي.\n\nهل تريد استخدام فك الترميز العتادي من Intel رغم ذلك؟"
+    IDS_NVSETUP_TITLE "إعداد NVIDIA 3D غير مكتمل"
+    IDS_NVSETUP_VISION_OK "NVIDIA 3D Vision: مثبت"
+    IDS_NVSETUP_VISION_MISSING "NVIDIA 3D Vision: مفقود"
+    IDS_NVSETUP_SETTINGS_OK "إعدادات برنامج التشغيل لـ MPC-3D: مثبتة"
+    IDS_NVSETUP_SETTINGS_MISSING "إعدادات برنامج التشغيل لـ MPC-3D: مفقودة"
+    IDS_NVSETUP_VISION_TEXT "دون 3D Vision لا ينتقل التلفاز إلى 3D. لم تعد برامج تشغيل NVIDIA الجديدة تتضمنه، لكن يمكنك إضافته. تشرح المساعدة الطريقة."
+    IDS_NVSETUP_SETTINGS_TEXT "دون إعدادات برنامج التشغيل، لا يعمل 3D إلا في ملء الشاشة الحصري، لا بلا حدود. يمكن لـ MPC-3D إضافتها الآن: يطلب Windows إذن المسؤول، ثم يُعاد تشغيل MPC-3D."
+    IDS_NVSETUP_ADD "إضافة إعدادات التشغيل"
+    IDS_NVSETUP_FAILED "تعذرت إضافة إعدادات برنامج التشغيل (الخطأ %d)."
+    IDS_NVSETUP_LINK "كيفية إعداد NVIDIA 3D"
+    IDS_HIDDENMSG_NVSETUP "إعداد NVIDIA 3D غير مكتمل"
+    IDS_UPDATE_BOX_TITLE "يتوفر إصدار جديد من MPC-3D"
+    IDS_UPDATE_BOX_TEXT "يتوفر MPC-3D %s. لديك الإصدار %s."
+    IDS_UPDATE_DOWNLOAD "فتح صفحة التنزيل"
+    IDS_UPDATE_SKIP "تخطي هذا الإصدار"
+    IDS_UPDATE_LATER "ذكرني لاحقًا"
+    IDS_UPDATE_TURNOFF "عدم التحقق من التحديثات تلقائيًا"
+    IDS_UPDATE_OSD "يتوفر MPC-3D %s. للحصول عليه: مساعدة > التحقق من التحديثات"
     IDS_WINSTEREO_MODE_FORMAT "Windows Stereo (%s): %dx%d @ %s Hz"
-    IDS_WINSTEREO_SELECTED "3D: Frame packed (Windows stereo)"
-    IDS_WINSTEREO_ELEVATED  "These programs on this display are maximized and run as administrator: %s\n\nWhen frame-packed 3D switches the display mode to Exclusive Full Screen, Windows moves their maximized windows to another display, and it does not let MPC-3D put windows of administrator programs back. To avoid this, start them normally (not as administrator), or move them to another display."
-    IDS_WINSTEREO_ELEVATED_CONTINUE "Continue anyway"
-    IDS_WINSTEREO_ELEVATED_CANCEL "Cancel"
-    IDS_AMDSOUND_TITLE      "AMD's HDMI sound could crash this PC"
-    IDS_AMDSOUND_TEXT       "If the TV or AV receiver is switched off while AMD's HDMI sound is on, Windows can crash with a blue screen. You are not using that sound output now, so you can turn it off."
-    IDS_AMDSOUND_LINK       "How to turn it off"
-    IDS_AMDSOUND_DONTSHOW   "Don't show this again"
-    IDS_AMDSOUND_CONTINUE   "Continue"
-    IDS_AMDSCREEN_TITLE     "3D may stutter with your screens"
-    IDS_AMDSCREEN_TEXT      "Windows keeps time with another screen, not with this one, so the 3D picture can jump."
-    IDS_AMDSCREEN_LINK      "More info"
-    IDS_AMDSCREEN_REMEMBER  "Remember my choice"
-    IDS_AMDSCREEN_BORDERLESS "Borderless\nYou can use your other screens during the 3D. Smooth after a one-time change to Windows (see More info)."
-    IDS_AMDSCREEN_EXCLUSIVE "Exclusive\nNo change to Windows. The 3D ends when you switch to another program. MPC-3D restarts once."
-    IDS_AMDSCREEN_BORDERLESS_MAIN "Set up Borderless (recommended)\nOpens the help, which shows both steps."
-    IDS_AMDSCREEN_MAIN_TITLE "Borderless 3D is better, but it only works on your main display"
-    IDS_AMDSCREEN_MAIN_TEXT "With Borderless, the 3D keeps playing while you use your other displays.\n\nTo use it:\n1. Make this 3D display your main display: Settings > System > Display > Multiple displays > Make this my main display.\n2. Add one registry entry and restart Windows, so that the 3D is smooth. More info shows the exact command."
-    IDS_AMDSCREEN_MAIN_DONE " (Already done on this PC.)"
-    IDS_AMDSCREEN_EXCLUSIVE_NOW "Use Exclusive\nThe 3D ends when you switch to another program. MPC-3D restarts once."
-    IDS_WINSTEREO_FAILED    "Windows did not start 3D full screen. Leave full screen and go to full screen again."
-    IDS_HIDDENMSG_BORDERLESS "Borderless or Exclusive 3D (your remembered choice: Borderless)"
-    IDS_HIDDENMSG_EXCLUSIVE "Borderless or Exclusive 3D (your remembered choice: Exclusive)"
-    IDS_HIDDENMSG_ELEVATED  "Administrator programs that Exclusive 3D would move"
+    IDS_WINSTEREO_SELECTED "3D: إطار معبأ (Windows stereo)"
+    IDS_WINSTEREO_ELEVATED  "هذه البرامج على هذه الشاشة مكبرة وتعمل بصلاحيات المسؤول: %s\n\nعندما يبدل 3D بإطار معبأ وضع العرض إلى ملء الشاشة الحصري، ينقل Windows نوافذها المكبرة إلى شاشة أخرى، ولا يسمح لـ MPC-3D بإعادة نوافذ برامج المسؤول. لتجنب ذلك، شغّلها بشكل عادي (لا بصلاحيات المسؤول)، أو انقلها إلى شاشة أخرى."
+    IDS_WINSTEREO_ELEVATED_CONTINUE "المتابعة على أي حال"
+    IDS_WINSTEREO_ELEVATED_CANCEL "إلغاء"
+    IDS_AMDSOUND_TITLE      "قد يتسبب صوت HDMI من AMD في تعطل هذا الكمبيوتر"
+    IDS_AMDSOUND_TEXT       "إذا أُطفئ التلفاز أو مستقبل AV أثناء تشغيل صوت HDMI من AMD، فقد يتعطل Windows بشاشة زرقاء. أنت لا تستخدم مخرج الصوت هذا الآن، فيمكنك إيقافه."
+    IDS_AMDSOUND_LINK       "كيفية إيقافه"
+    IDS_AMDSOUND_DONTSHOW   "عدم إظهار هذا مجددًا"
+    IDS_AMDSOUND_CONTINUE   "متابعة"
+    IDS_AMDSCREEN_TITLE     "قد يتقطع 3D مع شاشاتك"
+    IDS_AMDSCREEN_TEXT      "يضبط Windows توقيته على شاشة أخرى لا على هذه، لذا قد تقفز صورة 3D."
+    IDS_AMDSCREEN_LINK      "مزيد من المعلومات"
+    IDS_AMDSCREEN_REMEMBER  "تذكر اختياري"
+    IDS_AMDSCREEN_BORDERLESS "بلا حدود\nيمكنك استخدام شاشاتك الأخرى أثناء 3D. سلس بعد تغيير لمرة واحدة في Windows (انظر مزيد من المعلومات)."
+    IDS_AMDSCREEN_EXCLUSIVE "حصري\nلا تغيير في Windows. ينتهي 3D عند الانتقال إلى برنامج آخر. يُعاد تشغيل MPC-3D مرة واحدة."
+    IDS_AMDSCREEN_BORDERLESS_MAIN "إعداد بلا حدود (موصى به)\nيفتح المساعدة التي تعرض الخطوتين."
+    IDS_AMDSCREEN_MAIN_TITLE "3D بلا حدود أفضل، لكنه يعمل على شاشتك الرئيسية فقط"
+    IDS_AMDSCREEN_MAIN_TEXT "في وضع بلا حدود يستمر عرض 3D أثناء استخدامك لشاشاتك الأخرى.\n\nلاستخدامه:\n1. اجعل شاشة 3D هذه شاشتك الرئيسية: الإعدادات > النظام > العرض > شاشات متعددة > جعل هذه شاشتي الرئيسية.\n2. أضف إدخالًا واحدًا في السجل وأعد تشغيل Windows ليكون 3D سلسًا. يعرض مزيد من المعلومات الأمر الدقيق."
+    IDS_AMDSCREEN_MAIN_DONE " (تم ذلك على هذا الكمبيوتر.)"
+    IDS_AMDSCREEN_EXCLUSIVE_NOW "استخدام حصري\nينتهي 3D عند الانتقال إلى برنامج آخر. يُعاد تشغيل MPC-3D مرة واحدة."
+    IDS_WINSTEREO_FAILED    "لم يبدأ Windows ملء الشاشة ثلاثي الأبعاد. غادر ملء الشاشة ثم عد إليه."
+    IDS_HIDDENMSG_BORDERLESS "3D بلا حدود أو حصري (اختيارك المحفوظ: بلا حدود)"
+    IDS_HIDDENMSG_EXCLUSIVE "3D بلا حدود أو حصري (اختيارك المحفوظ: حصري)"
+    IDS_HIDDENMSG_ELEVATED  "برامج المسؤول التي سينقلها 3D الحصري"
 END
 
 STRINGTABLE
