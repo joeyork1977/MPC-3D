@@ -158,7 +158,7 @@ Compared with your TV's own SBS or TB mode, this gives you automatic 3D switchin
 2. Run it. It installs into Program Files as MPC-3D. If MPC-BE is installed, it is left as it is: MPC-3D has its own folder, settings and Start menu entry, and both can be used side by side.
 3. The installer includes libbluray with its BD-J jars. It does not include Java. On its components page:
    - **MVC 3D decoder** (selected): the Intel Media SDK decoder DLL (`libmfxsw64.dll`), which decodes the 3D of 3D Blu-ray discs and MVC files. Without it they play in 2D.
-   - **Additional languages** (not selected): menus and dialogs in other languages. English is always included.
+   - **Additional languages** (selected if you chose another language than English at the start): menus and dialogs in other languages. English is always included.
 
    On its tasks page, **Automatically check for updates** is selected. MPC-3D then tells you about new versions. See [Settings specific to MPC-3D](#settings-specific-to-mpc-3d).
 

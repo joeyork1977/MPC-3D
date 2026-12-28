@@ -111,6 +111,8 @@ Compression=lzma2/ultra
 InternalCompressLevel=ultra
 SolidCompression=yes
 AllowNoIcons=yes
+; Inno Setup's own language window can open behind other windows, so the script asks for the language: AskForLanguage
+ShowLanguageDialog=no
 ShowTasksTreeLines=yes
 DisableDirPage=auto
 DisableProgramGroupPage=auto
@@ -255,8 +257,9 @@ Name: {group}\{cm:ProgramOnTheWeb,{#app_name}};      Filename: {#app_url}
 [Run]
 ; NVIDIA 3D in a borderless window needs two settings in the NVIDIA driver, for the player only (nothing happens without an NVIDIA card)
 Filename: "{app}\{#mpc_exe}"; Parameters: "/nv3dprofile add"; WorkingDir: "{app}"; Flags: runhidden
-Filename: "{app}\{#mpc_exe}";      WorkingDir: "{app}"; Flags: nowait postinstall skipifsilent unchecked;           Description: "{cm:LaunchProgram,{#app_name}}"
-Filename: "{app}\Changelog.txt";     WorkingDir: "{app}"; Flags: nowait postinstall skipifsilent unchecked shellexec; Description: "{cm:ViewChangelog}"
+; through explorer.exe, so that they never run as administrator, also when Setup started itself again (AskForLanguage)
+Filename: "{win}\explorer.exe"; Parameters: """{app}\{#mpc_exe}""";   Flags: nowait postinstall skipifsilent unchecked; Description: "{cm:LaunchProgram,{#app_name}}"
+Filename: "{win}\explorer.exe"; Parameters: """{app}\Changelog.txt"""; Flags: nowait postinstall skipifsilent unchecked; Description: "{cm:ViewChangelog}"
 
 [InstallDelete]
 ; replaced by README.html
@@ -264,8 +267,8 @@ Type: files; Name: "{app}\README.md"
 ; MPC-BE's changelog, before 0.2.0
 Type: files; Name: "{app}\Changelog.Rus.txt"
 Type: files; Name: "{group}\ChangelogRus.lnk"
-Type: files; Name: "{userdesktop}\{#app_name}.lnk";   Check: not WizardIsTaskSelected('desktopicon\user')   and IsUpgrade()
-Type: files; Name: "{commondesktop}\{#app_name}.lnk"; Check: not WizardIsTaskSelected('desktopicon\common') and IsUpgrade()
+Type: files; Name: "{userdesktop}\{#app_name}.lnk";   Check: not WizardIsTaskSelected('desktopicon\user')   and SetupMadeDesktopIcon('user')
+Type: files; Name: "{commondesktop}\{#app_name}.lnk"; Check: not WizardIsTaskSelected('desktopicon\common') and SetupMadeDesktopIcon('common')
 Type: files; Name: "{app}\AUTHORS";                   Check: IsUpgrade()
 Type: files; Name: "{app}\ChangeLog";                 Check: IsUpgrade()
 Type: files; Name: "{app}\ChangeLogRus";              Check: IsUpgrade()
@@ -288,8 +291,6 @@ Filename: "{app}\{#mpc_exe}"; Parameters: "/nv3dprofile remove"; WorkingDir: "{a
 [Registry]
 Root: HKLM; Subkey: "SOFTWARE\Clients\Media\{#app_name}"; Flags: dontcreatekey uninsdeletekey
 Root: HKLM; Subkey: "SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\{#mpc_exe}"; ValueType: string; ValueName: ""; ValueData: "{app}\{#mpc_exe}"; Flags: deletekey uninsdeletekey
-; the player turns "Disable fullscreen optimizations" on for itself when exclusive AMD 3D is chosen
-Root: HKCU; Subkey: "Software\Microsoft\Windows NT\CurrentVersion\AppCompatFlags\Layers"; ValueName: "{app}\{#mpc_exe}"; ValueType: none; Flags: dontcreatekey uninsdeletevalue
 
 [Code]
 function IsProcessorFeaturePresent(Feature: Integer): Boolean;
@@ -658,6 +659,19 @@ begin
     Result := True;
 end;
 
+// what the last installation wrote about itself
+function GetInstalledValue(Name: String): String;
+begin
+  if not RegQueryStringValue(HKLM, ExpandConstant('Software\Microsoft\Windows\CurrentVersion\Uninstall\{#emit SetupSetting("AppId")}_is1'), Name, Result) then
+    Result := '';
+end;
+
+// Which: user or common. False if the desktop icon is not from Setup: then it is the user's own.
+function SetupMadeDesktopIcon(Which: String): Boolean;
+begin
+  Result := Pos(',desktopicon\' + Which + ',', ',' + GetInstalledValue('Inno Setup: Selected Tasks') + ',') > 0;
+end;
+
 procedure CleanUpSettingsAndFiles();
 Var
   resCode: integer;
@@ -711,6 +725,7 @@ end;
 
 var
   UpdateTaskSet: Boolean;
+  LanguagesSet: Boolean;
 
 procedure CurPageChanged(CurPageID: Integer); 
 var
@@ -723,6 +738,13 @@ var
       WizardForm.ActiveControl := WizardForm.LicenseAcceptedRadio
     else
       WizardForm.ActiveControl := WizardForm.LicenseNotAcceptedRadio;
+  end;
+  // another language than English was chosen: the player needs its file for that
+  if (CurPageID = wpSelectComponents) and not LanguagesSet then
+  begin
+    LanguagesSet := True;
+    if ActiveLanguage() <> 'en' then
+      WizardSelectComponents('mpcresources');
   end;
   // an upgrade starts with what is set in the player now
   if (CurPageID = wpSelectTasks) and not UpdateTaskSet then
@@ -789,10 +811,47 @@ begin
   end;
 end;
 
+// MPC-3D: a pin on the taskbar stays after uninstalling, the user removes it. Inno Setup unpins every shortcut it deletes, and has
+// no setting for that. It cannot do so for a shortcut that is already gone, so the ones to the player are deleted here first.
+procedure DeletePlayerShortcuts();
+var
+  Group: String;
+begin
+  Group := GetInstalledValue('Inno Setup: Icon Group'); // {group} does not exist in the uninstaller
+  if Group <> '' then
+    DeleteFile(ExpandConstant('{commonprograms}\') + Group + '\{#app_name}.lnk');
+  if SetupMadeDesktopIcon('common') then
+    DeleteFile(ExpandConstant('{commondesktop}\{#app_name}.lnk'));
+  if SetupMadeDesktopIcon('user') then
+    DeleteFile(ExpandConstant('{userdesktop}\{#app_name}.lnk'));
+end;
+
+// The player turns "Disable fullscreen optimizations" on for itself when exclusive 3D is chosen. Only that is taken back, not other
+// compatibility settings the user made for it.
+procedure RemoveFullscreenCompatFlag();
+var
+  Key, Exe, Flags: String;
+begin
+  Key := 'Software\Microsoft\Windows NT\CurrentVersion\AppCompatFlags\Layers';
+  Exe := ExpandConstant('{app}\{#mpc_exe}');
+  if RegQueryStringValue(HKCU, Key, Exe, Flags) and (StringChangeEx(Flags, 'DISABLEDXMAXIMIZEDWINDOWEDMODE', '', True) > 0) then
+  begin
+    StringChangeEx(Flags, '  ', ' ', True);
+    Flags := Trim(Flags);
+    if (Flags = '') or (Flags = '~') then
+      RegDeleteValue(HKCU, Key, Exe)
+    else
+      RegWriteStringValue(HKCU, Key, Exe, Flags);
+  end;
+end;
+
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 begin
   if (CurUninstallStep = usUninstall) then
-    PinToTaskbar(ExpandConstant('{app}\{#mpc_exe}'), False);
+  begin
+    DeletePlayerShortcuts();
+    RemoveFullscreenCompatFlag();
+  end;
 
   // When uninstalling, ask the user to delete settings
   if ((CurUninstallStep = usUninstall) and SettingsExist()) then
@@ -814,6 +873,154 @@ begin
   end;
 end;
 
+// MPC-3D: after Windows' question about administrator rights, the first window of Setup can open behind the other windows. Being on top
+// needs no permission from Windows, unlike getting the focus: the window is on top while it appears and for a moment after that.
+function SetWindowPos(hWnd: HWND; hWndInsertAfter: HWND; X, Y, cx, cy: Integer; uFlags: UINT): BOOL; external 'SetWindowPos@user32.dll stdcall';
+function SetForegroundWindow(hWnd: HWND): BOOL; external 'SetForegroundWindow@user32.dll stdcall';
+function SetTimer(hWnd, nIDEvent, uElapse, lpTimerFunc: Longword): Longword; external 'SetTimer@user32.dll stdcall';
+function KillTimer(hWnd, nIDEvent: Longword): BOOL; external 'KillTimer@user32.dll stdcall';
+function ShellExecuteW(hWnd: HWND; lpOperation, lpFile, lpParameters, lpDirectory: String; nShowCmd: Integer): THandle; external 'ShellExecuteW@shell32.dll stdcall';
+
+var
+  FrontTimer: Longword;
+  FrontWindow: HWND;
+  LangCodes: TStringList;
+  LangCombo: TNewComboBox;
+
+procedure FrontTimerProc(Arg1, Arg2, Arg3, Arg4: Longword);
+begin
+  KillTimer(0, FrontTimer);
+  FrontTimer := 0;
+  SetWindowPos(FrontWindow, -2 {HWND_NOTOPMOST}, 0, 0, 0, 0, $13 {SWP_NOSIZE or SWP_NOMOVE or SWP_NOACTIVATE}); // stays in front of the others
+  SetForegroundWindow(FrontWindow);
+end;
+
+procedure KeepInFront(Window: HWND);
+begin
+  if FrontTimer <> 0 then
+    KillTimer(0, FrontTimer);
+  FrontWindow := Window;
+  SetWindowPos(Window, -1 {HWND_TOPMOST}, 0, 0, 0, 0, $13);
+  FrontTimer := SetTimer(0, 0, 1000, CreateCallback(@FrontTimerProc));
+end;
+
+procedure AddLanguage(Code, Name: String);
+begin
+  LangCodes.Add(Code);
+  LangCombo.Items.Add(Name);
+  if Code = ActiveLanguage() then
+    LangCombo.ItemIndex := LangCodes.Count - 1;
+end;
+
+// The same window as Inno Setup's own. A running Setup cannot change its language: for another one it starts itself again with /LANG.
+// Result: False to end this Setup.
+function AskForLanguage(): Boolean;
+var
+  Form: TSetupForm;
+  Text: TNewStaticText;
+  ButtonOK, ButtonCancel: TNewButton;
+  Params, Code: String;
+  I: Integer;
+begin
+  Result := True;
+  if WizardSilent() then
+    Exit;
+  for I := 1 to ParamCount() do
+    if Pos('/LANG=', Uppercase(ParamStr(I))) = 1 then
+      Exit;
+
+  Form := CreateCustomForm(300, 130, True, True); // without ScaleX/ScaleY: here the form scales itself, with them it is scaled twice
+  LangCodes := TStringList.Create();
+  try
+    Form.Caption := SetupMessage(msgSelectLanguageTitle);
+
+    Text := TNewStaticText.Create(Form);
+    Text.Parent := Form;
+    Text.SetBounds(ScaleX(12), ScaleY(12), Form.ClientWidth - ScaleX(24), ScaleY(34));
+    Text.AutoSize := False;
+    Text.WordWrap := True;
+    Text.Caption := SetupMessage(msgSelectLanguageLabel);
+
+    LangCombo := TNewComboBox.Create(Form);
+    LangCombo.Parent := Form;
+    LangCombo.Style := csDropDownList;
+    LangCombo.DropDownCount := 16;
+    LangCombo.SetBounds(ScaleX(12), ScaleY(52), Form.ClientWidth - ScaleX(24), ScaleY(23));
+    AddLanguage('en', 'English');
+    AddLanguage('bg', 'Български');
+    AddLanguage('br', 'Português (Brasil)');
+    AddLanguage('by', 'Беларуская');
+    AddLanguage('ca', 'Català');
+    AddLanguage('cz', 'Čeština');
+    AddLanguage('de', 'Deutsch');
+    AddLanguage('el', 'Ελληνικά');
+    AddLanguage('es', 'Español');
+    AddLanguage('eu', 'Euskara');
+    AddLanguage('fr', 'Français');
+    AddLanguage('he', 'עברית');
+    AddLanguage('hr', 'Hrvatski');
+    AddLanguage('hu', 'Magyar');
+    AddLanguage('hy', 'Հայերեն');
+    AddLanguage('it', 'Italiano');
+    AddLanguage('ja', '日本語');
+    AddLanguage('kr', '한국어');
+    AddLanguage('nl', 'Nederlands');
+    AddLanguage('pl', 'Polski');
+    AddLanguage('ro', 'Română');
+    AddLanguage('ru', 'Русский');
+    AddLanguage('sc', '简体中文');
+    AddLanguage('sk', 'Slovenčina');
+    AddLanguage('sl', 'Slovenščina');
+    AddLanguage('sv', 'Svenska');
+    AddLanguage('tc', '繁體中文');
+    AddLanguage('tr', 'Türkçe');
+    AddLanguage('ua', 'Українська');
+    if LangCombo.ItemIndex < 0 then
+      LangCombo.ItemIndex := 0;
+
+    ButtonCancel := TNewButton.Create(Form);
+    ButtonCancel.Parent := Form;
+    ButtonCancel.SetBounds(Form.ClientWidth - ScaleX(12 + 80), Form.ClientHeight - ScaleY(12 + 25), ScaleX(80), ScaleY(25));
+    ButtonCancel.Caption := SetupMessage(msgButtonCancel);
+    ButtonCancel.ModalResult := mrCancel;
+    ButtonCancel.Cancel := True;
+
+    ButtonOK := TNewButton.Create(Form);
+    ButtonOK.Parent := Form;
+    ButtonOK.SetBounds(ButtonCancel.Left - ScaleX(6 + 80), ButtonCancel.Top, ScaleX(80), ScaleY(25));
+    ButtonOK.Caption := SetupMessage(msgButtonOK);
+    ButtonOK.ModalResult := mrOk;
+    ButtonOK.Default := True;
+
+    Form.ActiveControl := LangCombo;
+    KeepInFront(Form.Handle);
+    if Form.ShowModal() <> mrOk then
+    begin
+      Result := False;
+      Exit;
+    end;
+
+    Code := LangCodes[LangCombo.ItemIndex];
+    if Code <> ActiveLanguage() then
+    begin
+      Params := '/LANG=' + Code;
+      for I := 1 to ParamCount() do
+        if (Pos('/SL5=', Uppercase(ParamStr(I))) <> 1) and (Pos('/SPAWNWND=', Uppercase(ParamStr(I))) <> 1) and (Pos('/NOTIFYWND=', Uppercase(ParamStr(I))) <> 1) then
+          Params := Params + ' "' + ParamStr(I) + '"';
+      // not Exec: Inno Setup does not let it start Setup itself before the installation. Up to 32 is an error: then this Setup goes on.
+      Result := ShellExecuteW(0, 'open', ExpandConstant('{srcexe}'), Params, '', SW_SHOWNORMAL) <= 32;
+    end;
+  finally
+    if FrontTimer <> 0 then
+    begin
+      KillTimer(0, FrontTimer);
+      FrontTimer := 0;
+    end;
+    LangCodes.Free();
+    Form.Free();
+  end;
+end;
+
 function InitializeSetup(): Boolean;
 begin
   // Create a mutex for the installer and if it's already running display a message and stop installation
@@ -823,7 +1030,9 @@ begin
     Result := False;
   end else
   begin
-    Result := True;
+    Result := AskForLanguage();
+    if not Result then
+      Exit;
     CreateMutex(installer_mutex);
 
     if not Is_SSE2_Supported() then
@@ -921,6 +1130,9 @@ Var
   Path : String;
   CustomSelectTasksPage: TWizardPage;
 begin
+  if not WizardSilent() then
+    KeepInFront(WizardForm.Handle);
+
   DeltaY := ScaleY(1);
 
   WizardForm.ComponentsList.Height := WizardForm.ComponentsList.Height + DeltaY;
