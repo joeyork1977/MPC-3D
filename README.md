@@ -31,6 +31,7 @@ MPC-3D is based on [MPC-BE](https://github.com/Aleksoid1978/MPC-BE) 1.9.3. It pl
 - Esc pauses the film before it leaves 3D, so you miss nothing while the TV switches.
 - Your other windows are put back after 3D.
 - A video offset for each frame-packed mode, to match the lips to the sound.
+- An update check that tells you about new versions of MPC-3D, and the player opens again as it was after an update.
 - Warnings about things that can spoil the 3D, each with a link to this help. This help is installed with the player and works offline.
 
 Changed defaults and new options are listed under [Settings specific to MPC-3D](#settings-specific-to-mpc-3d).
@@ -87,7 +88,7 @@ What the modes have in common:
 - When you choose a frame-packed or side-by-side mode, the player switches itself to the EVR (custom presenter) renderer and the MVC 3D decoder. It shows the message "3D: switched to the EVR (CP) renderer and the MVC 3D decoder". When you leave those modes, your previous choice is restored.
 - Disc menus, subtitles and on-screen messages are drawn once per eye. Subtitles use the disc's per-frame 3D depth, so they appear in front of the picture. The idle logo is also drawn once per eye, with depth.
 - **Swap Left/Right** swaps the eyes.
-- With more than one display, the frame-packed modes look after your other windows. When the display mode changes for full screen, the desktop of that display shrinks, and Windows moves maximized windows to another display. MPC-3D puts them back afterwards. Windows does not let it move the windows of programs running as administrator, so it tells you about those before exclusive full screen, and before borderless full screen when your displays are arranged so that it would happen (see [Keep administrator windows in place](#keep-administrator-windows-in-place)) (with **Continue anyway** or **Cancel**, asked once per window; tick **Don't show this again** to turn it off).
+- With more than one display, the frame-packed modes look after your other windows. When the display mode changes for full screen, the desktop of that display shrinks, and Windows moves maximized windows to another display. MPC-3D puts them back afterwards. Windows does not let it move the windows of programs running as administrator, so it tells you about those before exclusive full screen, and before borderless full screen when your displays are arranged so that it would happen (see [Keep administrator windows in place](#keep-administrator-windows-in-place)). Choose **Continue anyway** or **Cancel** (asked once per window; tick **Don't show this again** to turn it off).
 - The NVIDIA and custom frame-packed modes run the display at 23.976 or 24 Hz, as 3D Blu-ray does. A video file at another frame rate (25, 30, 50, 60 fps) would stutter at that rate, so for such a file these modes step aside: it is shown as it is, at your normal refresh rate, with a short message. Use your TV's own SBS or OU 3D mode for it. 3D Blu-ray discs and 23.976/24 fps files are frame packed as usual.
 - If the HDMI link drops during frame-packed playback, for example when the AV receiver is switched on or off, the TV falls back to 2D (or the display leaves its 3D mode). MPC-3D pauses at once, leaves full screen while the link settles, rewinds 5 seconds, goes back to full screen and plays on. This works in all three frame-packed modes. If you press Play yourself first, it does not pause again. It tries up to 6 times in 2 minutes, then gives up, so a faulty cable or receiver cannot keep it looping.
 
@@ -158,6 +159,8 @@ Compared with your TV's own SBS or TB mode, this gives you automatic 3D switchin
 3. The installer includes libbluray with its BD-J jars. It does not include Java. On its components page:
    - **MVC 3D decoder** (selected): the Intel Media SDK decoder DLL (`libmfxsw64.dll`), which decodes the 3D of 3D Blu-ray discs and MVC files. Without it they play in 2D.
    - **Additional languages** (not selected): menus and dialogs in other languages. English is always included.
+
+   On its tasks page, **Automatically check for updates** is selected. MPC-3D then tells you about new versions. See [Settings specific to MPC-3D](#settings-specific-to-mpc-3d).
 
    A description of the highlighted component or task is shown under the list.
 4. The installer has a "3D requirements" page. It appears only when Java or 3D Vision is missing, and it has clickable links.
@@ -234,8 +237,11 @@ If the time is after the end of the film, the entry is cleared and you can type 
 | Space | Play/pause |
 | Ctrl+G | Go To a time |
 | Ctrl+Alt+Up / Down | 3D subtitle depth + / - (flat subtitles) |
+| + / - on the number pad | Sound 10 ms later / earlier |
 | Esc | Pause and leave full screen (frame-packed modes) |
 | Alt+F4 | Quit, even in full screen |
+
+You can change the keys in Options, **Player**, **Keys**, for example if your keyboard has no number pad: look for "Audio Delay +10ms" and "Audio Delay -10ms". If the lips are always off by the same amount in 3D, set the video offset instead: it is kept for each frame-packed mode. See [Settings specific to MPC-3D](#settings-specific-to-mpc-3d).
 
 ## Controls when the TV splits the picture
 
@@ -279,8 +285,12 @@ It belongs to a program running as administrator: Windows does not let MPC-3D mo
 **The TV does not switch to 3D in NVIDIA mode.**
 Finish every page of the 3D Vision setup wizard. Make sure the player is in full screen. If there is an AV receiver in the chain, check that it passes 3D.
 
-**The NVIDIA overlay says "1920x1080@60Hz not 3D compatible".**
-Please report it as an issue.
+**Red text in the picture says that the current mode "is not HDMI 3D compatible".**
+NVIDIA's driver writes this when 3D is on but the display is not in a mode that has 3D, for example at 3840x2160 and 60 Hz. MPC-3D switches the display to 1920x1080 at 23.976 or 24 Hz by itself. If the text stays:
+
+1. Leave full screen and go to full screen again.
+2. Check that Windows offers such a mode for the TV: **Settings**, **System**, **Display**, **Advanced display**, **Display adapter properties**, **List All Modes**. Look for 1920 by 1080 at 23 or 24 Hertz. If it is missing, check that the AV receiver, adapter or cable between the PC and the TV passes 3D.
+3. If the mode is there and the text still stays, please report it as a GitHub issue.
 
 **A side-by-side or top-bottom file shows both halves in each eye, or a 2D file is split in half.**
 The layout was not found or was guessed wrong. Choose the right one under **Stereo 3D Mode**, **File layout (if not detected)**. **Auto** with nothing after it means the file has no 3D tag, its name has no layout word (such as SBS or TAB), and its picture shape is that of a 2D video (half formats always look like 2D). To have a hand pick carry over to the next such files, turn on the setting under [Settings specific to MPC-3D](#settings-specific-to-mpc-3d).
