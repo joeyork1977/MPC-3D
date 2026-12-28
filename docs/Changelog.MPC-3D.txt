@@ -39,7 +39,7 @@ Clearer names for the 3D modes in the menu.
 Player
 Checks for new versions of MPC-3D: automatically if you choose so in the installer, or with Help, Check for updates.
 When a new version is installed, the player opens again as it was before the update, with the same file and position.
-3D Blu-ray discs and MVC files are decoded by the software decoder by default, because Intel's hardware decoder could freeze the player. Hardware decoding can be turned on in the settings of the video decoder.
+3D Blu-ray discs and MVC files are decoded by the software decoder by default, because Intel's hardware decoder did not work in our test on a Core Ultra 7 and could freeze the player. Hardware decoding can be turned on in the settings of the video decoder.
 Go To (Ctrl+G) is also in the right-click menu, and works in 3D full screen.
 The player stays in full screen when a film ends. This can be changed in Options.
 Messages you turned off can be shown again: Options, Miscellaneous, Hidden messages.

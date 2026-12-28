@@ -3152,7 +3152,7 @@ BEGIN
     IDS_VDF_MVC_GROUP "3D Blu-ray (MVC 3D)"
     IDS_VDF_MVC_HW "Intel donanım kod çözmeyi kullan (yalnızca Intel grafikleri)"
     IDS_VDF_MVC_HW_NOTE "Kapalı: yazılım kod çözücü kullanılır (önerilir). Değişiklik açacağınız sonraki dosyada uygulanır."
-    IDS_VDF_MVC_HW_WARNING "Intel'in donanım kod çözücüsü, 3D Blu-ray diskleri ve MVC dosyalarında oynatıcının donmasına neden olabilir, örneğin 3D tam ekrandan çıkarken.\n\nBu olursa bu onay kutusunu yeniden temizleyin: o zaman yazılım kod çözücü kullanılır.\n\nYine de Intel donanım kod çözme kullanılsın mı?"
+    IDS_VDF_MVC_HW_WARNING "Intel'in donanım kod çözücüsü, bir Core Ultra 7 üzerindeki testimizde çalışmadı: 3D Blu-ray disklerinde ve MVC dosyalarında sürekli kod çözme hataları oluştu ve oynatıcı donabiliyordu. Diğer Intel işlemciler test edilmedi.\n\nSorun yaşarsanız bu onay kutusunu yeniden temizleyin: o zaman yazılım kod çözücü kullanılır.\n\nYine de Intel donanım kod çözme kullanılsın mı?"
     IDS_NVSETUP_TITLE "NVIDIA 3D kurulumu tamamlanmamış"
     IDS_NVSETUP_VISION_OK "NVIDIA 3D Vision: yüklü"
     IDS_NVSETUP_VISION_MISSING "NVIDIA 3D Vision: eksik"

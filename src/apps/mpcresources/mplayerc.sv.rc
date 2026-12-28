@@ -3152,7 +3152,7 @@ BEGIN
     IDS_VDF_MVC_GROUP "3D Blu-ray (MVC 3D)"
     IDS_VDF_MVC_HW "Använd Intels hårdvaruavkodning (endast Intel-grafik)"
     IDS_VDF_MVC_HW_NOTE "Av: programvaruavkodaren används (rekommenderas). En ändring gäller nästa fil du öppnar."
-    IDS_VDF_MVC_HW_WARNING "Intels hårdvaruavkodare kan få spelaren att hänga sig med 3D Blu-ray-skivor och MVC-filer, till exempel när man lämnar 3D i helskärm.\n\nOm det händer, avmarkera kryssrutan igen: då används programvaruavkodaren.\n\nVill du använda Intels hårdvaruavkodning ändå?"
+    IDS_VDF_MVC_HW_WARNING "Intels hårdvaruavkodare fungerade inte i vårt test på en Core Ultra 7: 3D Blu-ray-skivor och MVC-filer gav ständiga avkodningsfel, och spelaren kunde hänga sig. Andra Intel-processorer är inte testade.\n\nOm du har problem, avmarkera kryssrutan igen: då används programvaruavkodaren.\n\nVill du använda Intels hårdvaruavkodning ändå?"
     IDS_NVSETUP_TITLE "NVIDIA 3D är inte helt konfigurerat"
     IDS_NVSETUP_VISION_OK "NVIDIA 3D Vision: installerat"
     IDS_NVSETUP_VISION_MISSING "NVIDIA 3D Vision: saknas"

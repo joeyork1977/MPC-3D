@@ -3150,7 +3150,7 @@ BEGIN
     IDS_VDF_MVC_GROUP "Blu-ray תלת-ממדי (MVC 3D)"
     IDS_VDF_MVC_HW "השתמש בפענוח חומרה של Intel (כרטיסי Intel בלבד)"
     IDS_VDF_MVC_HW_NOTE "כבוי: נעשה שימוש במפענח התוכנה (מומלץ). שינוי יחול על הקובץ הבא שתפתח."
-    IDS_VDF_MVC_HW_WARNING "מפענח החומרה של Intel עלול לגרום לנגן להיתקע עם דיסקים של Blu-ray תלת-ממדי וקובצי MVC, למשל ביציאה ממסך מלא בתלת-ממד.\n\nאם זה קורה, בטל שוב את הסימון: אז ייעשה שימוש במפענח התוכנה.\n\nלהשתמש בכל זאת בפענוח החומרה של Intel?"
+    IDS_VDF_MVC_HW_WARNING "מפענח החומרה של Intel לא עבד בבדיקה שלנו על Core Ultra 7: בדיסקים של Blu-ray תלת-ממדי ובקובצי MVC היו שגיאות פענוח בלתי פוסקות, והנגן היה עלול להיתקע. מעבדי Intel אחרים לא נבדקו.\n\nאם יש לך בעיות, בטל שוב את הסימון: אז ייעשה שימוש במפענח התוכנה.\n\nלהשתמש בכל זאת בפענוח החומרה של Intel?"
     IDS_NVSETUP_TITLE "התלת-ממד של NVIDIA אינו מוגדר במלואו"
     IDS_NVSETUP_VISION_OK "NVIDIA 3D Vision: מותקן"
     IDS_NVSETUP_VISION_MISSING "NVIDIA 3D Vision: חסר"

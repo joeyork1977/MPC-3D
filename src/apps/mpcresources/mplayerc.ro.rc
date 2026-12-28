@@ -3151,7 +3151,7 @@ BEGIN
     IDS_VDF_MVC_GROUP "Blu-ray 3D (MVC 3D)"
     IDS_VDF_MVC_HW "Folosește decodarea hardware Intel (doar pentru grafică Intel)"
     IDS_VDF_MVC_HW_NOTE "Dezactivat: se folosește decodorul software (recomandat). Modificarea se aplică de la următorul fișier deschis."
-    IDS_VDF_MVC_HW_WARNING "Decodorul hardware Intel poate bloca playerul la discurile Blu-ray 3D și la fișierele MVC, de exemplu la ieșirea din ecran complet 3D.\n\nDacă se întâmplă asta, debifează din nou caseta: se va folosi decodorul software.\n\nFolosești totuși decodarea hardware Intel?"
+    IDS_VDF_MVC_HW_WARNING "Decodorul hardware Intel nu a funcționat în testul nostru pe un Core Ultra 7: discurile Blu-ray 3D și fișierele MVC au avut erori de decodare constante, iar playerul se putea bloca. Alte procesoare Intel nu au fost testate.\n\nDacă ai probleme, debifează din nou caseta: se va folosi decodorul software.\n\nFolosești totuși decodarea hardware Intel?"
     IDS_NVSETUP_TITLE "NVIDIA 3D nu este configurat complet"
     IDS_NVSETUP_VISION_OK "NVIDIA 3D Vision: instalat"
     IDS_NVSETUP_VISION_MISSING "NVIDIA 3D Vision: lipsește"

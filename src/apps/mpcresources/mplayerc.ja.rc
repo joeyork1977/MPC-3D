@@ -3150,7 +3150,7 @@ BEGIN
     IDS_VDF_MVC_GROUP "3D Blu-ray (MVC 3D)"
     IDS_VDF_MVC_HW "Intel ハードウェア デコードを使う (Intel グラフィックスのみ)"
     IDS_VDF_MVC_HW_NOTE "オフ: ソフトウェア デコーダーを使います (推奨)。変更は次に開くファイルから適用されます。"
-    IDS_VDF_MVC_HW_WARNING "Intel のハードウェア デコーダーでは、3D Blu-ray ディスクや MVC ファイルでプレーヤーが応答しなくなることがあります (3D 全画面表示の終了時など)。\n\nその場合は、このチェックをもう一度外してください。ソフトウェア デコーダーが使われます。\n\nそれでも Intel ハードウェア デコードを使いますか?"
+    IDS_VDF_MVC_HW_WARNING "Intel のハードウェア デコーダーは、Core Ultra 7 での当方のテストでは正常に動作しませんでした。3D Blu-ray ディスクや MVC ファイルでデコード エラーが絶えず発生し、プレーヤーが応答しなくなることがありました。その他の Intel プロセッサはテストしていません。\n\n問題がある場合は、このチェックをもう一度外してください。ソフトウェア デコーダーが使われます。\n\nそれでも Intel ハードウェア デコードを使いますか?"
     IDS_NVSETUP_TITLE "NVIDIA 3D の設定が完了していません"
     IDS_NVSETUP_VISION_OK "NVIDIA 3D Vision: インストール済み"
     IDS_NVSETUP_VISION_MISSING "NVIDIA 3D Vision: ありません"

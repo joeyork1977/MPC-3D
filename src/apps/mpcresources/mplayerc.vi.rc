@@ -3149,7 +3149,7 @@ BEGIN
     IDS_VDF_MVC_GROUP "Blu-ray 3D (MVC 3D)"
     IDS_VDF_MVC_HW "Dùng giải mã phần cứng Intel (chỉ đồ họa Intel)"
     IDS_VDF_MVC_HW_NOTE "Tắt: dùng bộ giải mã phần mềm (khuyên dùng). Thay đổi áp dụng cho tệp bạn mở tiếp theo."
-    IDS_VDF_MVC_HW_WARNING "Bộ giải mã phần cứng của Intel có thể làm trình phát bị treo với đĩa Blu-ray 3D và tệp MVC, ví dụ khi thoát toàn màn hình 3D.\n\nNếu xảy ra, hãy bỏ chọn ô này: khi đó bộ giải mã phần mềm sẽ được dùng.\n\nVẫn dùng giải mã phần cứng Intel?"
+    IDS_VDF_MVC_HW_WARNING "Bộ giải mã phần cứng của Intel đã không hoạt động trong thử nghiệm của chúng tôi trên Core Ultra 7: đĩa Blu-ray 3D và tệp MVC liên tục bị lỗi giải mã, và trình phát có thể bị treo. Các bộ xử lý Intel khác chưa được thử nghiệm.\n\nNếu gặp sự cố, hãy bỏ chọn ô này: khi đó bộ giải mã phần mềm sẽ được dùng.\n\nVẫn dùng giải mã phần cứng Intel?"
     IDS_NVSETUP_TITLE "NVIDIA 3D chưa được thiết lập đầy đủ"
     IDS_NVSETUP_VISION_OK "NVIDIA 3D Vision: đã cài đặt"
     IDS_NVSETUP_VISION_MISSING "NVIDIA 3D Vision: còn thiếu"

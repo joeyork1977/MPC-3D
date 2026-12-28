@@ -3152,7 +3152,7 @@ BEGIN
     IDS_VDF_MVC_GROUP "Blu-ray 3D (MVC 3D)"
     IDS_VDF_MVC_HW "Używaj sprzętowego dekodowania Intel (tylko grafika Intel)"
     IDS_VDF_MVC_HW_NOTE "Wył.: używany jest dekoder programowy (zalecane). Zmiana działa od następnego otwartego pliku."
-    IDS_VDF_MVC_HW_WARNING "Sprzętowy dekoder Intel może powodować zawieszanie się odtwarzacza przy płytach Blu-ray 3D i plikach MVC, na przykład przy wychodzeniu z pełnego ekranu 3D.\n\nJeśli tak się stanie, ponownie odznacz to pole: będzie wtedy używany dekoder programowy.\n\nCzy mimo to używać sprzętowego dekodowania Intel?"
+    IDS_VDF_MVC_HW_WARNING "Sprzętowy dekoder Intel nie działał w naszym teście na procesorze Core Ultra 7: przy płytach Blu-ray 3D i plikach MVC stale występowały błędy dekodowania, a odtwarzacz mógł się zawiesić. Inne procesory Intel nie były testowane.\n\nJeśli masz problemy, ponownie odznacz to pole: będzie wtedy używany dekoder programowy.\n\nCzy mimo to używać sprzętowego dekodowania Intel?"
     IDS_NVSETUP_TITLE "NVIDIA 3D nie jest w pełni skonfigurowane"
     IDS_NVSETUP_VISION_OK "NVIDIA 3D Vision: zainstalowane"
     IDS_NVSETUP_VISION_MISSING "NVIDIA 3D Vision: brak"

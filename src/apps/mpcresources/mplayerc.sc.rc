@@ -3150,7 +3150,7 @@ BEGIN
     IDS_VDF_MVC_GROUP "3D 蓝光 (MVC 3D)"
     IDS_VDF_MVC_HW "使用 Intel 硬件解码（仅限 Intel 显卡）"
     IDS_VDF_MVC_HW_NOTE "关闭：使用软件解码器（推荐）。更改在打开下一个文件时生效。"
-    IDS_VDF_MVC_HW_WARNING "播放 3D 蓝光光盘和 MVC 文件时，Intel 硬件解码器可能导致播放器卡死，例如退出 3D 全屏幕时。\n\n如果发生这种情况，请取消勾选此复选框：之后将使用软件解码器。\n\n仍要使用 Intel 硬件解码吗？"
+    IDS_VDF_MVC_HW_WARNING "在我们使用 Core Ultra 7 进行的测试中，Intel 硬件解码器未能正常工作：播放 3D 蓝光光盘和 MVC 文件时不断出现解码错误，播放器还可能卡死。其他 Intel 处理器未经测试。\n\n如果遇到问题，请取消勾选此复选框：之后将使用软件解码器。\n\n仍要使用 Intel 硬件解码吗？"
     IDS_NVSETUP_TITLE "NVIDIA 3D 尚未设置完整"
     IDS_NVSETUP_VISION_OK "NVIDIA 3D Vision：已安装"
     IDS_NVSETUP_VISION_MISSING "NVIDIA 3D Vision：缺失"

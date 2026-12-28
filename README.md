@@ -264,7 +264,7 @@ Go to Options, then **Playback**, then the **DVD-Video** page. MPC-3D adds these
 
 On the settings page of the video decoder (Options, **Internal Filters**, **Video Decoders** tab, **Video decoder configuration** button):
 
-- **3D Blu-ray (MVC 3D): Use Intel hardware decoding (Intel graphics only)**. Off by default: MPC-3D then decodes 3D Blu-ray discs and MVC files with its software decoder. Turned on, Intel graphics do the work, which saves processor time but may cause the player to hang. The checkbox is grey on a PC without Intel graphics. A change applies to the next file you open. It has no effect on side-by-side and top-bottom files.
+- **3D Blu-ray (MVC 3D): Use Intel hardware decoding (Intel graphics only)**. Off by default: MPC-3D then decodes 3D Blu-ray discs and MVC files with its software decoder. Turned on, Intel graphics do the work, which saves processor time. It did not work in our test on a Core Ultra 7: constant decoding errors, and the player could hang. Other Intel processors are not tested. The checkbox is grey on a PC without Intel graphics. A change applies to the next file you open. It has no effect on side-by-side and top-bottom files.
 
 In the right-click menu, under **Stereo 3D Mode**: the five added 3D modes, **File layout (if not detected)**, **3D subtitles** and **Per-eye controls (full screen)**.
 

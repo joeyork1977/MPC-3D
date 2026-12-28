@@ -3152,7 +3152,7 @@ BEGIN
     IDS_VDF_MVC_GROUP "3D Blu-ray (MVC 3D)"
     IDS_VDF_MVC_HW "Intel hardveres dekódolás használata (csak Intel grafika)"
     IDS_VDF_MVC_HW_NOTE "Ki: a szoftveres dekóder működik (ajánlott). A módosítás a következő megnyitott fájltól érvényes."
-    IDS_VDF_MVC_HW_WARNING "Az Intel hardveres dekódere miatt a lejátszó lefagyhat 3D Blu-ray lemezeknél és MVC fájloknál, például a 3D teljes képernyő elhagyásakor.\n\nHa ez megtörténik, törölje újra a jelölést: ekkor a szoftveres dekóder működik.\n\nMégis használja az Intel hardveres dekódolást?"
+    IDS_VDF_MVC_HW_WARNING "Az Intel hardveres dekódere nem működött a Core Ultra 7 processzoron végzett tesztünkben: a 3D Blu-ray lemezeknél és az MVC fájloknál folyamatos dekódolási hibák léptek fel, és a lejátszó lefagyhatott. Más Intel processzorokat nem teszteltünk.\n\nHa problémái vannak, törölje újra a jelölést: ekkor a szoftveres dekóder működik.\n\nMégis használja az Intel hardveres dekódolást?"
     IDS_NVSETUP_TITLE "Az NVIDIA 3D nincs teljesen beállítva"
     IDS_NVSETUP_VISION_OK "NVIDIA 3D Vision: telepítve"
     IDS_NVSETUP_VISION_MISSING "NVIDIA 3D Vision: hiányzik"

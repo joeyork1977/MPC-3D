@@ -3152,7 +3152,7 @@ BEGIN
     IDS_VDF_MVC_GROUP "3D Blu-ray (MVC 3D)"
     IDS_VDF_MVC_HW "Usa la descodificació per maquinari d'Intel (només gràfics Intel)"
     IDS_VDF_MVC_HW_NOTE "Desactivat: s'usa el descodificador per programari (recomanat). El canvi s'aplica al pròxim fitxer que obris."
-    IDS_VDF_MVC_HW_WARNING "El descodificador per maquinari d'Intel pot fer que el reproductor es pengi amb discos 3D Blu-ray i fitxers MVC, per exemple en sortir de la pantalla completa 3D.\n\nSi passa, desmarca aquesta casella: s'usarà el descodificador per programari.\n\nVols usar igualment la descodificació per maquinari d'Intel?"
+    IDS_VDF_MVC_HW_WARNING "El descodificador per maquinari d'Intel no va funcionar en la nostra prova amb un Core Ultra 7: els discos 3D Blu-ray i els fitxers MVC tenien errors de descodificació constants, i el reproductor es podia penjar. Els altres processadors Intel no s'han provat.\n\nSi tens problemes, desmarca aquesta casella: s'usarà el descodificador per programari.\n\nVols usar igualment la descodificació per maquinari d'Intel?"
     IDS_NVSETUP_TITLE "NVIDIA 3D no està configurat del tot"
     IDS_NVSETUP_VISION_OK "NVIDIA 3D Vision: instal·lat"
     IDS_NVSETUP_VISION_MISSING "NVIDIA 3D Vision: no hi és"

@@ -3150,7 +3150,7 @@ BEGIN
     IDS_VDF_MVC_GROUP "3D Blu-ray (MVC 3D)"
     IDS_VDF_MVC_HW "Koristi Intelovo hardversko dekodiranje (samo Intel grafika)"
     IDS_VDF_MVC_HW_NOTE "Isključeno: koristi se softverski dekoder (preporučeno). Promjena vrijedi od sljedeće otvorene datoteke."
-    IDS_VDF_MVC_HW_WARNING "Intelov hardverski dekoder može uzrokovati zamrzavanje reproduktora s 3D Blu-ray diskovima i MVC datotekama, na primjer pri izlasku iz 3D punog zaslona.\n\nAko se to dogodi, ponovno isključite ovu kvačicu: tada se koristi softverski dekoder.\n\nIpak koristiti Intelovo hardversko dekodiranje?"
+    IDS_VDF_MVC_HW_WARNING "Intelov hardverski dekoder nije radio u našem testu na procesoru Core Ultra 7: s 3D Blu-ray diskovima i MVC datotekama stalno su se javljale pogreške dekodiranja, a reproduktor se mogao zamrznuti. Ostali Intelovi procesori nisu testirani.\n\nAko imate problema, ponovno isključite ovu kvačicu: tada se koristi softverski dekoder.\n\nIpak koristiti Intelovo hardversko dekodiranje?"
     IDS_NVSETUP_TITLE "NVIDIA 3D nije potpuno postavljen"
     IDS_NVSETUP_VISION_OK "NVIDIA 3D Vision: instaliran"
     IDS_NVSETUP_VISION_MISSING "NVIDIA 3D Vision: nedostaje"

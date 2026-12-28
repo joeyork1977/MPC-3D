@@ -3152,7 +3152,7 @@ BEGIN
     IDS_VDF_MVC_GROUP "3D Blu-ray (MVC 3D)"
     IDS_VDF_MVC_HW "Erabili Intel hardware-deskodetzea (Intel grafikoak soilik)"
     IDS_VDF_MVC_HW_NOTE "Itzalita: software-deskodetzailea erabiltzen da (gomendatua). Aldaketa irekitzen duzun hurrengo fitxategian aplikatzen da."
-    IDS_VDF_MVC_HW_WARNING "Intel-en hardware-deskodetzaileak erreproduzitzailea zintzilik utz dezake 3D Blu-ray diskoekin eta MVC fitxategiekin, adibidez 3D pantaila osotik irtetean.\n\nHori gertatzen bada, kendu marka lauki honi: orduan software-deskodetzailea erabiliko da.\n\nHala ere Intel hardware-deskodetzea erabili?"
+    IDS_VDF_MVC_HW_WARNING "Intel-en hardware-deskodetzaileak ez zuen funtzionatu Core Ultra 7 batean egin genuen proban: 3D Blu-ray diskoek eta MVC fitxategiek etengabeko deskodetze-erroreak zituzten, eta erreproduzitzailea zintzilik gera zitekeen. Intel-en beste prozesadoreak ez dira probatu.\n\nArazoak badituzu, kendu marka lauki honi: orduan software-deskodetzailea erabiliko da.\n\nHala ere Intel hardware-deskodetzea erabili?"
     IDS_NVSETUP_TITLE "NVIDIA 3D ez dago guztiz konfiguratuta"
     IDS_NVSETUP_VISION_OK "NVIDIA 3D Vision: instalatuta"
     IDS_NVSETUP_VISION_MISSING "NVIDIA 3D Vision: falta da"

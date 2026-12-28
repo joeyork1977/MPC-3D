@@ -3150,7 +3150,7 @@ BEGIN
     IDS_VDF_MVC_GROUP "3D Blu-ray (MVC 3D)"
     IDS_VDF_MVC_HW "Uporabi strojno dekodiranje Intel (samo grafika Intel)"
     IDS_VDF_MVC_HW_NOTE "Izklopljeno: uporablja se programski dekodirnik (priporočeno). Sprememba velja od naslednje odprte datoteke."
-    IDS_VDF_MVC_HW_WARNING "Strojni dekodirnik Intel lahko pri diskih 3D Blu-ray in datotekah MVC povzroči, da se predvajalnik obesi, na primer ob izhodu iz celozaslonskega 3D.\n\nČe se to zgodi, znova počisti to potrditveno polje: potem se uporabi programski dekodirnik.\n\nVseeno uporabim strojno dekodiranje Intel?"
+    IDS_VDF_MVC_HW_WARNING "Strojni dekodirnik Intel v našem preizkusu na procesorju Core Ultra 7 ni deloval: pri diskih 3D Blu-ray in datotekah MVC je prihajalo do nenehnih napak pri dekodiranju, predvajalnik pa se je lahko obesil. Drugi procesorji Intel niso preizkušeni.\n\nČe imaš težave, znova počisti to potrditveno polje: potem se uporabi programski dekodirnik.\n\nVseeno uporabim strojno dekodiranje Intel?"
     IDS_NVSETUP_TITLE "NVIDIA 3D ni v celoti nastavljen"
     IDS_NVSETUP_VISION_OK "NVIDIA 3D Vision: nameščen"
     IDS_NVSETUP_VISION_MISSING "NVIDIA 3D Vision: manjka"

@@ -3152,7 +3152,7 @@ BEGIN
     IDS_VDF_MVC_GROUP "3D Blu-ray (MVC 3D)"
     IDS_VDF_MVC_HW "Hardwarové dekódování Intel (jen grafika Intel)"
     IDS_VDF_MVC_HW_NOTE "Vypnuto: použije se softwarový dekodér (doporučeno). Změna platí od dalšího otevřeného souboru."
-    IDS_VDF_MVC_HW_WARNING "Hardwarový dekodér Intel může způsobit zamrznutí přehrávače u disků 3D Blu-ray a souborů MVC, například při opuštění 3D na celé obrazovce.\n\nPokud se to stane, zrušte zaškrtnutí: použije se softwarový dekodér.\n\nPřesto použít hardwarové dekódování Intel?"
+    IDS_VDF_MVC_HW_WARNING "Hardwarový dekodér Intel v našem testu na procesoru Core Ultra 7 nefungoval: u disků 3D Blu-ray a souborů MVC docházelo k neustálým chybám dekódování a přehrávač mohl zamrznout. Jiné procesory Intel nejsou otestovány.\n\nPokud máte problémy, zrušte zaškrtnutí: použije se softwarový dekodér.\n\nPřesto použít hardwarové dekódování Intel?"
     IDS_NVSETUP_TITLE "NVIDIA 3D není zcela nastaveno"
     IDS_NVSETUP_VISION_OK "NVIDIA 3D Vision: nainstalováno"
     IDS_NVSETUP_VISION_MISSING "NVIDIA 3D Vision: chybí"

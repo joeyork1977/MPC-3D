@@ -3152,7 +3152,7 @@ BEGIN
     IDS_VDF_MVC_GROUP "3D Blu-ray (MVC 3D)"
     IDS_VDF_MVC_HW "Usar decodificación por hardware Intel (solo gráficos Intel)"
     IDS_VDF_MVC_HW_NOTE "Desactivado: se usa el decodificador por software (recomendado). El cambio se aplica al siguiente archivo que abras."
-    IDS_VDF_MVC_HW_WARNING "El decodificador por hardware de Intel puede hacer que el reproductor se cuelgue con discos 3D Blu-ray y archivos MVC, por ejemplo al salir de la pantalla completa 3D.\n\nSi ocurre, desmarca esta casilla: se usará el decodificador por software.\n\n¿Usar la decodificación por hardware Intel de todos modos?"
+    IDS_VDF_MVC_HW_WARNING "El decodificador por hardware de Intel no funcionó en nuestra prueba con un Core Ultra 7: los discos 3D Blu-ray y los archivos MVC tenían errores de decodificación constantes, y el reproductor podía colgarse. Otros procesadores Intel no se han probado.\n\nSi tienes problemas, desmarca esta casilla: se usará el decodificador por software.\n\n¿Usar la decodificación por hardware Intel de todos modos?"
     IDS_NVSETUP_TITLE "NVIDIA 3D no está configurado por completo"
     IDS_NVSETUP_VISION_OK "NVIDIA 3D Vision: instalado"
     IDS_NVSETUP_VISION_MISSING "NVIDIA 3D Vision: falta"

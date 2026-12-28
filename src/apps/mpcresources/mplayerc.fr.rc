@@ -3152,7 +3152,7 @@ BEGIN
     IDS_VDF_MVC_GROUP "Blu-ray 3D (MVC 3D)"
     IDS_VDF_MVC_HW "Utiliser le décodage matériel Intel (graphiques Intel uniquement)"
     IDS_VDF_MVC_HW_NOTE "Désactivé : le décodeur logiciel est utilisé (recommandé). Tout changement s'applique au prochain fichier ouvert."
-    IDS_VDF_MVC_HW_WARNING "Le décodeur matériel d'Intel peut bloquer le lecteur avec les Blu-ray 3D et les fichiers MVC, par exemple en quittant le plein écran 3D.\n\nDans ce cas, décochez cette case : le décodeur logiciel sera alors utilisé.\n\nUtiliser quand même le décodage matériel Intel ?"
+    IDS_VDF_MVC_HW_WARNING "Le décodeur matériel d'Intel n'a pas fonctionné lors de notre test sur un Core Ultra 7 : les Blu-ray 3D et les fichiers MVC produisaient des erreurs de décodage constantes, et le lecteur pouvait se bloquer. Les autres processeurs Intel n'ont pas été testés.\n\nEn cas de problème, décochez cette case : le décodeur logiciel sera alors utilisé.\n\nUtiliser quand même le décodage matériel Intel ?"
     IDS_NVSETUP_TITLE "La 3D NVIDIA n'est pas complètement configurée"
     IDS_NVSETUP_VISION_OK "NVIDIA 3D Vision : installé"
     IDS_NVSETUP_VISION_MISSING "NVIDIA 3D Vision : absent"
