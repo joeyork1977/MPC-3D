@@ -107,6 +107,7 @@ What the modes have in common:
 - Works with any GPU. It does not need 3D Vision.
 - The player draws the HDMI frame-packing layout itself: left eye on top, a 45-line gap, right eye below, 1920x2205 in total.
 - Only while in full screen, it switches the monitor to a custom 1920x2205 display mode. It prefers 23.976 Hz, then 24 Hz. The desktop mode is restored afterwards.
+- The control bars, on-screen messages, menus, dialogs and the mouse pointer are drawn in both eyes. The mouse stays within the picture of one eye.
 - You must create that display mode once. See [One-time setup](#one-time-setup-for-each-frame-packed-mode).
 - Important: this works only with displays that switch to 3D from the 1920x2205 timing alone. Many projectors do. Displays that need the HDMI 3D flag stay in 2D and show only the top 1080 lines (the left eye). The LG OLED E6 used for testing is one of these. Use the NVIDIA mode or the side-by-side or over-under modes for such displays.
 - The idea comes from users running MPC-BE with a custom 1920x2205 mode on projectors.

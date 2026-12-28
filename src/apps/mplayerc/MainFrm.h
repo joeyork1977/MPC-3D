@@ -535,11 +535,16 @@ private:
 	bool   m_bFSSplitBarsShown = false;
 	int    CalcFullscreenSplit() const;
 	void   UpdateFullscreenSplit(bool bForceOff = false);
+	// custom 1920x2205: the bars, menus and the pointer stay in the first eye (1080 of the 2205 lines). Else the whole height.
+	int    GetFSSplitHeight(int cy) const;
+	bool   m_bFSSplitCursorClipped = false;
+	void   ClipFSSplitCursor(bool bClip);
 	void   SetFSSplitBarsInvisible(bool bInvisible);
 	void   SetFSSplitSystemCursor(bool bShow);
 	void   OnFSSplitTimer();
 	void   SetFSSplitPopupsInvisible(bool bInvisible);
 	bool   ForwardFSSplitMouse(const MSG* pMsg);
+	bool   IsOverFSSplitBar(CPoint pt) const; // screen coordinates
 public:
 	int    GetFullscreenSplit() const { return m_iFSSplit; }
 	// the split the OSD makes itself in its bitmap (renderers other than EVR (CP)), and the pointer it draws there (window pixels)

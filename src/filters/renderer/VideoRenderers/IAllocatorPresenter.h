@@ -156,6 +156,7 @@ enum {
 	STEREO3D_OSDSPLIT_NONE = 0,
 	STEREO3D_OSDSPLIT_SBS,
 	STEREO3D_OSDSPLIT_TB,
+	STEREO3D_OSDSPLIT_FP, // custom 1920x2205: each eye is drawn anyway; the first 1080 lines of the bitmap, unscaled, are what an eye shows
 };
 
 struct ExtraRendererSettings {

@@ -1968,7 +1968,11 @@ STDMETHODIMP_(bool) CDX9AllocatorPresenter::Paint(bool fAll)
 				rcDst.top = rcHalf.bottom;
 			}
 
-			AlphaBlt(rSrcPri, rcDst, m_pAlphaBitmapTexture);
+			CRect rcOsd(rSrcPri);
+			if (bStereoEye && m_Stereo3DSets.iOsdSplit == STEREO3D_OSDSPLIT_FP) {
+				rcOsd = CRect(CPoint(0, 0), rcWnd.Size()); // laid out for one eye by the player, not squeezed
+			}
+			AlphaBlt(rcOsd, rcDst, m_pAlphaBitmapTexture);
 		}
 
 		// MPC-3D: the mouse pointer, last, at the same place in each eye (the system pointer would be split by the TV)
@@ -2794,7 +2798,7 @@ HRESULT CDX9AllocatorPresenter::CreatePointerTexture()
 // window when side by side / top-bottom): squeezed like the eye, so the TV stretches it back to its normal shape.
 void CDX9AllocatorPresenter::DrawPointer(const CRect& rcWnd)
 {
-	const CSize szWnd = m_windowRect.Size();
+	const CSize szWnd = m_Stereo3DSets.iOsdSplit == STEREO3D_OSDSPLIT_FP ? rcWnd.Size() : m_windowRect.Size(); // (FP: the pointer is in the first eye)
 	if (szWnd.cx <= 0 || szWnd.cy <= 0 || rcWnd.IsRectEmpty()) {
 		return;
 	}

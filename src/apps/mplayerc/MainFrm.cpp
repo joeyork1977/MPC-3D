@@ -1626,6 +1626,23 @@ void CMainFrame::RecalcLayout(BOOL bNotify)
 		CRect rc;
 		GetClientRect(&rc);
 		m_wndView.SetWindowPos(&CWnd::wndBottom, rc.left, rc.top, rc.Width(), rc.Height(), SWP_NOACTIVATE);
+
+		// custom 1920x2205: the bars go from the bottom of the screen to the bottom of the first eye
+		const int dy = rc.Height() - GetFSSplitHeight(rc.Height());
+		if (dy > 0) {
+			for (const auto& pBar : m_bars) {
+				const HWND hWnd = pBar->GetSafeHwnd();
+				if (!::IsWindow(hWnd) || !(::GetWindowLongW(hWnd, GWL_STYLE) & WS_VISIBLE)) {
+					continue;
+				}
+				CRect rcBar;
+				::GetWindowRect(hWnd, &rcBar);
+				ScreenToClient(&rcBar);
+				if (rcBar.bottom > rc.bottom - dy) {
+					::SetWindowPos(hWnd, nullptr, rcBar.left, rcBar.top - dy, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+				}
+			}
+		}
 	}
 }
 
@@ -3180,6 +3197,12 @@ void CMainFrame::OnTimer(UINT_PTR nIDEvent)
 						m_pFullscreenWnd->ShowCursor(false);
 					}
 				} else {
+					if (m_iFSSplit) {
+						// the transparent bars let the mouse through to the video: the pointer stays while it is over one of them
+						if (IsOverFSSplitBar(p)) {
+							break; // the timer goes on
+						}
+					}
 					if (pWnd && (m_wndView == *pWnd || m_wndView.IsChild(pWnd)
 							|| (m_bWinStereoControls && pWnd->m_hWnd == CWinStereoPresenter::GetScreenWindow()))) {
 						m_bHideCursor = true;
@@ -4911,6 +4934,7 @@ void CMainFrame::OnMouseMove(UINT nFlags, CPoint point)
 			} else if (nTimeOut == 0) {
 				CRect r;
 				GetClientRect(r);
+				r.bottom = r.top + GetFSSplitHeight(r.Height());
 				r.top = r.bottom;
 
 				int i = 1;
@@ -5043,6 +5067,15 @@ void CMainFrame::OnInitMenuPopup(CMenu* pPopupMenu, UINT nIndex, BOOL bSysMenu)
 {
 	// MPC-3D: the update check looks for MPC-BE releases
 	pPopupMenu->DeleteMenu(ID_HELP_CHECKFORUPDATE, MF_BYCOMMAND);
+
+	// MPC-3D: custom 1920x2205: a menu is no taller than one eye, it scrolls instead (0: as tall as the screen)
+	if (!bSysMenu) {
+		CRect rcView;
+		m_wndView.GetWindowRect(&rcView);
+		MENUINFO mi = { sizeof(mi), MIM_MAXHEIGHT };
+		mi.cyMax = m_iFSSplit == STEREO3D_OSDSPLIT_FP ? GetFSSplitHeight(rcView.Height()) : 0;
+		pPopupMenu->SetMenuInfo(&mi);
+	}
 
 	// MPC-3D: the File layout "Auto" item names what was detected, e.g. "Auto (side by side)". Set it here, before the menu (and its
 	// File layout submenu) is measured: set later by the submenu's update handler, the longer text did not fit the menu width.
@@ -9554,6 +9587,10 @@ void CMainFrame::ApplyStereo3DSource(bool bOSD)
 int CMainFrame::CalcFullscreenSplit() const
 {
 	const CAppSettings& s = AfxGetAppSettings();
+	if (IsFramePackedCustom()) {
+		// always per eye, whatever the per-eye setting: drawn once, the bars would be in the right eye only
+		return m_bFullScreen && !IsD3DFullScreenMode() && m_eMediaLoadState == MLS_LOADED && !m_bAudioOnly && m_pMFVMB ? STEREO3D_OSDSPLIT_FP : STEREO3D_OSDSPLIT_NONE;
+	}
 	// any renderer with a bitmap OSD: EVR (CP) draws it per eye, the others get it squeezed per eye by the OSD (see COSD::DrawSoftSplit)
 	if (s.iStereo3DPerEye == CAppSettings::STEREO3D_PEREYE_OFF || !IsStereo3DPerEyeUsable()
 			|| !m_bFullScreen || IsD3DFullScreenMode() || m_bIsMPCVRExclusiveMode || m_eMediaLoadState != MLS_LOADED || m_bAudioOnly
@@ -9586,6 +9623,27 @@ int CMainFrame::CalcFullscreenSplit() const
 		}
 	}
 	return STEREO3D_OSDSPLIT_NONE;
+}
+
+int CMainFrame::GetFSSplitHeight(int cy) const
+{
+	return m_iFSSplit == STEREO3D_OSDSPLIT_FP ? MulDiv(cy, 1080, 2205) : cy; // the same split as the renderer
+}
+
+void CMainFrame::ClipFSSplitCursor(bool bClip)
+{
+	if (bClip) {
+		CRect rc, rcNow;
+		m_wndView.GetWindowRect(&rc);
+		rc.bottom = rc.top + GetFSSplitHeight(rc.Height());
+		if (::GetClipCursor(&rcNow) && rcNow != rc) {
+			::ClipCursor(&rc); // Windows forgets it at every change of the active window
+		}
+		m_bFSSplitCursorClipped = true;
+	} else if (m_bFSSplitCursorClipped) {
+		::ClipCursor(nullptr);
+		m_bFSSplitCursorClipped = false;
+	}
 }
 
 // Call after anything that changes CalcFullscreenSplit(): fullscreen, the 3D mode or layout, a file opened or closed.
@@ -9623,6 +9681,7 @@ void CMainFrame::UpdateFullscreenSplit(bool bForceOff/* = false*/)
 		}
 	} else {
 		KillTimer(TIMER_FSSPLIT);
+		ClipFSSplitCursor(false);
 		SetFSSplitBarsInvisible(false);
 		SetFSSplitPopupsInvisible(false);
 		SetFSSplitSystemCursor(true);
@@ -9657,6 +9716,23 @@ void CMainFrame::UpdateFullscreenSplit(bool bForceOff/* = false*/)
 // The control bars and the fly bar are fully transparent while the picture is split, so the mouse falls through them onto the video
 // window. A mouse message over one of them goes to the bar control under the pointer instead (once a control has the capture, as
 // the seek bar while dragging, Windows sends it the messages itself).
+bool CMainFrame::IsOverFSSplitBar(CPoint pt) const
+{
+	auto over = [&pt](HWND hWnd) {
+		CRect rc;
+		return ::IsWindow(hWnd) && ::IsWindowVisible(hWnd) && ::GetWindowRect(hWnd, &rc) && rc.PtInRect(pt);
+	};
+	if (!m_iFSSplit) {
+		return false;
+	}
+	for (const auto& pBar : m_bars) {
+		if (over(pBar->GetSafeHwnd())) {
+			return true;
+		}
+	}
+	return over(m_wndFlyBar.GetSafeHwnd());
+}
+
 bool CMainFrame::ForwardFSSplitMouse(const MSG* pMsg)
 {
 	if (::GetCapture()) {
@@ -10046,10 +10122,25 @@ void CMainFrame::OnFSSplitTimer()
 		}
 	}
 
-	CPoint pt;
-	::GetCursorPos(&pt);
 	CRect rcView;
 	m_wndView.GetWindowRect(&rcView);
+	if (m_iFSSplit == STEREO3D_OSDSPLIT_FP) {
+		ClipFSSplitCursor(bOurs);
+		// menus and dialogs that reach below the first eye: up
+		const int yMax = rcView.top + GetFSSplitHeight(rcView.Height());
+		std::vector<HWND> popups;
+		FSSplitGetPopups(m_hWnd, m_OSD.GetSafeHwnd(), m_wndFlyBar.GetSafeHwnd(), m_wndView.GetSafeHwnd(), popups);
+		for (const HWND hWnd : popups) {
+			CRect rc;
+			::GetWindowRect(hWnd, &rc);
+			const int y = std::max((int)rcView.top, yMax - rc.Height());
+			if (rc.bottom > yMax && rc.top != y) {
+				::SetWindowPos(hWnd, nullptr, rc.left, y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS);
+			}
+		}
+	}
+	CPoint pt;
+	::GetCursorPos(&pt);
 	const bool bShown = bOurs && (!m_bHideCursor || bPopup) && rcView.PtInRect(pt);
 	SetFSSplitSystemCursor(!bOurs);
 	pt -= rcView.TopLeft();
@@ -13284,7 +13375,7 @@ void CMainFrame::ToggleFullscreen(bool fToNearest, bool fSwitchScreenResWhenHasT
 		dwAdd = (s.iCaptionMenuMode == MODE_BORDERLESS ? 0 : s.iCaptionMenuMode == MODE_FRAMEONLY? WS_THICKFRAME: WS_CAPTION | WS_THICKFRAME);
 		if (!m_bFirstFSAfterLaunchOnFullScreen) {
 			r = m_lastWindowRect;
-			if (IsFramePackedWin() && !m_strWinStereoBackMonitor.IsEmpty()) {
+			if ((IsFramePackedWin() || IsFramePackedCustom()) && !m_strWinStereoBackMonitor.IsEmpty()) {
 				m_bWinStereoBackPending = true;
 				m_nWinStereoBackTicks = 0;
 				SetTimer(TIMER_WINSTEREO_WINDOW, 500, nullptr);
@@ -14408,6 +14499,16 @@ void CMainFrame::OnReadmeFrontTimer()
 	}
 }
 
+// where the pointer can be on a display: in the custom 1920x2205 mode it stays in the first eye (ClipFSSplitCursor)
+static CRect CursorArea(const RECT& rcMonitor)
+{
+	CRect rc(rcMonitor);
+	if (rc.Width() == 1920 && rc.Height() == 2205) {
+		rc.bottom = rc.top + 1080;
+	}
+	return rc;
+}
+
 void CMainFrame::StartCursorKeeper()
 {
 	if (m_bCursorKeeper) {
@@ -14417,7 +14518,7 @@ void CMainFrame::StartCursorKeeper()
 	if (!::GetCursorPos(&m_ptCursorLast) || !GetMonitorInfoW(MonitorFromPoint(m_ptCursorLast, MONITOR_DEFAULTTONEAREST), &mi)) {
 		return;
 	}
-	m_rcCursorMonitor = mi.rcMonitor;
+	m_rcCursorMonitor = CursorArea(mi.rcMonitor);
 	m_strCursorMonitor = mi.szDevice;
 	m_dwCursorTick = m_dwCursorStart = GetTickCount();
 	m_dwCursorEnd = m_dwCursorStart + 4000;
@@ -14466,6 +14567,7 @@ void CMainFrame::OnCursorKeeperTimer()
 			if (find.rc.IsRectEmpty() || m_rcCursorMonitor.IsRectEmpty()) {
 				return; // the display is away for a moment: look again
 			}
+			find.rc = CursorArea(find.rc);
 			// the same place on it, also when its size has changed
 			pt.x = find.rc.left + MulDiv(m_ptCursorLast.x - m_rcCursorMonitor.left, find.rc.Width(), m_rcCursorMonitor.Width());
 			pt.y = find.rc.top + MulDiv(m_ptCursorLast.y - m_rcCursorMonitor.top, find.rc.Height(), m_rcCursorMonitor.Height());
@@ -14479,7 +14581,7 @@ void CMainFrame::OnCursorKeeperTimer()
 		}
 	}
 	m_ptCursorLast = pt;
-	m_rcCursorMonitor = mi.rcMonitor;
+	m_rcCursorMonitor = CursorArea(mi.rcMonitor);
 	m_dwCursorTick = now;
 }
 
@@ -22202,6 +22304,10 @@ void CMainFrame::SetPlayState(MPC_PLAYSTATE iState)
 	UpdateThumbarButton();
 	UpdateThumbnailClip();
 
+	if (m_eMediaLoadState == MLS_LOADED && !m_bYoutubeOpening) {
+		UpdatePlayerStatus(); // "Paused"/"Playing": otherwise only updated when the player is idle, and drawing the bars per eye can keep it busy
+	}
+
 	if (iState == PS_PAUSE) {
 		auto& s = AfxGetAppSettings();
 		if (s.bKeepHistory) {
@@ -26267,6 +26373,11 @@ bool CMainFrame::HandleBDNavMessage(const MSG* pMsg)
 {
 	// the player's bars drawn over the disc menu get their own clicks
 	if ((pMsg->message == WM_LBUTTONDOWN || pMsg->message == WM_LBUTTONUP) && m_OSD.IsOnShownMirrorBars(GetMenu3DCursorPos())) {
+		return false;
+	}
+
+	// the same for a picture split by the TV (a control that has the capture is being dragged, wherever the pointer is)
+	if (m_iFSSplit && pMsg->message >= WM_MOUSEFIRST && pMsg->message <= WM_MOUSELAST && (::GetCapture() || IsOverFSSplitBar(pMsg->pt))) {
 		return false;
 	}
 
