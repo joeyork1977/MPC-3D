@@ -3,7 +3,7 @@
 The changes in each version of MPC-3D. MPC-3D is based on MPC-BE 1.9.3.
 
 
-0.2.0 beta
+0.2.0 beta - 2026-12-27
 =============================
 NVIDIA 3D (Frame packed, NVIDIA 3D Vision)
 Full screen is now borderless: you can use your other displays while the 3D plays. The installer adds the two NVIDIA driver settings this needs, and the uninstaller removes them.
