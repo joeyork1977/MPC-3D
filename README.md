@@ -467,3 +467,9 @@ MPC-3D builds on the work of many people:
 NVIDIA 3D Vision and its driver belong to NVIDIA. They are not included with MPC-3D.
 
 MPC-3D is licensed under the GNU General Public License v3 (`LICENSE.txt`). Anyone who receives the program is entitled to the complete source code. It is in this repository.
+
+## Buy me a coffee
+
+MPC-3D is free, with nothing locked. If it is useful or fun for you, enjoy it: you do not owe me anything. But if you would like to buy me a coffee anyway, it would be rude not to accept: [buymeacoffee.com/joeyork1977](https://buymeacoffee.com/joeyork1977).
+
+Test reports are just as welcome: tell me what works and what doesn't on your display in a [GitHub issue](https://github.com/joeyork1977/MPC-3D/issues).
